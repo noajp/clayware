@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ChevronRight } from '@/ui/icons';
+import { RailRow } from '@/Function/shared/RailRow';
 import { useIntentBindingsForTargets, useStrategies } from '@/hooks/useSupabase';
 import { collectDecisionReviews } from '@/ActivitySpace/strategy/initiative/initiativeReviewModel';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
@@ -121,10 +121,7 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
   if (rows.length === 0) {
     if (served.length === 0) return null;
     return (
-      <div className="py-2 space-y-1">
-        <p className="text-[11px] text-muted-foreground">
-          {t(served.length === 1 ? 'Its Object belongs to this Portfolio' : 'Its Object belongs to these Portfolios')}
-        </p>
+      <div className="py-1">
         {served.map((s) => (
           <StrategyLink key={s.id} name={s.name} onOpen={() => openStrategy(s.id)} canOpen={Boolean(host.onNavigate)} />
         ))}
@@ -201,21 +198,12 @@ function TrailRowView({
   );
 }
 
+// A Portfolio as a property row — the same row the Object's Properties draw.
 function StrategyLink({ name, onOpen, canOpen }: { name: string; onOpen: () => void; canOpen: boolean }) {
+  const { t } = useI18n();
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      disabled={!canOpen}
-      className="group w-full flex items-center gap-1.5 -mx-1 px-1 py-0.5 rounded-sm text-left hover:bg-muted/40 focus-visible:bg-muted/40 transition-colors disabled:pointer-events-none"
-    >
-      <NavStrategyIcon size={12} className="shrink-0 text-muted-foreground" />
-      <span className="flex-1 min-w-0 truncate text-[11px] text-muted-foreground group-hover:text-foreground">
-        {name}
-      </span>
-      {canOpen && (
-        <ChevronRight size={12} className="shrink-0 text-muted-foreground/40 group-hover:text-foreground transition-colors" />
-      )}
+    <button type="button" onClick={onOpen} disabled={!canOpen} className="w-full text-left disabled:pointer-events-none">
+      <RailRow icon={<NavStrategyIcon size={14} />} name={t('Portfolio')} label={name} />
     </button>
   );
 }

@@ -116,8 +116,6 @@ const WIDGET_MESSAGES: Record<string, Row> = {
 
   // Why this exists trail
   'Another decision reversed this. The work may no longer be needed as it was.': ['別の判断でこれは撤回されました。この作業は、今のままでは要らないかもしれません。', '다른 결정으로 이것이 번복되었습니다. 이 작업은 지금 그대로는 필요 없을 수 있습니다.', 'Une autre décision l’a annulée. Ce travail n’est peut-être plus utile tel quel.', 'Otra decisión la revirtió. Puede que este trabajo ya no haga falta tal como está.'],
-  'Its Object belongs to this Portfolio': ['Object がこの Portfolio に属している', 'Object가 이 Portfolio에 속함', 'Son Object relève de ce Portfolio', 'Su Object pertenece a este Portfolio'],
-  'Its Object belongs to these Portfolios': ['Object がこれらの Portfolio に属している', 'Object가 이 Portfolio들에 속함', 'Son Object relève de ces Portfolios', 'Su Object pertenece a estos Portfolios'],
   'Could not read what this is standing on.': ['これが前提としているものを読み込めませんでした。', '이 항목의 근거를 읽지 못했습니다.', 'Impossible de lire ce sur quoi cela repose.', 'No se pudo leer en qué se apoya esto.'],
   'Assumption': ['前提', '가정', 'Hypothèse', 'Supuesto'],
   'On track': ['順調', '순조로움', 'En bonne voie', 'En curso'],

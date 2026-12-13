@@ -2,7 +2,7 @@
 import { Button } from '@/ui/button';
 
 import { useCallback, useMemo } from 'react';
-import { Calendar, User as UserIcon } from '@/ui/icons';
+import { Calendar, Contrast, Gauge, User as UserIcon } from '@/ui/icons';
 import {
   updateObject,
   useStrategies,
@@ -16,7 +16,7 @@ import { RailRow } from '@/Function/shared/RailRow';
 import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { useWorkStatuses } from '@/hooks/workStatuses';
 import { statusOf } from '@/Function/shared/workStatus';
-import { WorkStatusMark, WorkStatusPicker } from '@/Function/shared/WorkStatusPicker';
+import { WorkStatusPicker } from '@/Function/shared/WorkStatusPicker';
 import { useStatusName } from '@/Function/shared/StatusLook';
 import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { outlook, withStates } from '@/Function/shared/pace';
@@ -130,7 +130,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
               className="w-full text-left"
             >
               <RailRow
-                icon={<NavStrategyIcon size={16} className="text-muted-foreground" />}
+                icon={<NavStrategyIcon size={14} />}
                 name={t('Portfolio')}
                 label={s.name}
               />
@@ -144,7 +144,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
       <WorkStatusPicker scope="work" rows={statusRows} stage={object.work_stage} statusId={object.work_status_id} progress={stats.progress}
         onChange={(next) => handleFieldSave({ work_stage: next.stage, work_status_id: next.statusId })}>
         <button type="button" className="w-full text-left">
-          <RailRow name={t('Status')} icon={<WorkStatusMark status={status} progress={stats.progress} />} label={nameOf(status)} />
+          <RailRow name={t('Status')} icon={<Contrast size={14} />} label={nameOf(status)} />
         </button>
       </WorkStatusPicker>
 
@@ -177,6 +177,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
       />
 
       <RailRow
+        icon={<Gauge size={14} />}
         name={t('Progress')}
         label={
           <span className="flex items-center gap-2 w-full">
@@ -189,7 +190,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
       />
 
       <RailRow
-        icon={<ElementIcon size={16} className="text-muted-foreground" />}
+        icon={<ElementIcon size={14} />}
         name={t('Elements')}
         label={
           <span className="tabular-nums">
@@ -229,7 +230,7 @@ function TypePickerRow({
       <DropdownMenuTrigger asChild>
         <button type="button" className="w-full text-left">
           <RailRow
-            icon={<ElementTypeIcon size={16} />}
+            icon={<ElementTypeIcon size={14} />}
             name={t('Type')}
             label={currentType ?? t('Set type')}
             placeholder={!currentType}
@@ -284,7 +285,7 @@ function SingleDatePickerRow({
       <PopoverTrigger asChild>
         <button type="button" className="w-full text-left">
           <RailRow
-            icon={<Calendar size={16} className="text-muted-foreground" />}
+            icon={<Calendar size={14} />}
             name={name}
             label={display}
             placeholder={!value}
@@ -344,11 +345,7 @@ function LeadPickerRow({
           className="w-full text-left"
         >
           <RailRow
-            icon={
-              lead
-                ? <WorkerAvatar worker={lead} size={14} />
-                : <UserIcon size={16} className="text-muted-foreground" />
-            }
+            icon={<UserIcon size={14} />}
             name="Lead"
             label={lead?.name ?? t('Assign lead')}
             placeholder={!lead}

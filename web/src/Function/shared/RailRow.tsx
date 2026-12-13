@@ -3,15 +3,15 @@
 /**
  * RailRow — the right-rail property row used inside RailCard.
  *
- * Single source of truth so the Element detail's "Properties" island
- * and the Object overview's "Properties" island stay visually identical
- * (and so a tweak in one place doesn't drift the other). Layout:
+ * Single source of truth so the Element, Object and Portfolio "Properties"
+ * islands stay visually identical. Layout:
  *
- *   [ name (w-24, 12px muted) ][ icon ][ label (13px, truncates) ]
+ *   [ icon  name (12px muted) ][ value (13px, text, truncates) ]
  *
- * The icon slot is 16px and draws its glyph an eighth larger, as the
- * sidebar's does: a line icon passed at 16 and a Status mark or an avatar
- * at 14 all come out at about 14px — one icon size across the app.
+ * The icon names the property, not its value: it sits with the name, and
+ * the value is words. The icon slot is 16px and draws its glyph an eighth
+ * larger, as the sidebar's does. A row continuing the one above passes
+ * `name=""` and keeps the name column empty.
  *
  * A set value is foreground and an unset one is muted, so the rail can be
  * read for what is filled in without reading the words.
@@ -27,6 +27,7 @@ export function RailRow({
   placeholder = false,
   dense = false,
 }: {
+  /** The property's mark, drawn before its name. */
   icon?: React.ReactNode;
   name?: string;
   label: React.ReactNode;
@@ -36,25 +37,22 @@ export function RailRow({
    *  section divider below them gets more breathing room. */
   dense?: boolean;
 }) {
+  const hasName = name !== undefined;
   return (
     <div
-      className={`grid items-center gap-2 px-2 ${name ? 'grid-cols-[92px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'} ${dense ? 'h-[30px]' : 'min-h-[30px] py-1'} rounded-[5px] transition-colors hover:bg-[var(--surface-strong)]/60 text-[13px] font-normal leading-5 ${
+      className={`grid items-center gap-2 px-2 ${hasName ? 'grid-cols-[112px_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'} ${dense ? 'h-[30px]' : 'min-h-[30px] py-1'} rounded-[5px] transition-colors hover:bg-[var(--surface-strong)]/60 text-[13px] font-normal leading-5 ${
         placeholder ? 'text-muted-foreground' : 'text-foreground'
       }`}
     >
-      {name && (
-        <span className="truncate text-left text-[12px] text-[var(--text-tertiary)]">
-          {name}
+      {hasName && (
+        <span className="flex min-w-0 items-center gap-1.5 text-left text-[12px] text-[var(--text-tertiary)]">
+          {name && icon && (
+            <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>
+          )}
+          <span className="truncate">{name}</span>
         </span>
       )}
-      <span className="flex min-w-0 items-center gap-1.5">
-        {icon && (
-          <span className="flex size-4 shrink-0 scale-[1.125] items-center justify-center text-muted-foreground">
-            {icon}
-          </span>
-        )}
-        <span className="min-w-0 flex-1 truncate text-left">{label}</span>
-      </span>
+      <span className="min-w-0 truncate text-left">{label}</span>
     </div>
   );
 }
