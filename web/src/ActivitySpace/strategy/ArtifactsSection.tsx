@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X } from '@/ui/icons';
+import { GalleryHorizontal, LayoutGrid, List as ListIcon, X } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -99,9 +99,10 @@ export function AddRelatedMenuItems({ subject }: { subject: ArtifactSubject }) {
 type Card = { key: string; kind: ArtifactKind; id: string; name: string; mime: string | null; addedBy: string | null; addedAt: string; linkKey: string | null };
 
 /** A page's related documents — files uploaded to it, and the documents,
- *  Notes and decks placed on it — under "Related", as cards in one row that
- *  scrolls sideways: a preview of it, its name, who added it and when, the
- *  way a team site shows its documents. Added to from the page's paperclip
+ *  Notes and decks placed on it — under "Related": as cards (a preview of it,
+ *  its name, who added it and when, the way a team site shows its documents)
+ *  in one row that scrolls sideways, or all as tiles, or as a list — the
+ *  person's choice, kept in this browser. Added to from the page's paperclip
  *  (`AddRelatedMenuItems`). With nothing in it, it takes no room. */
 export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   subject: ArtifactSubject;
@@ -119,6 +120,11 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   const byUser = useMemo(() => new Map(workers.filter((w) => w.user_id).map((w) => [w.user_id as string, w])), [workers]);
   const [picking, setPicking] = useState<null | 'all' | 'notes'>(null);
   const [previewing, setPreviewing] = useState<string | null>(null);
+  const [layout, setLayout] = useState<RelatedLayout>(readLayout);
+  const changeLayout = (next: RelatedLayout) => {
+    setLayout(next);
+    try { window.localStorage.setItem(LAYOUT_KEY, next); } catch { /* private window: this visit only */ }
+  };
   const owner = ownerOfSubject(subject);
   const { data: files } = useAttachments(withFiles ? owner : null);
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -176,38 +182,95 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   );
 
   if (cards.length === 0) return <>{panel}{input}</>;
+  const openCard = (a: Card) => (a.kind === 'file' ? setPreviewing(a.id) : openElsewhere(a));
+  const remove = (a: Card) => canAdd && a.linkKey && (
+    <button type="button" aria-label={t('Remove {name}', { name: a.name })} title={t('Remove {name}', { name: a.name })}
+      onClick={() => void change(a.linkKey!, false)}
+      className={layout === 'list'
+        ? 'grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/card:opacity-100'
+        : 'absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-md bg-[var(--surface-overlay)] text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/card:opacity-100'}>
+      <X size={12} />
+    </button>
+  );
+  const meta = (a: Card) => {
+    const by = a.addedBy ? byUser.get(a.addedBy) : undefined;
+    return <>
+      {by && <WorkerAvatar worker={by} size={14} title={by.name} />}
+      {formatDateOnly(a.addedAt.slice(0, 10), locale)}
+    </>;
+  };
+  const card = (a: Card, className: string) => (
+    <div key={a.key} className={`group/card relative ${className}`}>
+      <button type="button" onClick={() => openCard(a)} className="block w-full min-w-0 text-left">
+        <ArtifactThumb artifact={a} />
+        <span className="mt-2 line-clamp-2 text-[13px] font-medium leading-5 text-foreground">{a.name}</span>
+        <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">{meta(a)}</span>
+      </button>
+      {remove(a)}
+    </div>
+  );
   return (
-    <PageSection title={t('Related')}>
+    <PageSection title={t('Related')} action={<LayoutSwitch value={layout} onChange={changeLayout} />}>
       {panel}
       {input}
       {previewing && <FileDialog fileId={previewing} onClose={() => setPreviewing(null)} />}
-      {/* One row that scrolls sideways: as many as are placed, each card its
-          own width, the row never taller than one card. */}
-      <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
-        {cards.map((a) => {
-          const by = a.addedBy ? byUser.get(a.addedBy) : undefined;
-          return (
-            <div key={a.key} className="group/card relative w-52 shrink-0 snap-start">
-              <button type="button" onClick={() => (a.kind === 'file' ? setPreviewing(a.id) : openElsewhere(a))} className="block w-full min-w-0 text-left">
-                <ArtifactThumb artifact={a} />
-                <span className="mt-2 line-clamp-2 text-[13px] font-medium leading-5 text-foreground">{a.name}</span>
-                <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  {by && <WorkerAvatar worker={by} size={14} title={by.name} />}
-                  {formatDateOnly(a.addedAt.slice(0, 10), locale)}
-                </span>
+      {layout === 'row' ? (
+        // One row that scrolls sideways: each card its own width, the row
+        // never taller than one card.
+        <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
+          {cards.map((a) => card(a, 'w-52 shrink-0 snap-start'))}
+        </div>
+      ) : layout === 'tiles' ? (
+        // Every card at once, as many to a line as fit.
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4 gap-y-5">
+          {cards.map((a) => card(a, 'min-w-0'))}
+        </div>
+      ) : (
+        // A line each: its mark, its name, who added it and when.
+        <div className="-mx-2 flex flex-col">
+          {cards.map((a) => (
+            <div key={a.key} className="group/card flex min-h-9 items-center gap-2 rounded-md px-2 hover:bg-[var(--surface-strong)]/60">
+              <button type="button" onClick={() => openCard(a)} className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left">
+                <span className="grid w-4 shrink-0 place-items-center"><ArtifactIcon kind={a.kind} name={a.name} mime={a.mime} /></span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{a.name}</span>
+                <span className="flex shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground">{meta(a)}</span>
               </button>
-              {canAdd && a.linkKey && (
-                <button type="button" aria-label={t('Remove {name}', { name: a.name })} title={t('Remove {name}', { name: a.name })}
-                  onClick={() => void change(a.linkKey!, false)}
-                  className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-md bg-[var(--surface-overlay)] text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/card:opacity-100">
-                  <X size={12} />
-                </button>
-              )}
+              {remove(a)}
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      )}
     </PageSection>
+  );
+}
+
+type RelatedLayout = 'row' | 'tiles' | 'list';
+const LAYOUT_KEY = 'clayware.related.layout';
+const LAYOUTS: { id: RelatedLayout; label: string; icon: React.ReactNode }[] = [
+  { id: 'row', label: 'One row', icon: <GalleryHorizontal size={14} /> },
+  { id: 'tiles', label: 'Tiles', icon: <LayoutGrid size={14} /> },
+  { id: 'list', label: 'List', icon: <ListIcon size={14} /> },
+];
+function readLayout(): RelatedLayout {
+  if (typeof window === 'undefined') return 'row';
+  const saved = window.localStorage.getItem(LAYOUT_KEY);
+  return LAYOUTS.some((l) => l.id === saved) ? (saved as RelatedLayout) : 'row';
+}
+
+/** How Related lays its documents out — one row that scrolls, every one as
+ *  tiles, or a list — as three small buttons at the heading's right. */
+function LayoutSwitch({ value, onChange }: { value: RelatedLayout; onChange: (next: RelatedLayout) => void }) {
+  const { t } = useI18n();
+  return (
+    <div role="radiogroup" aria-label={t('Layout')} className="flex items-center gap-0.5">
+      {LAYOUTS.map((l) => (
+        <button key={l.id} type="button" role="radio" aria-checked={value === l.id} aria-label={t(l.label)} title={t(l.label)}
+          onClick={() => onChange(l.id)}
+          className={`grid size-7 place-items-center rounded-md transition-colors ${value === l.id ? 'bg-[var(--surface-strong)] text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+          {l.icon}
+        </button>
+      ))}
+    </div>
   );
 }
 
