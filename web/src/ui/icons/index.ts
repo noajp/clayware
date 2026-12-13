@@ -167,6 +167,7 @@ export {
   LayoutDashboard,
   Blocks,
   Columns3,
+  ScrollRow,
   Rows3,
   GripVertical,
   ListOrdered,

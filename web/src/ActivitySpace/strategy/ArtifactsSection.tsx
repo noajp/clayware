@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GalleryHorizontal, LayoutGrid, List as ListIcon, X } from '@/ui/icons';
+import { LayoutGrid, List as ListIcon, ScrollRow, X } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -10,7 +10,7 @@ import { formatError } from '@/Function/shared/formatError';
 import { formatDateOnly } from '@/Function/shared/dateUtils';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { openDeck } from '@/ActivitySpace/artifacts/slides/artifactDecks';
-import { attachFile, ownerOf, useAttachment, useAttachments, useImagePreviewUrl, type AttachmentOwner } from '@/hooks/attachmentData';
+import { attachFile, ownerOf, useAttachment, useAttachmentActions, useAttachments, useImagePreviewUrl, type Attachment, type AttachmentOwner } from '@/hooks/attachmentData';
 import { AttachmentPreview } from '@/Function/shared/attachments/AttachmentList';
 import { createPortal } from 'react-dom';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
@@ -70,6 +70,9 @@ function requestAddRelated(subject: ArtifactSubject, what: AddWhat) {
   window.dispatchEvent(new CustomEvent(ADD_EVENT, { detail: { key: subjectKey(subject), what } }));
 }
 
+/** No owner (a Vision): the file actions are wired to nothing. */
+const NO_OWNER: AttachmentOwner = { kind: 'strategy', id: '' };
+
 /** Where a subject's own files are kept: a Vision keeps none. */
 function ownerOfSubject(subject: ArtifactSubject): AttachmentOwner | null {
   if (subject.kind === 'vision') return null;
@@ -96,7 +99,7 @@ export function AddRelatedMenuItems({ subject }: { subject: ArtifactSubject }) {
   );
 }
 
-type Card = { key: string; kind: ArtifactKind; id: string; name: string; mime: string | null; addedBy: string | null; addedAt: string; linkKey: string | null };
+type Card = { key: string; kind: ArtifactKind; id: string; name: string; mime: string | null; addedBy: string | null; addedAt: string; linkKey: string | null; upload: Attachment | null };
 
 /** A page's related documents — files uploaded to it, and the documents,
  *  Notes and decks placed on it — under "Related": as cards (a preview of it,
@@ -127,6 +130,8 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   };
   const owner = ownerOfSubject(subject);
   const { data: files } = useAttachments(withFiles ? owner : null);
+  // Taking off an uploaded file moves it to the trash (kept 30 days).
+  const fileActions = useAttachmentActions(owner ?? NO_OWNER);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -158,9 +163,9 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   const cards: Card[] = [
     ...(withFiles ? files : []).filter((f) => !placedFileIds.has(f.id)).map((f) => ({
       key: `upload:${f.id}`, kind: 'file' as const, id: f.id, name: f.name, mime: f.mime_type,
-      addedBy: f.uploaded_by, addedAt: f.created_at, linkKey: null,
+      addedBy: f.uploaded_by, addedAt: f.created_at, linkKey: null, upload: f,
     })),
-    ...placed.map((a) => ({ key: a.linkId, kind: a.kind, id: a.id, name: a.name, mime: a.mime, addedBy: a.addedBy, addedAt: a.addedAt, linkKey: artifactKey(a) })),
+    ...placed.map((a) => ({ key: a.linkId, kind: a.kind, id: a.id, name: a.name, mime: a.mime, addedBy: a.addedBy, addedAt: a.addedAt, linkKey: artifactKey(a), upload: null })),
   ];
 
   const change = async (k: string, want: boolean) => {
@@ -183,9 +188,15 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
 
   if (cards.length === 0) return <>{panel}{input}</>;
   const openCard = (a: Card) => (a.kind === 'file' ? setPreviewing(a.id) : openElsewhere(a));
-  const remove = (a: Card) => canAdd && a.linkKey && (
+  const takeOff = (a: Card) => {
+    if (a.linkKey) { void change(a.linkKey, false); return; }
+    if (a.upload && owner) {
+      fileActions.remove.mutate(a.upload, { onError: (e) => void appDialog.alert(formatError(e)) });
+    }
+  };
+  const remove = (a: Card) => canAdd && (a.linkKey || (a.upload && owner)) && (
     <button type="button" aria-label={t('Remove {name}', { name: a.name })} title={t('Remove {name}', { name: a.name })}
-      onClick={() => void change(a.linkKey!, false)}
+      onClick={() => takeOff(a)}
       className={layout === 'list'
         ? 'grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/card:opacity-100'
         : 'absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-md bg-[var(--surface-overlay)] text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/card:opacity-100'}>
@@ -247,7 +258,7 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
 type RelatedLayout = 'row' | 'tiles' | 'list';
 const LAYOUT_KEY = 'clayware.related.layout';
 const LAYOUTS: { id: RelatedLayout; label: string; icon: React.ReactNode }[] = [
-  { id: 'row', label: 'One row', icon: <GalleryHorizontal size={14} /> },
+  { id: 'row', label: 'One row', icon: <ScrollRow size={14} /> },
   { id: 'tiles', label: 'Tiles', icon: <LayoutGrid size={14} /> },
   { id: 'list', label: 'List', icon: <ListIcon size={14} /> },
 ];

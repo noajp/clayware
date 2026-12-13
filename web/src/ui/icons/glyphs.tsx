@@ -583,6 +583,11 @@ export const Blocks = glyph('Blocks', {
 });
 export const Columns3 = glyph('Columns3', { solid: <rect x="2.5" y="2.75" width="11" height="10.5" rx="1.9" />, cut: <path d="M6.2 2v12M9.8 2v12" /> });
 export const Rows3 = glyph('Rows3', { solid: <rect x="2.5" y="2.75" width="11" height="10.5" rx="1.9" />, cut: <path d="M2 6.3h12M2 9.7h12" /> });
+// Cards in one row that runs on past the edge: two whole, the third cut off
+// at the right — a row that scrolls sideways.
+export const ScrollRow = glyph('ScrollRow', {
+  solid: <><rect x="1.25" y="4" width="5.5" height="8" rx="1.3" /><rect x="8" y="4" width="5.5" height="8" rx="1.3" /><rect x="14.75" y="4" width="1.25" height="8" rx="0.5" /></>,
+});
 
 export const GripVertical = glyph('GripVertical', {
   solid: <>{[4.25, 8, 11.75].flatMap((y) => [6, 10].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.05" />))}</>,
