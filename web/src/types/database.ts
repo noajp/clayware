@@ -834,10 +834,15 @@ export interface CustomColumnOptions {
 // Where a column APPEARS is a separate concern — see CustomColumnPlacement.
 // Values always key by the Element, so a multi-homed Element shows the same
 // value from every list, Asana-style.
+/** What a field is filled in on. Object and Portfolio fields belong to the
+ *  Space (activity_space_id) and show on every Object or Portfolio in it. */
+export type FieldTarget = 'element' | 'object' | 'portfolio'
+
 export interface CustomColumn {
   id: string
   object_id: string | null
   activity_space_id: string | null
+  applies_to: FieldTarget
   owner_user_id: string | null
   name: string
   column_type: CustomColumnType
@@ -853,6 +858,7 @@ export interface CustomColumnInsert {
   id?: string
   object_id?: string | null
   activity_space_id?: string | null
+  applies_to?: FieldTarget
   owner_user_id?: string | null
   name: string
   column_type: CustomColumnType
@@ -902,12 +908,13 @@ export interface CustomColumnUpdate {
   updated_at?: string | null
 }
 
-// A value targets an Element.
+// A value targets an Element, an Object or a Portfolio (strategy_id).
 export interface CustomColumnValue {
   id: string
   column_id: string
   element_id: string | null
   object_id: string | null
+  strategy_id?: string | null
   value: Json
   created_at: string | null
   updated_at: string | null
@@ -918,6 +925,7 @@ export interface CustomColumnValueInsert {
   column_id: string
   element_id?: string | null
   object_id?: string | null
+  strategy_id?: string | null
   value: Json
   created_at?: string | null
   updated_at?: string | null
@@ -928,6 +936,7 @@ export interface CustomColumnValueUpdate {
   column_id?: string
   element_id?: string | null
   object_id?: string | null
+  strategy_id?: string | null
   value?: Json
   created_at?: string | null
   updated_at?: string | null

@@ -19,7 +19,7 @@ import type { Database as Generated, Json } from './supabase'
 import type * as H from './database'
 import type {
   AgentActionStatus, AgentRunMode, AgentRunStatus, AgentRunStepType, ApprovalState,
-  AssetKind, AssetStatus, CodeChangeState, CommentAuthorKind, CustomColumnOptions, CustomColumnType,
+  AssetKind, AssetStatus, CodeChangeState, CommentAuthorKind, CustomColumnOptions, CustomColumnType, FieldTarget,
   DataTableColumnType, DataTableStatus, RiskThresholds, EdgeType, ElementDirection, ElementStatus,
   IntentAlignmentKind, IntentAlignmentSeverity, IntentBindingTarget, IntentEscalationStatus,
   IntentEscalationTrigger, IntentKind, IntentLineageKind, IntentNextActionStatus, IntentPredictionRole,
@@ -80,7 +80,7 @@ interface ColumnOverrides {
   element_comments: { author_kind: CommentAuthorKind }
   element_approvals: { state: ApprovalState }
   notifications: { kind: NotificationKind }
-  custom_columns: { column_type: CustomColumnType; options: CustomColumnOptions }
+  custom_columns: { column_type: CustomColumnType; options: CustomColumnOptions; applies_to: FieldTarget }
   object_tabs: { tab_type: ObjectTabType }
   strategies: { status: StrategyStatus; scope: StrategyScope; delegation: StrategyDelegation }
   visions: { privacy: 'workspace' | 'private' }

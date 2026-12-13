@@ -154,7 +154,8 @@ interface ListTableProps {
   /** Remove an Element type from the Space's list (TypeCell edit mode's
    *  per-chip "×"). When omitted, the footer Edit toggle is hidden. */
   onRemoveType?: (name: string) => void | Promise<void>;
-  /** Save a custom-column value for an Element. Required when customColumns is set. */
+  /** Save a field's value for a row (an Element, or an Object on an Object
+   *  list). Required when customColumns is set. */
   onCustomColumnValueChange?: (columnId: string, elementId: string, value: Json) => void | Promise<void>;
   /** Open the Add-Column modal from the column header's "+" button. When
    *  set, clicking "+" triggers this instead of the built-in toggle menu. */
@@ -1161,6 +1162,7 @@ export function ListTable({
                         onRowSelect={stableObjectRowSelect}
                         onObjectUpdate={onObjectUpdate}
                         objectWorkers={objectWorkers}
+                        onCustomColumnValueChange={onCustomColumnValueChange ? stableCustomColChange : undefined}
                       />
                       );
                     })}

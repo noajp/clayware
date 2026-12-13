@@ -272,3 +272,67 @@ export async function setCustomColumnValue(
   invalidateCustomColumnLists();
   return data as CustomColumnValue;
 }
+
+// ============================================
+// Fields on Objects and Portfolios
+//
+// A Space's Object fields show on every Object in it, its Portfolio fields on
+// every Portfolio: no placement. An Object's value keys by object_id, a
+// Portfolio's by strategy_id.
+// ============================================
+
+/** What a record field is filled in on. */
+export type RecordKind = 'object' | 'portfolio';
+
+function recordKey(kind: RecordKind): 'object_id' | 'strategy_id' {
+  return kind === 'object' ? 'object_id' : 'strategy_id';
+}
+
+/** The Space's fields for Objects or Portfolios, with every value the reader
+ *  may see keyed by the Object's or Portfolio's id. */
+export async function fetchRecordFields(spaceId: string, kind: RecordKind): Promise<CustomColumnWithValues[]> {
+  const { data: columns, error } = await supabase
+    .from('custom_columns')
+    .select('*')
+    .eq('activity_space_id', spaceId)
+    .eq('applies_to', kind)
+    .eq('is_visible', true)
+    .order('order_index');
+  if (error) throw error;
+  const defs = (columns ?? []) as CustomColumn[];
+  if (defs.length === 0) return [];
+  const key = recordKey(kind);
+  const values = await selectIn(defs.map((c) => c.id), (chunk) =>
+    supabase.from('custom_column_values').select('*').in('column_id', chunk).not(key, 'is', null),
+  );
+  const byColumn: Record<string, Record<string, CustomColumnValue>> = {};
+  for (const v of values as CustomColumnValue[]) {
+    const recordId = v[key];
+    if (!recordId) continue;
+    (byColumn[v.column_id] ??= {})[recordId] = v;
+  }
+  return defs.map((c) => ({ ...c, values: byColumn[c.id] ?? {} }));
+}
+
+/** Set an Object's or a Portfolio's value for a field. */
+export async function setRecordFieldValue(
+  columnId: string,
+  kind: RecordKind,
+  recordId: string,
+  value: Json,
+): Promise<CustomColumnValue> {
+  const key = recordKey(kind);
+  const { data: existing, error: readError } = await supabase
+    .from('custom_column_values')
+    .select('id')
+    .eq('column_id', columnId)
+    .eq(key, recordId)
+    .maybeSingle();
+  if (readError) throw readError;
+  const { data, error } = existing
+    ? await supabase.from('custom_column_values').update({ value }).eq('id', existing.id).select().single()
+    : await supabase.from('custom_column_values').insert(kind === 'object' ? { column_id: columnId, object_id: recordId, value } : { column_id: columnId, strategy_id: recordId, value }).select().single();
+  if (error) throw error;
+  invalidateCustomColumnLists();
+  return data as CustomColumnValue;
+}

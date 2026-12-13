@@ -26,7 +26,9 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface CustomColumnCellProps {
   column: CustomColumnWithValues;
-  elementId: string;
+  /** The Element the value is on; absent for an Object's or a Portfolio's
+   *  field, whose Person picker offers the Space's Workers. */
+  elementId?: string;
   value: Json;
   onChange: (value: Json) => void | Promise<void>;
   displayMode?: 'table' | 'pill';
@@ -238,12 +240,14 @@ function PersonCell({
   onChange: (v: Json) => void;
   renderWithLabel: (c: React.ReactNode) => React.ReactNode;
   columnLabel: string;
-  elementId: string;
+  elementId?: string;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const { data: spaceWorkers } = useWorkers();
-  const { data: workers, loading } = useAssignableWorkers({ elementId }, open);
+  const { data: spaceWorkers, loading: spaceLoading } = useWorkers();
+  const { data: elementWorkers, loading: elementLoading } = useAssignableWorkers({ elementId }, open && !!elementId);
+  const workers = elementId ? elementWorkers : spaceWorkers;
+  const loading = elementId ? elementLoading : spaceLoading;
   const currentId = typeof value === 'string' ? value : '';
   const current = useWorkerById(currentId || null, spaceWorkers);
 
