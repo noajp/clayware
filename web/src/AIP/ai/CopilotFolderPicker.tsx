@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, Folder as FolderIcon, FolderPlus, FolderX, Search } from '@/ui/icons';
+import { FOLDER_SCALE } from '@/Frame/sidebar/NavIcons';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { MenuCheck } from '@/ui/dropdown-menu';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -47,8 +48,8 @@ export function CopilotFolderPicker() {
           className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-[13px] text-foreground/85 transition-colors hover:bg-[var(--surface-strong)] data-[state=open]:bg-[var(--surface-strong)]"
         >
           {current
-            ? <FolderIcon size={14} className="shrink-0 text-[var(--accent-text)]" />
-            : <FolderX size={14} className="shrink-0 text-muted-foreground" />}
+            ? <FolderIcon size={16} className={`shrink-0 text-[var(--accent-text)] ${FOLDER_SCALE}`} />
+            : <FolderX size={16} className={`shrink-0 text-muted-foreground ${FOLDER_SCALE}`} />}
           <span className="min-w-0 truncate">{current?.name ?? t('No folder')}</span>
           <ChevronDown size={12} className="shrink-0 text-muted-foreground" />
         </button>
@@ -71,7 +72,7 @@ export function CopilotFolderPicker() {
             <div className="max-h-56 overflow-y-auto">
               {shown.map((f) => (
                 <button key={f.id} type="button" onClick={() => choose(f.id)} className={row}>
-                  <FolderIcon size={14} className="shrink-0 text-muted-foreground" />
+                  <FolderIcon size={16} className={`shrink-0 text-muted-foreground ${FOLDER_SCALE}`} />
                   <span className="min-w-0 flex-1 truncate">{f.name}</span>
                   {f.id === currentId && <MenuCheck />}
                 </button>
@@ -82,12 +83,12 @@ export function CopilotFolderPicker() {
           </>
         )}
         <button type="button" onClick={() => void create()} className={row}>
-          <FolderPlus size={14} className="shrink-0 text-muted-foreground" />
+          <FolderPlus size={16} className={`shrink-0 text-muted-foreground ${FOLDER_SCALE}`} />
           <span className="flex-1">{t('New folder')}</span>
         </button>
         <div className="my-1 border-t border-border/60" />
         <button type="button" onClick={() => choose(null)} className={row}>
-          <FolderX size={14} className="shrink-0 text-muted-foreground" />
+          <FolderX size={16} className={`shrink-0 text-muted-foreground ${FOLDER_SCALE}`} />
           <span className="flex-1">{t('No folder')}</span>
           {currentId === null && <MenuCheck />}
         </button>
