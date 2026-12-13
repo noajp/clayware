@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Plus, X } from '@/ui/icons';
+import { Lock, LockOpen, Plus, X } from '@/ui/icons';
 import { useNowWork } from '@/hooks/useNowWork';
 import { setElementDependency } from '@/hooks/coordinationData';
 import { useCurrentUserId } from '@/providers/authContext';
@@ -117,7 +117,10 @@ function DependencyEditor({ elementId, spaceId, onOpenElement, onChanged, openSi
             const matching = edges.filter((edge) => direction === 'incoming' ? edge.to_element === elementId : edge.from_element === elementId);
             const choose = () => { setRelation(direction); setSearch(''); setOpen(true); };
             return <div key={direction} className="flex min-h-8 items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted/40">
-              <span className="w-24 shrink-0 text-[12px] leading-5 text-muted-foreground">{direction === 'incoming' ? t('Waits for') : t('Unblocks')}</span>
+              <span className="flex w-[112px] shrink-0 items-center gap-1.5 text-[12px] leading-5 text-[var(--text-tertiary)]">
+                <span className="flex size-4 shrink-0 items-center justify-center">{direction === 'incoming' ? <Lock size={14} /> : <LockOpen size={14} />}</span>
+                <span className="truncate">{direction === 'incoming' ? t('Waits for') : t('Unblocks')}</span>
+              </span>
               <div className="min-w-0 flex-1">
                 {matching.map((edge) => {
                   const targetId = direction === 'incoming' ? edge.from_element : edge.to_element;

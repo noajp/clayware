@@ -57,13 +57,13 @@ import { CustomColumnCell } from '@/Function/property/CustomColumnCell';
 import type { Json } from '@/types/database';
 import { getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { ElementStatusMark, useElementStatusName } from '@/Function/shared/ElementStatusMark';
-import { WorkerAvatarStack } from '@/Function/shared/WorkerAvatar';
 import { workerTriggerLabel } from '@/Function/shared/workerReach';
 import { AssigneeMenuContent } from '@/Function/shared/AssigneeMenu';
 import { liveLease, holderLabel, formatRemaining } from '@/Function/shared/element/lease';
 import { useNow } from '@/Function/shared/useNow';
 import { clearUnsavedDraft, pendingDraft, readUnsavedDraft, stashUnsavedDraft } from '@/Function/shared/element/unsavedDraft';
-import { Fingerprint, Copy, Bot, Play } from '@/ui/icons';
+import { Fingerprint, Copy, Bot, Play, Contrast } from '@/ui/icons';
+import { ElementTypeIcon } from '@/Frame/icons';
 import { labelColor, labelColorKey, spaceLabelNames, useLabelColors, setLabelColorLocal } from '@/Function/shared/labelColor';
 import { setSpaceLabelColor, useSpaceSettings } from '@/hooks/spaceSettingsData';
 import { LabelPaletteRows } from '@/Function/shared/LabelPaletteRows';
@@ -95,7 +95,7 @@ import { ElementCommentsPanel } from './ElementCommentsPanel';
 import { ElementApprovalMenu } from './ElementApprovalMenu';
 import { ApprovalRequestBanner } from './ApprovalRequestBanner';
 import { ElementActionsMenu } from './ElementActionsMenu';
-import { ACTION_LABEL, ActionIcon, ActionPicker } from '@/Function/shared/elementAction';
+import { ACTION_LABEL, ActionPicker } from '@/Function/shared/elementAction';
 import { isElementAction, type ElementAction } from '@/Function/shared/elementActionKinds';
 import { FileImportActions, canImport } from './FileImportActions';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
@@ -646,7 +646,7 @@ function ElementDetailBody({
                   clickable to open that Object. */}
               {memberObjects.length === 0 ? (
                 <RailRow
-                  icon={<span className="text-muted-foreground"><ObjectIcon size={16} /></span>}
+                  icon={<ObjectIcon size={14} />}
                   name={t('Object')}
                   label={t('Not in any Object')}
                   placeholder
@@ -657,7 +657,7 @@ function ElementDetailBody({
                   const rowName = i === 0 ? (memberObjects.length > 1 ? t('Objects') : t('Object')) : '';
                   const row = (
                     <RailRow
-                      icon={<span className="text-muted-foreground"><ObjectIcon size={16} /></span>}
+                      icon={<ObjectIcon size={14} />}
                       name={rowName}
                       label={o.name}
                       dense
@@ -688,7 +688,7 @@ function ElementDetailBody({
                 trigger={
                   <button className="w-full">
                     <RailRow
-                      icon={<ElementStatusMark status={element.status} statusId={element.status_id} progress={getElementProgress(element, customColumns)} size={14} />}
+                      icon={<Contrast size={14} />}
                       name={t('Status')}
                       label={statusName(element)}
                       dense
@@ -702,7 +702,7 @@ function ElementDetailBody({
                 trigger={
                   <button className="w-full">
                     <RailRow
-                      icon={elementAction ? <ActionIcon action={elementAction} size={16} /> : <Play size={16} className="text-muted-foreground" />}
+                      icon={<Play size={14} />}
                       name={t('Action')}
                       label={elementAction ? t(ACTION_LABEL[elementAction]) : t('Set action')}
                       placeholder={!elementAction}
@@ -716,7 +716,7 @@ function ElementDetailBody({
                 <PopoverTrigger asChild>
                   <button className="w-full">
                     <RailRow
-                      icon={<Calendar className="size-4 text-muted-foreground" />}
+                      icon={<Calendar size={14} />}
                       name={t('Date')}
                       label={
                         element.start_date || element.due_date
@@ -776,11 +776,7 @@ function ElementDetailBody({
                     aria-label={workerTriggerLabel(t('Assignee'), element.assignees?.map((a) => a.worker ?? null).filter((w): w is NonNullable<typeof w> => !!w) ?? [])}
                   >
                     <RailRow
-                      icon={
-                        element.assignees?.length
-                          ? <WorkerAvatarStack workers={element.assignees.map(a => a.worker)} size={14} />
-                          : <User className="size-4 text-muted-foreground" />
-                      }
+                      icon={<User size={14} />}
                       name={t('Assignee')}
                       label={<span className="flex min-w-0 items-center gap-1.5">
                         <span className="truncate">{element.assignees?.length
@@ -807,7 +803,7 @@ function ElementDetailBody({
               {/* Lease — shown only while live; a lapsed lease is nobody. */}
               {lease && (
                 <RailRow
-                  icon={<Fingerprint className="size-4 text-muted-foreground" />}
+                  icon={<Fingerprint size={14} />}
                   name={t('Lease')}
                   label={
                     // The rail is the long form the row chip defers to, so it
@@ -1089,7 +1085,7 @@ function TypePicker({
         <button className="w-full">
           <RailRow
             name={t('Type')}
-            icon={<TypeMark type={value} icons={typeIcons} size={16} />}
+            icon={<ElementTypeIcon size={14} />}
             label={value ?? t('Set type')}
             placeholder={!value}
             dense

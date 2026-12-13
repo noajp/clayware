@@ -3,8 +3,8 @@
 import { useMemo } from 'react';
 import { RailRow } from '@/Function/shared/RailRow';
 import { ProgressBelt } from '@/Function/shared/ProgressBelt';
-import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
+import { Contrast, Gauge, History, User as UserIcon } from '@/ui/icons';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { completionOf } from '@/Function/shared/completion';
 import { formatRelative } from '@/Function/shared/dateUtils';
@@ -12,7 +12,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useStrategies, useWorkers, updateStrategy } from '@/hooks/useSupabase';
 import { useWorkStatuses } from '@/hooks/workStatuses';
 import { statusOf } from '@/Function/shared/workStatus';
-import { WorkStatusMark, WorkStatusPicker } from '@/Function/shared/WorkStatusPicker';
+import { WorkStatusPicker } from '@/Function/shared/WorkStatusPicker';
 import { useStatusName } from '@/Function/shared/StatusLook';
 import type { WidgetHost } from '../types';
 
@@ -39,7 +39,7 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
 
   // The stage it stands in, and the Space's own status within it.
   const status = statusOf('work', statusRows, strategy.work_stage, strategy.work_status_id);
-  const statusRow = <RailRow name={t('Status')} icon={<WorkStatusMark status={status} progress={progress.pct} />} label={nameOf(status)} />;
+  const statusRow = <RailRow name={t('Status')} icon={<Contrast size={14} />} label={nameOf(status)} />;
 
   return (
     <div className="py-1">
@@ -54,9 +54,9 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
         </WorkStatusPicker>
       )}
       <RailRow name={t('Lead')} placeholder={!owner}
-        icon={owner ? <WorkerAvatar worker={owner} size={14} /> : undefined}
+        icon={<UserIcon size={14} />}
         label={owner?.name ?? t('Unknown')} />
-      <RailRow name={t('Progress')} label={
+      <RailRow name={t('Progress')} icon={<Gauge size={14} />} label={
         <span className="flex w-full items-center gap-2">
           <ProgressBelt value={progress.pct} className="flex-1" />
           <span className="shrink-0 text-[12px] tabular-nums text-muted-foreground">{progress.pct}%</span>
@@ -64,11 +64,11 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
       } />
       {/* What a Portfolio holds: its Objects and the Portfolios under it.
           Elements belong to the Objects, not to the Portfolio. */}
-      <RailRow name={t('Objects')} icon={<ObjectIcon size={16} />}
+      <RailRow name={t('Objects')} icon={<ObjectIcon size={14} />}
         label={<span className="tabular-nums">{strategy.objectIds.length}</span>} />
-      <RailRow name={t('Portfolios')} icon={<NavStrategyIcon size={16} />}
+      <RailRow name={t('Portfolios')} icon={<NavStrategyIcon size={14} />}
         label={<span className="tabular-nums">{childCount}</span>} />
-      <RailRow name={t('Updated')} label={formatRelative(strategy.updated_at)} />
+      <RailRow name={t('Updated')} icon={<History size={14} />} label={formatRelative(strategy.updated_at)} />
     </div>
   );
 }
