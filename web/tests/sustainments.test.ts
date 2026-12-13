@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
 
-import { NOT_ALLOWED, assertChanged, isMissingTable, nextSustainmentOrder } from '@/hooks/useSustainments';
+import { NOT_ALLOWED, assertChanged, isMissingTable, isSustainmentApp, nextSustainmentOrder } from '@/hooks/useSustainments';
 
 describe('nextSustainmentOrder', () => {
   it('puts a new Sustainment after the last one', () => {
@@ -29,5 +29,14 @@ describe('assertChanged', () => {
   });
   it('lets a change that touched a row through', () => {
     expect(() => assertChanged([{ id: 'a' }])).not.toThrow();
+  });
+});
+
+describe('isSustainmentApp', () => {
+  it('keeps a failed first build an app, not a definition shell', () => {
+    expect(isSustainmentApp({ app_revision: 0, app_building: false, app_request: '料金案内を作って' })).toBe(true);
+    expect(isSustainmentApp({ app_revision: 0, app_building: true, app_request: null })).toBe(true);
+    expect(isSustainmentApp({ app_revision: 2, app_building: false, app_request: null })).toBe(true);
+    expect(isSustainmentApp({ app_revision: 0, app_building: false, app_request: null })).toBe(false);
   });
 });

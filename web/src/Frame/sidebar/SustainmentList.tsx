@@ -16,7 +16,7 @@ import { screensOf, type Screen } from '@/Function/sustainment/screens';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainmentRecords } from '@/hooks/useSustainmentRecords';
 import { useSustainmentApp } from '@/hooks/useSustainmentApp';
-import { HAS_RECORDS, NOT_ALLOWED, useSustainments } from '@/hooks/useSustainments';
+import { HAS_RECORDS, NOT_ALLOWED, isSustainmentApp, useSustainments } from '@/hooks/useSustainments';
 import type { SustainmentFunction } from '@/types/database';
 
 type Go = (place: { functionId: string | null; screen?: string | null }) => void;
@@ -51,7 +51,7 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
   // One app built from a request has no functions and no setup. Its
   // places are declared with the app and drawn here, in Clayware's own
   // sidebar; the island holds only the open screen.
-  const freeApp = (sustainment.app_revision ?? 0) > 0 || sustainment.app_building;
+  const freeApp = isSustainmentApp(sustainment);
   const remove = async () => {
     const message = functions.length > 0
       ? t('Delete “{name}” and its functions? This can’t be undone.', { name: sustainment.name })

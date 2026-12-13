@@ -10,7 +10,7 @@ import { ScreenIcon } from '@/Function/sustainment/ScreenIcon';
 import { screenOfType, type Screen } from '@/Function/sustainment/screens';
 import type { TypeDef } from '@/Function/sustainment/definition';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
-import { useSustainments } from '@/hooks/useSustainments';
+import { isSustainmentApp, useSustainments } from '@/hooks/useSustainments';
 import { useSustainmentApp } from '@/hooks/useSustainmentApp';
 import type { Sustainment, SustainmentFunction } from '@/types/database';
 import { EMPTY_LIST, listed, ScreenActions, ScreenPage, type ListState } from './app/ScreenPage';
@@ -67,7 +67,7 @@ export function SustainmentView({ sustainmentId, functionId, screen, recordId, o
 
   const fn = functionId ? functions.data.find((f) => f.id === functionId) ?? null : null;
   // Built from a request as one app: the app is the whole page.
-  if ((sustainment.app_revision ?? 0) > 0 || sustainment.app_building) {
+  if (isSustainmentApp(sustainment)) {
     const icon = (size: number) => <ItemIcon icon={sustainment.icon} size={size} fallback={<Initial sustainment={sustainment} size={size} />} />;
     return (
       <MainIsland crumbs={[{ id: sustainment.id, label: sustainment.name, icon: icon(14) },

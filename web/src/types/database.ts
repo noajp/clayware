@@ -2044,6 +2044,10 @@ export interface Sustainment {
   app_revision?: number
   /** The builder is still writing it (or rewriting it). */
   app_building?: boolean
+  /** The request it was built from. Present before the first revision and
+   *  after a failed build, when revision and building alone would make it
+   *  look like an old definition Sustainment. */
+  app_request?: string | null
 }
 
 /** One function of a Sustainment (billing, expenses, deals …): its
