@@ -666,7 +666,7 @@ function ElementDetailBody({
                   clickable to open that Object. */}
               {memberObjects.length === 0 ? (
                 <RailRow
-                  icon={<span className="text-muted-foreground"><ObjectIcon size={14} /></span>}
+                  icon={<span className="text-muted-foreground"><ObjectIcon size={16} /></span>}
                   name={t('Object')}
                   label={t('Not in any Object')}
                   placeholder
@@ -677,7 +677,7 @@ function ElementDetailBody({
                   const rowName = i === 0 ? (memberObjects.length > 1 ? t('Objects') : t('Object')) : '';
                   const row = (
                     <RailRow
-                      icon={<span className="text-muted-foreground"><ObjectIcon size={14} /></span>}
+                      icon={<span className="text-muted-foreground"><ObjectIcon size={16} /></span>}
                       name={rowName}
                       label={o.name}
                       dense
@@ -722,7 +722,7 @@ function ElementDetailBody({
                 trigger={
                   <button className="w-full">
                     <RailRow
-                      icon={elementAction ? <ActionIcon action={elementAction} size={14} /> : <Play size={14} className="text-muted-foreground" />}
+                      icon={elementAction ? <ActionIcon action={elementAction} size={16} /> : <Play size={16} className="text-muted-foreground" />}
                       name={t('Action')}
                       label={elementAction ? t(ACTION_LABEL[elementAction]) : t('Set action')}
                       placeholder={!elementAction}
@@ -736,7 +736,7 @@ function ElementDetailBody({
                 <PopoverTrigger asChild>
                   <button className="w-full">
                     <RailRow
-                      icon={<Calendar className="size-3.5 text-muted-foreground" />}
+                      icon={<Calendar className="size-4 text-muted-foreground" />}
                       name={t('Date')}
                       label={
                         element.start_date || element.due_date
@@ -798,8 +798,8 @@ function ElementDetailBody({
                     <RailRow
                       icon={
                         element.assignees?.length
-                          ? <WorkerAvatarStack workers={element.assignees.map(a => a.worker)} size={16} />
-                          : <User className="size-3.5 text-muted-foreground" />
+                          ? <WorkerAvatarStack workers={element.assignees.map(a => a.worker)} size={14} />
+                          : <User className="size-4 text-muted-foreground" />
                       }
                       name={t('Assignee')}
                       label={<span className="flex min-w-0 items-center gap-1.5">
@@ -827,7 +827,7 @@ function ElementDetailBody({
               {/* Lease — shown only while live; a lapsed lease is nobody. */}
               {lease && (
                 <RailRow
-                  icon={<Fingerprint className="size-3.5 text-muted-foreground" />}
+                  icon={<Fingerprint className="size-4 text-muted-foreground" />}
                   name={t('Lease')}
                   label={
                     // The rail is the long form the row chip defers to, so it
@@ -1122,7 +1122,7 @@ function TypePicker({
         <button className="w-full">
           <RailRow
             name={t('Type')}
-            icon={<TypeMark type={value} icons={typeIcons} size={14} />}
+            icon={<TypeMark type={value} icons={typeIcons} size={16} />}
             label={value ?? t('Set type')}
             placeholder={!value}
             dense

@@ -5,7 +5,7 @@ import { RailRow } from '@/Function/shared/RailRow';
 import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NAV_FOLDER_SCALE, NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { completionOf } from '@/Function/shared/completion';
 import { formatRelative } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -54,7 +54,7 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
         </WorkStatusPicker>
       )}
       <RailRow name={t('Owner')} placeholder={!owner}
-        icon={owner ? <WorkerAvatar worker={owner} size={16} /> : undefined}
+        icon={owner ? <WorkerAvatar worker={owner} size={14} /> : undefined}
         label={owner?.name ?? t('Unknown')} />
       <RailRow name={t('Progress')} label={
         <span className="flex w-full items-center gap-2">
@@ -64,9 +64,9 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
       } />
       {/* What a Portfolio holds: its Objects and the Portfolios under it.
           Elements belong to the Objects, not to the Portfolio. */}
-      <RailRow name={t('Objects')} icon={<ObjectIcon size={14} />}
+      <RailRow name={t('Objects')} icon={<ObjectIcon size={16} />}
         label={<span className="tabular-nums">{strategy.objectIds.length}</span>} />
-      <RailRow name={t('Portfolios')} icon={<NavStrategyIcon size={14} />}
+      <RailRow name={t('Portfolios')} icon={<NavStrategyIcon size={16} className={NAV_FOLDER_SCALE} />}
         label={<span className="tabular-nums">{childCount}</span>} />
       <RailRow name={t('Updated')} label={formatRelative(strategy.updated_at)} />
     </div>

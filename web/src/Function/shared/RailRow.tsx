@@ -9,6 +9,10 @@
  *
  *   [ name (w-24, 12px muted) ][ icon ][ label (13px, truncates) ]
  *
+ * The icon slot is 16px and draws its glyph an eighth larger, as the
+ * sidebar's does: a line icon passed at 16 and a Status mark or an avatar
+ * at 14 all come out at about 14px — one icon size across the app.
+ *
  * A set value is foreground and an unset one is muted, so the rail can be
  * read for what is filled in without reading the words.
  *
@@ -45,7 +49,7 @@ export function RailRow({
       )}
       <span className="flex min-w-0 items-center gap-1.5">
         {icon && (
-          <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+          <span className="flex size-4 shrink-0 scale-[1.125] items-center justify-center text-muted-foreground">
             {icon}
           </span>
         )}
