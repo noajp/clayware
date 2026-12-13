@@ -67,6 +67,7 @@ import {
 import { AddRelatedMenuItems, ArtifactsSection } from '../ArtifactsSection';
 import { ObjectTable } from '../lists/ActivityListViews';
 import { EmptyState } from '@/Function/shared/EmptyState';
+import { PropertiesToggle, usePropertiesRail } from '@/Function/shared/PropertiesToggle';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -307,6 +308,8 @@ function StrategyDetailView({
   // The Note pinned to this Portfolio (its Document), as on an Element.
   const linkNote = async (noteId: string | null) => { await updateStrategy(strategy.id, { note_id: noteId }); onSaved(); };
   const [tab, setTab] = useState<StrategyTab>(() => loadStrategyTab(strategy.id));
+  // The Properties rail beside the Overview, opened and closed from the tabs' row.
+  const [railOpen] = usePropertiesRail('portfolio');
   // The boards' orientation — the one preference every board shares,
   // owned here so the tabs-row toggle turns the mounted board live.
   const [boardOrientation, setBoardOrientation] = useBoardOrientation();
@@ -642,6 +645,8 @@ function StrategyDetailView({
       <ViewTabs tabs={tabs} active={shownTab} onSelect={setTab} label={t('Portfolio views')} renameKey="portfolio"
         actions={shownTab === 'chain' ? (
           <BoardOrientationToggle orientation={boardOrientation} onChange={setBoardOrientation} />
+        ) : shownTab === 'overview' ? (
+          <PropertiesToggle page="portfolio" />
         ) : undefined} />
 
       <div ref={contentRef} className="flex-1 overflow-auto">
@@ -693,7 +698,7 @@ function StrategyDetailView({
         ) : (
         <InitiativeBoard surface="campaign" defaults={INITIATIVE_BOARD} subjectId={strategy.id} host={host} zones={BOARD_ZONES}>
         {/* The island: the Portfolio's properties, and whatever else was placed beside it. */}
-        <DetailPage rail={<WidgetZone zone="rail" />} head={<>
+        <DetailPage rail={<WidgetZone zone="rail" />} railHidden={!railOpen} head={<>
           <EmbedHostContext.Provider value={embeds}>
             <PageHead key={strategy.id}
               icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavStrategyIcon size={22} />} />}

@@ -62,13 +62,16 @@ const PAGE_TITLE_WEIGHT = { fontWeight: 600 } as const;
  * disappearing, so no field is ever out of reach. `reader` is Element's
  * narrow reading width, its rail always under the document.
  */
-export function DetailPage({ head, actions, rail, reader = false, children }: {
+export function DetailPage({ head, actions, rail: railContent, railHidden = false, reader = false, children }: {
   head: ReactNode;
   actions?: ReactNode;
   rail?: ReactNode;
+  /** The person closed the Properties rail (PropertiesToggle): the page takes the width. */
+  railHidden?: boolean;
   reader?: boolean;
   children?: ReactNode;
 }) {
+  const rail = railHidden ? undefined : railContent;
   return (
     <div className={reader ? 'mx-auto w-full max-w-4xl px-5 py-7' : PAGE_BODY}>
       <div className={`grid grid-cols-1 items-start gap-8 ${reader || !rail ? '' : 'lg:grid-cols-[minmax(0,1fr)_320px]'}`}>

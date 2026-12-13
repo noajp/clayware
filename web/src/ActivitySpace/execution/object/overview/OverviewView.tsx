@@ -28,6 +28,7 @@ import {
   type WidgetHost,
   type Zone,
 } from '@/Function/widget';
+import { usePropertiesRail } from '@/Function/shared/PropertiesToggle';
 
 /** The rail beside; the document column is fixed, as on an Element's page.
  *  Nothing sits under the name, so there is no band. */
@@ -78,6 +79,7 @@ export function OverviewView({
   };
 
   const board = useBoard('object-overview', OBJECT_OVERVIEW_BOARD, object.id);
+  const [railOpen] = usePropertiesRail('object');
   const { user } = useAuthContext();
   const userId = user?.id ?? null;
   const { reactions, refresh: refreshReactions } = useObjectReactions(object.id);
@@ -116,7 +118,7 @@ export function OverviewView({
   return (
     <div className="h-full overflow-y-auto bg-card">
       <WidgetSurface board={board} host={host} zones={SURFACE_ZONES}>
-        <DetailPage rail={<WidgetZone zone="rail" />} head={
+        <DetailPage rail={<WidgetZone zone="rail" />} railHidden={!railOpen} head={
               <PageHead key={object.id}
                 icon={<ItemIconButton value={look} onChange={changeLook} defaultIcon={<ObjectIcon size={22} />} />}
                 title={object.name} description={object.description ?? ''} canEdit
