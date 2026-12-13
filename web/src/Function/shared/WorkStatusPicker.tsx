@@ -2,15 +2,8 @@
 
 import { useState, type ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
-import { StatusLook } from '@/Function/shared/StatusLook';
 import { StatusMenu } from '@/Function/shared/StatusMenu';
-import { stageOf, statusOf, statusesByStage, type Status, type StatusRow, type StatusScope } from '@/Function/shared/workStatus';
-
-/** An Object's or a Portfolio's status as a mark — the same marks an
- *  Element's status shows. `progress` fills the In Progress pie. */
-function WorkStatusMark({ status, progress = 0, size = 14 }: { status: Status; progress?: number; size?: number }) {
-  return <StatusLook status={status} progress={progress} size={size} />;
-}
+import { stageOf, statusOf, statusesByStage, type StatusRow, type StatusScope } from '@/Function/shared/workStatus';
 
 /**
  * Picks the status an Object or a Portfolio stands in — the same list an
