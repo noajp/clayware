@@ -1,9 +1,8 @@
 // Places from OpenStreetMap, with the terms of each public service kept.
-// Photon (komoot's public geocoder, fair use, no SLA) turns a name or an
-// address into coordinates; Overpass answers what is around a point, with
-// the tags OSM actually holds — opening hours, phone, website when someone
-// recorded them, and nothing invented when they did not. There are no
-// ratings or reviews in OSM; those stay a web_search question.
+// Photon (komoot's public geocoder, fair use, no SLA) and Wikidata turn a
+// name or an address into coordinates. Nearby facility search is disabled
+// pending a contracted places service or Clayware's own search base; see
+// the note at overpass() below.
 //
 // Nominatim's public server is deliberately not used: its policy forbids
 // building it in as a generic place-search service. The Photon endpoint is
@@ -13,55 +12,18 @@
 import type { ToolDef, ToolResult } from "./boardTools.ts";
 
 export const PHOTON_URL = "https://photon.komoot.io/api/";
-export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
-export const OVERPASS_FALLBACK_URL = "https://overpass.kumi.systems/api/interpreter";
 
-/** One Overpass query. The main instance's front end refuses some request
- *  shapes and datacentre addresses (406, and empty-looking answers in
- *  production on 2026-12-12, while the same query returned 15 cafes in
- *  Turbo), so an error or an empty answer is asked once more of the kumi
- *  instance, which invites any project. */
+/** Nearby facility search is disabled until Clayware has a contracted
+ *  places service or its own Overpass installation. On 2026-12-13
+ *  overpass-api.de told production: "Your queries are permanently banned
+ *  from overpass-api.de. Please install your own Overpass API or use a
+ *  commercial service." Do not route the same feature to another public
+ *  instance as a workaround. */
 const overpassAttempts: string[] = [];
 
-async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<string, unknown>> {
-  let last: Record<string, unknown> = {};
-  let failure = "";
+async function overpass(_fetchImpl: typeof fetch, _ql: string): Promise<Record<string, unknown>> {
   overpassAttempts.length = 0;
-  overpassAttempts.push(`ql=${ql}`);
-  const form = `data=${encodeURIComponent(ql)}`;
-  // Public instances from the OSM wiki. The main one sometimes answers
-  // 200 with no elements for a query it answered a minute earlier, and
-  // kumi answered HTML in production (both measured 2026-12-12), so the
-  // chain walks the global instances before giving an empty answer.
-  const tries: [string, string, string][] = [
-    [OVERPASS_URL, "application/x-www-form-urlencoded", form],
-    [`${OVERPASS_URL}?${new URLSearchParams({ data: ql })}`, "", ""],
-    [OVERPASS_FALLBACK_URL, "application/x-www-form-urlencoded", form],
-    ["https://lz4.overpass-api.de/api/interpreter", "application/x-www-form-urlencoded", form],
-    ["https://z.overpass-api.de/api/interpreter", "application/x-www-form-urlencoded", form],
-  ];
-  for (const [url, type, body] of tries) {
-    try {
-      const res = await fetchImpl(url, {
-        method: body ? "POST" : "GET",
-        headers: { ...(type ? { "content-type": type } : {}), "user-agent": UA },
-        ...(body ? { body } : {}),
-        signal: AbortSignal.timeout(40_000),
-      });
-      const text = await res.text();
-      let data: Record<string, unknown> = {};
-      try { data = JSON.parse(text) as Record<string, unknown>; } catch { /* an HTML refusal */ }
-      overpassAttempts.push(`${new URL(url).host} ${res.status} elements=${rows(data.elements).length} gen=${str(data.generator)}${str(data.remark) ? ` remark=${str(data.remark)}` : ""} body=${text.slice(0, 200).replace(/\s+/g, " ")}`);
-      if (!res.ok) { failure = `Overpass HTTP ${res.status}`; continue; }
-      last = data;
-      if (rows(last.elements).length) return last;
-    } catch (e) {
-      failure = e instanceof Error ? e.message : String(e);
-      overpassAttempts.push(`${new URL(url).host} error ${failure}`);
-    }
-  }
-  if (!Object.keys(last).length && failure) throw new Error(`${failure} (${overpassAttempts.join("; ")})`);
-  return last;
+  throw new Error("周辺施設検索は現在利用できません。契約済みの場所検索サービス、または自前運用の検索基盤が用意できるまで停止しています");
 }
 
 /** What Clay may ask Overpass for, as OSM tag filters. A closed list, so a
@@ -91,7 +53,7 @@ export const PLACE_SEARCH_TOOLS: ToolDef[] = [
   {
     name: "placeSearch",
     description:
-      "場所を OpenStreetMap で検索する。query だけなら名前・住所から座標と住所を引く。near（地名や駅名）と kind を渡すと、その周りの施設を距離・住所・営業時間・電話・Webサイト（OSMに記録があるものだけ）つきで返す。評価や口コミはOSMに無いので web_search で補う。営業時間が無い施設は「記録なし」で、閉まっているという意味ではない。出典は © OpenStreetMap contributors。",
+      "場所の名前・住所から座標と住所を引く。周辺施設検索（near+kind）は、契約済みの場所検索サービスまたは自前運用の検索基盤が用意できるまで停止中。評価や口コミは web_search で補う。出典は © OpenStreetMap contributors / Wikidata。",
     input_schema: {
       type: "object",
       properties: {
@@ -143,28 +105,6 @@ export interface Geocoded {
   osmUrl: string;
 }
 
-/** Photon refuses some datacentre addresses outright (HTTP 403 from the
- *  production region, 2026-12-12). Overpass can still find an exact name,
- *  which covers stations and named facilities — the usual centre of a
- *  nearby search. Partial names and addresses need Photon. */
-async function geocodeByName(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
-  const name = q.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-  const ql = `[out:json][timeout:25];(nwr["name"="${name}"];nwr["name:ja"="${name}"];nwr["name:en"="${name}"];);out center ${limit};`;
-  const data = await overpass(fetchImpl, ql);
-  return rows(data.elements).flatMap((e) => {
-    const tags = (e.tags ?? {}) as Record<string, unknown>;
-    const c = (e.center ?? {}) as Record<string, unknown>;
-    const lat = num(e.lat) ?? num(c.lat);
-    const lon = num(e.lon) ?? num(c.lon);
-    if (lat === undefined || lon === undefined) return [];
-    const address = [tags["addr:postcode"], tags["addr:province"], tags["addr:city"], tags["addr:suburb"], tags["addr:street"], tags["addr:housenumber"]]
-      .map(str).filter(Boolean).join(" ");
-    const kind = ["railway", "amenity", "shop", "tourism", "leisure", "place", "building"]
-      .filter((k) => str(tags[k])).map((k) => `${k}=${str(tags[k])}`)[0] ?? "";
-    return [{ name: str(tags.name) || q, address, lat, lon, kind, osmUrl: `https://www.openstreetmap.org/${str(e.type)}/${e.id}` }];
-  });
-}
-
 async function geocodeWikidata(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
   const api = "https://www.wikidata.org/w/api.php";
   const headers = { accept: "application/json", "user-agent": UA };
@@ -211,13 +151,12 @@ async function geocode(fetchImpl: typeof fetch, q: string, limit: number): Promi
     if (found.length) return found;
   } catch { /* fall through */ }
   // Wikidata holds coordinates (P625) for stations, facilities and towns,
-  // keyless and without the datacentre refusal. The exact-name Overpass
-  // search stays last: a planet-wide name scan can time out into emptiness.
+  // keyless and without the datacentre refusal.
   try {
     const wiki = await geocodeWikidata(fetchImpl, q, limit);
     if (wiki.length) return wiki;
   } catch { /* fall through */ }
-  return await geocodeByName(fetchImpl, q, limit);
+  return [];
 }
 
 async function geocodePhoton(fetchImpl: typeof fetch, q: string, limit: number): Promise<Geocoded[]> {
@@ -308,7 +247,7 @@ export async function runPlaceSearch(
     const query = str(input.query).trim() || near;
     if (!query) return { ok: false, error: "query か near+kind が要ります" };
     const places = await geocode(fetchImpl, query, limit);
-    return { ok: true, data: { query, places, ...(places.length ? {} : { note: `周辺検索の応答: ${overpassAttempts.join("; ")}` }), attribution: "© OpenStreetMap contributors" } };
+    return { ok: true, data: { query, places, attribution: "© OpenStreetMap contributors / Wikidata" } };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
