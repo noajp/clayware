@@ -33,14 +33,14 @@ function iconForGroup(groupBy: ListGroupBy, bucketId: string): React.ReactNode |
     case 'status':
       return <ElementProgressMark status={bucketId as ElementStatus} size={16} />;
     case 'assignee':
-      return <UserIcon size={14} />;
+      return <UserIcon size={18} />;
     case 'type':
-      return <ElementTypeIcon size={14} />;
+      return <ElementTypeIcon size={18} />;
     case 'label':
-      return <TagIcon size={14} />;
+      return <TagIcon size={18} />;
     case 'date_week':
     case 'date_month':
-      return <CalendarIcon size={14} />;
+      return <CalendarIcon size={18} />;
     default:
       return undefined;
   }

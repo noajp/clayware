@@ -243,7 +243,7 @@ export function ElementListView({ visionId, onOpen }: { visionId: string | null;
   // Grouped by Object (the list's first grouping), one band per Object.
   const objectSections = useMemo<ListSection[]>(() => objects
     .filter((o) => (o.elements ?? []).length > 0)
-    .map((o) => ({ id: o.id, name: o.name, icon: <ObjectIcon size={16} />, objects: [], elements: o.elements ?? [] })), [objects]);
+    .map((o) => ({ id: o.id, name: o.name, icon: <ObjectIcon size={18} />, objects: [], elements: o.elements ?? [] })), [objects]);
   return (
     <div className="flex h-full flex-col bg-card">
       <ListHeader vision={vision} title={t('Elements')} onOpen={onOpen}
