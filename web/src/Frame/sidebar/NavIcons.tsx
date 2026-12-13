@@ -14,7 +14,7 @@ import {
   Zap,
   ActivityCheck,
   Tiers,
-  NoteDots,
+  NotePen,
 } from '@/ui/icons';
 import { ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
 
@@ -31,8 +31,8 @@ export const NavObjectsIcon = ObjectIcon;
 export const NavSettingsIcon = ({ size = 20 }: { size?: number }) => <Settings size={size} strokeWidth={2} />;
 export const NavMyTasksIcon = ElementIcon;
 export const NavInboxIcon = ({ size = 20 }: { size?: number }) => <Bell size={size} strokeWidth={2} />;
-// Notebook: three dots with their lines in a rounded box, like Activity.
-export const NavNoteIcon = ({ size = 20 }: { size?: number }) => <NoteDots size={size} />;
+// Notebook: a page being written on, a pen at its corner.
+export const NavNoteIcon = ({ size = 20 }: { size?: number }) => <NotePen size={size} />;
 // A Sustainment's mark: layers in line, narrowing downward.
 export const NavSustainmentIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
   <Tiers size={size} strokeWidth={2} className={className} />

@@ -23,15 +23,15 @@ const PlusBox = createLucideIcon('RailPlus', [
   ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '5', key: 'box' }],
   ['path', { d: 'M12 8v8M8 12h8', key: 'plus' }],
 ]);
-// Notebook: three dots, each with its line, in the same rounded box as
-// Activity — a list of notes.
-const DotList = createLucideIcon('NoteDots', [
-  ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '5', key: 'box' }],
-  ['path', { d: 'M8 8h.01M8 12h.01M8 16h.01', key: 'dots' }],
-  ['path', { d: 'M11.5 8h4.5M11.5 12h4.5M11.5 16h4.5', key: 'lines' }],
+// Notebook: a page with rounded corners being written on — a pen at its
+// lower right corner, over two lines of text.
+const PenPage = createLucideIcon('NotePen', [
+  ['path', { d: 'M13 21H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v5', key: 'page' }],
+  ['path', { d: 'M7.5 9h9M7.5 13h5', key: 'lines' }],
+  ['path', { d: 'm19.5 15.5 1.5 1.5-4.5 4.5H15V20Z', key: 'pen' }],
 ]);
 
 export const ClayChat = (props: LucideProps) => <ChatBubble strokeWidth={RAIL_STROKE} {...props} />;
 export const ActivityCheck = (props: LucideProps) => <CheckBox strokeWidth={RAIL_STROKE} {...props} />;
 export const RailPlus = (props: LucideProps) => <PlusBox strokeWidth={RAIL_STROKE} {...props} />;
-export const NoteDots = (props: LucideProps) => <DotList strokeWidth={RAIL_STROKE} {...props} />;
+export const NotePen = (props: LucideProps) => <PenPage strokeWidth={RAIL_STROKE} {...props} />;
