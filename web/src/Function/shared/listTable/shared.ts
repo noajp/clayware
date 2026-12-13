@@ -169,10 +169,11 @@ export function selectionSquareClass(selPrev?: boolean, selNext?: boolean): stri
 // translucent blue — instead these paint the translucent tint as a
 // background-IMAGE (a flat gradient) layered over the opaque bg-card, which
 // composites to the exact same colour the non-sticky cells show.
-// Selection tints match the non-sticky band below.
-// non-sticky `bg-[var(--accent-default)]/15` band.
+// Every cell between the lead and the last takes the selection this way —
+// the scrolling ones too — so the whole row is one colour whatever lies
+// under it.
 export const STICKY_TINT_SELECTED =
-  '[&>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_15%,transparent),color-mix(in_oklab,var(--accent-default)_15%,transparent))] dark:[&>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_20%,transparent),color-mix(in_oklab,var(--accent-default)_20%,transparent))] [&:hover>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_20%,transparent),color-mix(in_oklab,var(--accent-default)_20%,transparent))] dark:[&:hover>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_25%,transparent),color-mix(in_oklab,var(--accent-default)_25%,transparent))]';
+  '[&>td:not(:first-child):not(:last-child)]:bg-card [&>td:not(:first-child):not(:last-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_15%,transparent),color-mix(in_oklab,var(--accent-default)_15%,transparent))] dark:[&>td:not(:first-child):not(:last-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_20%,transparent),color-mix(in_oklab,var(--accent-default)_20%,transparent))] [&:hover>td:not(:first-child):not(:last-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_20%,transparent),color-mix(in_oklab,var(--accent-default)_20%,transparent))] dark:[&:hover>td:not(:first-child):not(:last-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_25%,transparent),color-mix(in_oklab,var(--accent-default)_25%,transparent))]';
 
 export const STICKY_TINT_HOVER =
   '[&:hover>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--muted)_70%,transparent),color-mix(in_oklab,var(--muted)_70%,transparent))]';
