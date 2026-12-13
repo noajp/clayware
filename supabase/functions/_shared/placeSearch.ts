@@ -13,7 +13,6 @@
 import type { ToolDef, ToolResult } from "./boardTools.ts";
 
 export const PHOTON_URL = "https://photon.komoot.io/api/";
-export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 export const OVERPASS_FALLBACK_URL = "https://overpass.kumi.systems/api/interpreter";
 
 /** One Overpass query. The main instance's front end refuses some request
@@ -33,12 +32,12 @@ async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<str
   // 200 with no elements for a query it answered a minute earlier, and
   // kumi answered HTML in production (both measured 2026-12-12), so the
   // chain walks the global instances before giving an empty answer.
+  // overpass-api.de answered production with "Your queries are
+  // permanently banned ... use a commercial service" (2026-12-13, the
+  // shared datacentre address), so it is not asked again. kumi invites
+  // any project; a contracted places service replaces this constant.
   const tries: [string, string, string][] = [
-    [OVERPASS_URL, "application/x-www-form-urlencoded", form],
-    [`${OVERPASS_URL}?${new URLSearchParams({ data: ql })}`, "", ""],
     [OVERPASS_FALLBACK_URL, "application/x-www-form-urlencoded", form],
-    ["https://lz4.overpass-api.de/api/interpreter", "application/x-www-form-urlencoded", form],
-    ["https://z.overpass-api.de/api/interpreter", "application/x-www-form-urlencoded", form],
   ];
   for (const [url, type, body] of tries) {
     try {
@@ -51,7 +50,7 @@ async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<str
       const text = await res.text();
       let data: Record<string, unknown> = {};
       try { data = JSON.parse(text) as Record<string, unknown>; } catch { /* an HTML refusal */ }
-      overpassAttempts.push(`${new URL(url).host} ${res.status} elements=${rows(data.elements).length} gen=${str(data.generator)}${str(data.remark) ? ` remark=${str(data.remark)}` : ""} body=${text.slice(0, 200).replace(/\s+/g, " ")}`);
+      overpassAttempts.push(`${new URL(url).host} ${res.status} elements=${rows(data.elements).length} gen=${str(data.generator)}${str(data.remark) ? ` remark=${str(data.remark)}` : ""} body=${text.slice(0, 600).replace(/\s+/g, " ")}`);
       if (!res.ok) { failure = `Overpass HTTP ${res.status}`; continue; }
       last = data;
       if (rows(last.elements).length) return last;
