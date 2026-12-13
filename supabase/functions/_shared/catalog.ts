@@ -20,6 +20,7 @@ import { WAITING_WORK_TOOLS, WAITING_WORK_TOOL_NAMES, runWaitingWorkTool } from 
 import { SOCIAL_SEARCH_TOOLS, SOCIAL_SEARCH_TOOL_NAMES, runSocialSearch } from "./socialSearch.ts";
 import { IMAGE_SEARCH_TOOLS, IMAGE_SEARCH_TOOL_NAMES, runImageSearch } from "./imageSearch.ts";
 import { PLACE_SEARCH_TOOLS, PLACE_SEARCH_TOOL_NAMES, runPlaceSearch } from "./placeSearch.ts";
+import { REALTIME_INFO_TOOLS, REALTIME_INFO_TOOL_NAMES, runRealtimeInfo } from "./realtimeInfo.ts";
 import { schemaHint, schemaViolationMessage, signatureOf, validateArgs, withoutRetiredArgs } from "./validateArgs.ts";
 import { bindSpaceInput } from "./spaceScope.ts";
 import { readCharsFor } from "./toolResultFit.ts";
@@ -60,6 +61,7 @@ const READS = new Set([
   ...SOCIAL_SEARCH_TOOLS.map((t) => t.name),
   ...IMAGE_SEARCH_TOOLS.map((t) => t.name),
   ...PLACE_SEARCH_TOOLS.map((t) => t.name),
+  ...REALTIME_INFO_TOOLS.map((t) => t.name),
 ]);
 
 function entries(defs: ToolDef[], area: ToolArea): CatalogTool[] {
@@ -116,6 +118,8 @@ export const CATALOG: CatalogTool[] = [
   ...entries(IMAGE_SEARCH_TOOLS, "execution"),
   // OpenStreetMap places (placeSearch.ts). Same outside-read rule.
   ...entries(PLACE_SEARCH_TOOLS, "execution"),
+  // Time-sensitive primary sources (realtimeInfo.ts). Same outside-read rule.
+  ...entries(REALTIME_INFO_TOOLS, "execution"),
   // Schedules (automationTools.ts): reading them is open to every entry;
   // making and changing one is the panel's and an outside agent's reach —
   // a person asked for recurring work there. A run or a Portfolio
@@ -365,6 +369,7 @@ export async function runCatalogTool(
     if (SOCIAL_SEARCH_TOOL_NAMES.has(name)) return await runSocialSearch(input);
     if (IMAGE_SEARCH_TOOL_NAMES.has(name)) return await runImageSearch(input);
     if (PLACE_SEARCH_TOOL_NAMES.has(name)) return await runPlaceSearch(input);
+    if (REALTIME_INFO_TOOL_NAMES.has(name)) return await runRealtimeInfo(input);
     if (name === "createElements") return await runBatchTool(db, input, actor);
     if (DEPENDENCY_TOOL_NAMES.has(name)) return await runDependencyTool(db, name, input);
     if (RUNNER_TOOL_NAMES.has(name)) return await runRunnerTool(db, name, input, actor, spaceId);
