@@ -80,7 +80,7 @@ export function DetailPage({ head, actions, rail: railContent, railHidden = fals
           {actions}
           {children}
         </div>
-        {rail && <aside className="min-w-0 space-y-3">{rail}</aside>}
+        {rail && <aside className="min-w-0 select-none space-y-3">{rail}</aside>}
       </div>
     </div>
   );
@@ -235,7 +235,7 @@ export function PageSection({ title, action, children, className = '' }: {
 }) {
   return (
     <section className={className} aria-label={title}>
-      <div className="mb-1 flex h-8 items-center gap-2">
+      <div className="mb-1 flex h-8 select-none items-center gap-2">
         <h2 className={`${FONT.lg} text-foreground`}>{title}</h2>
         {action && <div className="ml-auto flex items-center gap-1">{action}</div>}
       </div>
