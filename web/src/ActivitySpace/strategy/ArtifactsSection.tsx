@@ -244,7 +244,7 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
         // A line each: its mark, its name, who added it and when.
         <div className="-mx-2 flex flex-col">
           {cards.map((a) => (
-            <div key={a.key} className="group/card flex min-h-9 items-center gap-2 rounded-md px-2 hover:bg-[var(--surface-strong)]/60">
+            <div key={a.key} className="group/card flex min-h-[46px] items-center gap-2 rounded-lg px-2 hover:bg-[var(--surface-strong)]/60">
               <button type="button" onClick={() => openCard(a)} className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left">
                 <span className="grid w-4 shrink-0 place-items-center"><ArtifactIcon kind={a.kind} name={a.name} mime={a.mime} /></span>
                 <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">{a.name}</span>
