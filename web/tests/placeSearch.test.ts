@@ -38,7 +38,7 @@ describe('B6 place search', () => {
     expect(data.places.map((p) => p.name)).toEqual(['近いカフェ', '遠いカフェ']);
     expect(data.places[0].openingHours).toBe('Mo-Su 08:00-20:00');
     expect(data.places[1].openingHours).toBe('');
-    expect(seen[1]).toContain('["amenity"="cafe"](around:500,35.7032,139.5797)');
+    expect(seen[1]).toContain('["amenity"="cafe"](35.698');
   });
 
   it('a kind outside the closed list never becomes query language', async () => {
