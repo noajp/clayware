@@ -1,10 +1,10 @@
 import { createLucideIcon, type LucideProps } from 'lucide-react';
 
 // The rail's line marks, drawn as Lucide icons (24 grid, round ends) so they
-// sit with Lucide's lines and take a stroke weight. On the rail they are
-// drawn a little finer than Lucide's 2 (RAIL_STROKE), so the lines stay
-// light beside the solid marks.
-export const RAIL_STROKE = 1.8;
+// sit with Lucide's lines and take a stroke weight. They are drawn at
+// Lucide's own 2 (RAIL_STROKE), the weight of the rail's other line icons
+// (Team, Settings), so the rail reads as one set.
+export const RAIL_STROKE = 2;
 
 // Clay: a hexagon lying on its side with two upright eyes — Clay's face.
 // The rail's entry to Clay.
