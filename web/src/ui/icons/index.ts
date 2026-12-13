@@ -59,6 +59,7 @@ export {
   Archive,
   Lock,
   Tag,
+  TypeShapes,
   Trash2,
   Pencil,
   PenLine,

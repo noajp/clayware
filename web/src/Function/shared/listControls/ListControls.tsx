@@ -8,7 +8,10 @@ import {
   Plus,
   X,
   Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpNarrowWide,
+  Calendar as CalendarIcon, CalendarRange, List as ListIcon, Tag as TagIcon, User as UserIcon,
 } from '@/ui/icons';
+import { ObjectIcon } from '@/Function/shared/conceptIcons';
+import { ElementTypeIcon } from '@/Frame/icons';
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuItem,
   MenuCheck,
@@ -148,15 +151,17 @@ const CLOSED_OPTIONS: { id: ListClosedWindow; label: string }[] = [
   { id: 'none',  label: 'None' },
 ];
 
-const GROUP_OPTIONS_BASE: { id: ListGroupBy; label: string }[] = [
-  { id: 'none',       label: 'No grouping' },
-  { id: 'object',     label: 'Objects' },
-  { id: 'status',     label: 'Status' },
-  { id: 'assignee',   label: 'Assignee' },
-  { id: 'type',       label: 'Type' },
-  { id: 'label',      label: 'Label' },
-  { id: 'date_week',  label: 'Due — by week' },
-  { id: 'date_month', label: 'Due — by month' },
+// Each grouping wears the mark of what it groups by: the same marks the
+// section bands draw (group.tsx).
+const GROUP_OPTIONS_BASE: { id: ListGroupBy; label: string; icon: React.ReactNode }[] = [
+  { id: 'none',       label: 'No grouping',    icon: <ListIcon size={14} /> },
+  { id: 'object',     label: 'Objects',        icon: <ObjectIcon size={14} /> },
+  { id: 'status',     label: 'Status',         icon: <ElementProgressMark status="in_progress" progress={50} size={14} /> },
+  { id: 'assignee',   label: 'Assignee',       icon: <UserIcon size={14} /> },
+  { id: 'type',       label: 'Type',           icon: <ElementTypeIcon size={14} /> },
+  { id: 'label',      label: 'Label',          icon: <TagIcon size={14} /> },
+  { id: 'date_week',  label: 'Due — by week',  icon: <CalendarIcon size={14} /> },
+  { id: 'date_month', label: 'Due — by month', icon: <CalendarRange size={14} /> },
 ];
 
 function buildGroupOptions(noneLabel?: string): typeof GROUP_OPTIONS_BASE {
@@ -483,7 +488,7 @@ function DisplayPanel({
   setDisplay: (patch: Partial<ListDisplay>) => void;
   displayProperties?: DisplayPropertiesAPI<string>;
   onReset?: () => void;
-  groupOptions: { id: ListGroupBy; label: string }[];
+  groupOptions: { id: ListGroupBy; label: string; icon?: React.ReactNode }[];
   propertiesStorageKey?: string;
   propertiesCustom?: CustomColumnWithValues[];
   onAddColumn?: () => void;
@@ -594,7 +599,8 @@ export function LabeledSelect<T extends string>({
 }: {
   label: string;
   value: T;
-  options: { id: T; label: string }[];
+  /** Each choice's name, and the mark it wears in the box and the menu. */
+  options: { id: T; label: string; icon?: React.ReactNode }[];
   onSelect: (id: T) => void;
   leading?: React.ReactNode;
 }) {
@@ -612,13 +618,17 @@ export function LabeledSelect<T extends string>({
               aria-label={t(label)}
               className="inline-flex h-6 w-32 items-center justify-between gap-1 rounded-md border border-[var(--border-default)] bg-[var(--surface-strong)] px-2 text-[12px] text-foreground transition-colors hover:border-[var(--border-strong)] data-[state=open]:border-[var(--border-strong)]"
             >
-              <span className="truncate">{current?.label ?? value}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                {current?.icon && <span className="flex shrink-0 text-muted-foreground">{current.icon}</span>}
+                <span className="truncate">{current?.label ?? value}</span>
+              </span>
               <ChevronDown size={12} className="shrink-0 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
           <MenuShell as="dropdown" align="end">
             {options.map((o) => (
               <DropdownMenuItem key={o.id} onSelect={() => onSelect(o.id)}>
+                {o.icon && <span className="flex w-4 shrink-0 justify-center text-muted-foreground">{o.icon}</span>}
                 <span className="flex-1 truncate">{o.label}</span>
                 {o.id === value && <MenuCheck />}
               </DropdownMenuItem>

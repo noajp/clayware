@@ -268,6 +268,11 @@ export const Lock = glyph('Lock', {
   line: <path d="M5.25 7V5.25a2.75 2.75 0 0 1 5.5 0V7" />,
 });
 
+// What kind of thing it is: three solid shapes — a triangle over a square
+// and a circle — evenly set, the same weight as the other solid marks.
+export const TypeShapes = glyph('TypeShapes', {
+  solid: <><path d="M8 1.9c.3 0 .57.15.73.4l2.6 4.2c.35.57-.06 1.3-.73 1.3H5.4c-.67 0-1.08-.73-.73-1.3l2.6-4.2c.16-.25.43-.4.73-.4Z" /><rect x="1.9" y="9.1" width="5.2" height="5.2" rx="1.1" /><circle cx="11.5" cy="11.7" r="2.65" /></>,
+});
 export const Tag = glyph('Tag', {
   solid: <path d="M2.5 3.25c0-.41.34-.75.75-.75h4.4c.2 0 .39.08.53.22l5.6 5.6a.75.75 0 0 1 0 1.06l-4.4 4.4a.75.75 0 0 1-1.06 0l-5.6-5.6a.75.75 0 0 1-.22-.53Z" />,
   cut: <circle cx="5.6" cy="5.6" r="1.1" style={hole} />,
