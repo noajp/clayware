@@ -12,7 +12,9 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { openDeck } from '@/ActivitySpace/artifacts/slides/artifactDecks';
 import { attachFile, ownerOf, useAttachment, useAttachments, useImagePreviewUrl, type AttachmentOwner } from '@/hooks/attachmentData';
 import { AttachmentPreview } from '@/Function/shared/attachments/AttachmentList';
-import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
+import { createPortal } from 'react-dom';
+import { useEscapeLayer } from '@/Function/shared/keyboard';
+import { PageSection } from '@/Function/shared/PageHead';
 import { getQueryClient } from '@/lib/queryClient';
 import { DropdownMenuItem } from '@/ui/dropdown-menu';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
@@ -33,18 +35,29 @@ function openElsewhere(a: { kind: ArtifactKind; id: string }) {
 }
 
 /** A file opened from its card: its latest version, previewed over the page
- *  with its tools, rather than sending the reader to the Space's file list. */
+ *  with its tools, rather than sending the reader to the Space's file list.
+ *  The page's own layer rather than a modal dialog, so the preview's full
+ *  screen (a layer of its own over the window) still scrolls and takes clicks. */
 function FileDialog({ fileId, onClose }: { fileId: string; onClose: () => void }) {
   const { t } = useI18n();
   const { data: file, isPending } = useAttachment(fileId);
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="w-[min(960px,calc(100vw-2rem))] max-w-none sm:max-w-none">
-        <DialogTitle className="truncate pr-8">{file?.name ?? t('File')}</DialogTitle>
+  useEscapeLayer(true, onClose);
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={file?.name ?? t('File')}
+        className="flex max-h-[calc(100vh-2rem)] w-[min(960px,100%)] flex-col gap-3 overflow-auto rounded-xl border border-[var(--border-default)] bg-[var(--surface-dialog)] p-5 shadow-[var(--shadow-dialog)]">
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-1 truncate text-[15px] font-medium text-foreground">{file?.name ?? t('File')}</h2>
+          <button type="button" onClick={onClose} aria-label={t('Close')} title={t('Close')}
+            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground">
+            <X size={14} />
+          </button>
+        </div>
         {file ? <AttachmentPreview file={file} owner={ownerOf(file)} height={560} />
           : <p className="text-[13px] text-muted-foreground">{isPending ? t('Reading…') : t('This file is no longer available.')}</p>}
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -86,9 +99,9 @@ export function AddRelatedMenuItems({ subject }: { subject: ArtifactSubject }) {
 type Card = { key: string; kind: ArtifactKind; id: string; name: string; mime: string | null; addedBy: string | null; addedAt: string; linkKey: string | null };
 
 /** A page's related documents — files uploaded to it, and the documents,
- *  Notes and decks placed on it — as cards: a preview of it, its name, who
- *  added it and when, the way a team site shows its documents. There is no
- *  heading: the cards are the section, added to from the page's "…"
+ *  Notes and decks placed on it — under "Related", as cards in one row that
+ *  scrolls sideways: a preview of it, its name, who added it and when, the
+ *  way a team site shows its documents. Added to from the page's paperclip
  *  (`AddRelatedMenuItems`). With nothing in it, it takes no room. */
 export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   subject: ArtifactSubject;
@@ -164,15 +177,17 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
 
   if (cards.length === 0) return <>{panel}{input}</>;
   return (
-    <section aria-label={t('Artifacts')}>
+    <PageSection title={t('Related')}>
       {panel}
       {input}
       {previewing && <FileDialog fileId={previewing} onClose={() => setPreviewing(null)} />}
-      <div className={GRID}>
+      {/* One row that scrolls sideways: as many as are placed, each card its
+          own width, the row never taller than one card. */}
+      <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
         {cards.map((a) => {
           const by = a.addedBy ? byUser.get(a.addedBy) : undefined;
           return (
-            <div key={a.key} className="group/card relative min-w-0">
+            <div key={a.key} className="group/card relative w-52 shrink-0 snap-start">
               <button type="button" onClick={() => (a.kind === 'file' ? setPreviewing(a.id) : openElsewhere(a))} className="block w-full min-w-0 text-left">
                 <ArtifactThumb artifact={a} />
                 <span className="mt-2 line-clamp-2 text-[13px] font-medium leading-5 text-foreground">{a.name}</span>
@@ -192,11 +207,10 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
           );
         })}
       </div>
-    </section>
+    </PageSection>
   );
 }
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-5 gap-y-6';
 const LINES = [92, 78, 86, 64, 80];
 
 /** A card's thumbnail as a page: a sheet with its mark and lines of text,

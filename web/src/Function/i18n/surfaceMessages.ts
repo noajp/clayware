@@ -148,6 +148,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Add Artifacts': ['Artifacts を追加', 'Artifacts 추가', 'Ajouter des Artifacts', 'Añadir Artifacts'],
   'Add a Note': ['Note を付ける', 'Note 추가', 'Ajouter une Note', 'Añadir una Note'],
   'Tab name': ['タブの名前', '탭 이름', 'Nom de l’onglet', 'Nombre de la pestaña'],
+  'Related': ['Related', '관련', 'Associés', 'Relacionados'],
   'Double-click to rename': ['ダブルクリックで名前を変える', '더블클릭하여 이름 바꾸기', 'Double-cliquez pour renommer', 'Doble clic para renombrar'],
   'Nothing in this Portfolio yet': ['この Portfolio にはまだ何もありません', '이 Portfolio에는 아직 아무것도 없습니다', 'Rien dans ce Portfolio pour l’instant', 'Aún no hay nada en este Portfolio'],
   'Add a Portfolio or an Object from Add.': ['右上の Add から Portfolio か Object を追加できます。', 'Add에서 Portfolio나 Object를 추가하세요.', 'Ajoutez un Portfolio ou un Object depuis Add.', 'Añade un Portfolio o un Object desde Add.'],
