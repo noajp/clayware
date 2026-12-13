@@ -7910,6 +7910,10 @@ export type Database = {
         Args: { p_set?: Json; p_sustainment_id: string; p_unset?: string[] }
         Returns: Json
       }
+      record_sustainment_app_runtime_error: {
+        Args: { p_message: string; p_revision: number; p_sustainment_id: string }
+        Returns: undefined
+      }
       merge_widget_document: {
         Args: {
           p_part: string

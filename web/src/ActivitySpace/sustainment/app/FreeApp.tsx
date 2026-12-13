@@ -12,7 +12,7 @@ import type { Sustainment } from '@/types/database';
  *  is a conversation with Clay (updateSustainmentApp), not a settings page. */
 export function FreeApp({ sustainment }: { sustainment: Sustainment }) {
   const { t } = useI18n();
-  const { app, loading, error, saveState } = useSustainmentApp(sustainment.id);
+  const { app, loading, error, saveState, reportRuntimeError } = useSustainmentApp(sustainment.id);
   const [, setReady] = useState(false);
   const viewer = useSustainmentViewer(sustainment.activity_space_id);
   const history = useSustainmentAppHistory(sustainment.id, app?.revision, app?.state);
@@ -29,7 +29,7 @@ export function FreeApp({ sustainment }: { sustainment: Sustainment }) {
     <div className="px-4 py-3 max-md:px-2">
       <AppRuntime key={app.revision} source={app.source} state={app.state}
         objectId={sustainment.id} objectName={sustainment.name}
-        viewer={viewer.data ?? null} preview={false} readOnly={false} onSave={saveState} onReady={setReady} />
+        viewer={viewer.data ?? null} preview={false} readOnly={false} onSave={saveState} onReady={setReady} onRuntimeError={reportRuntimeError} />
       {Boolean(history.data?.length) && (
         <section className="mt-6 max-w-xl" aria-label={t('History')}>
           <h2 className="mb-2 text-[14px] font-medium text-foreground">{t('History')}</h2>

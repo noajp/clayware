@@ -271,6 +271,18 @@ export const APP_WRITE_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "repairSustainmentApp",
+    description: "自由アプリを、実際に開いた人に出た実行時エラー（getSustainmentApp の runtimeErrors）で修理する。機能と保存されたデータの置き方は変えず、エラーだけを直す作り直しを始める。今の版にエラーが無ければ、その旨を返して何もしない。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Sustainment の UUID" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "updateSustainmentAppData",
     description: "自由アプリのデータを書き換える。先に getSustainmentApp で dataGuide と今の state を読み、その置き方どおりに、変えるトップレベルのキーだけを set に、消すキーを unset に渡す（ほかのキーはそのまま残る）。会話で頼まれた記録の追加・修正はこれで行う。",
     input_schema: {
@@ -346,6 +358,9 @@ export async function runAppTool(
       const { data: history } = await db.from("sustainment_app_history")
         .select("kind, actor_name, detail, changes, created_at").eq("sustainment_id", id)
         .order("created_at", { ascending: false }).limit(30);
+      const { data: runtimeErrors } = await db.from("sustainment_app_runtime_errors")
+        .select("revision, message, seen_count, last_seen_at").eq("sustainment_id", id)
+        .eq("revision", row.app_revision).order("last_seen_at", { ascending: false }).limit(20);
       const { data: versions } = await db.from("sustainment_app_versions")
         .select("revision, request, created_at").eq("sustainment_id", id)
         .order("revision", { ascending: false }).limit(50);
@@ -354,7 +369,7 @@ export async function runAppTool(
         data: {
           id: row.id, name: row.name, request: row.app_request, revision: row.app_revision,
           building: row.app_building ?? false, ...(row.app_error ? { error: row.app_error } : {}),
-          ...rest, state: row.app_state ?? {}, versions: versions ?? [], writers: row.app_writers ?? 'members', history: history ?? [],
+          ...rest, state: row.app_state ?? {}, versions: versions ?? [], writers: row.app_writers ?? 'members', history: history ?? [], runtimeErrors: runtimeErrors ?? [],
           ...(input.includeSource === true ? { source: { html, css, js } } : {}),
         },
       };
@@ -371,6 +386,23 @@ export async function runAppTool(
       if (!rows?.length) return { ok: false, error: "作っている間にこのアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）。読み直してからもう一度どうぞ" };
       startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: row.app_source, revision: row.app_revision }, deps);
       return { ok: true, data: { id, name: row.name, building: true, note: "作り直しています。出来たら画面がそのまま切り替わります" } };
+    }
+    if (name === "repairSustainmentApp") {
+      if (row.app_building) return { ok: false, error: "いま作っているところです。出来てから修理してください" };
+      const { data: errors } = await db.from("sustainment_app_runtime_errors")
+        .select("message, seen_count").eq("sustainment_id", id)
+        .eq("revision", row.app_revision).order("seen_count", { ascending: false }).limit(20);
+      if (!errors?.length) return { ok: true, data: { id, name: row.name, revision: row.app_revision, repaired: false, note: "今の版で記録された実行時エラーはありません" } };
+      await assertAppBudget(db, row.activity_space_id);
+      const listed = errors.map((e: { message: string; seen_count: number }) => `- (${e.seen_count}回) ${e.message}`).join("\n");
+      const request = `実行時エラーの修理だけをしてください。機能・画面構成・保存されたデータの置き方は変えないでください。実際にこのアプリを開いた人に出たエラー:\n${listed}`;
+      const { data: rows, error: writeError } = await db.from("sustainments")
+        .update({ app_building: true, app_error: null, updated_at: new Date().toISOString() })
+        .eq("id", id).eq("app_revision", row.app_revision).select("id");
+      if (writeError) throw writeError;
+      if (!rows?.length) return { ok: false, error: "このアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）" };
+      startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: row.app_source, revision: row.app_revision }, deps);
+      return { ok: true, data: { id, name: row.name, building: true, errors: errors.length, note: "記録された実行時エラーを修理しています。データはそのままです" } };
     }
     if (name === "restoreSustainmentApp") {
       const revision = Number(input.revision);

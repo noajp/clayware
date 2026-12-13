@@ -72,7 +72,21 @@ export function useSustainmentApp(sustainmentId: string | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sustainmentId, qc]);
 
-  return { app: query.data ?? null, loading: query.isPending && Boolean(sustainmentId), error: query.error, saveState };
+  const reported = useRef(new Set<string>());
+  /** An uncaught error from the running app, kept once per revision and
+   *  message from this page; the server counts sightings across people. */
+  const reportRuntimeError = useCallback((message: string) => {
+    const revision = query.data?.revision;
+    if (!sustainmentId || !revision || !message.trim()) return;
+    const key = `${revision}:${message}`;
+    if (reported.current.has(key)) return;
+    reported.current.add(key);
+    void supabase.rpc('record_sustainment_app_runtime_error', {
+      p_sustainment_id: sustainmentId, p_revision: revision, p_message: message,
+    });
+  }, [sustainmentId, query.data?.revision]);
+
+  return { app: query.data ?? null, reportRuntimeError, loading: query.isPending && Boolean(sustainmentId), error: query.error, saveState };
 }
 
 /** The server's record of who changed the app or its data. The screen

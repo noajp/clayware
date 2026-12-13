@@ -8,7 +8,8 @@ import { parseAppState, stableJson, type AppSource, type AppState } from './mode
 const MIN_FRAME_HEIGHT = 120;
 const MAX_FRAME_HEIGHT = 2400;
 
-export function AppRuntime({ source, state, objectId, objectName, preview, readOnly, onSave, onReady, onReadContext, onReadSpace, libraryCode, viewer }: {
+export function AppRuntime({ source, state, objectId, objectName, preview, readOnly, onSave, onReady, onReadContext, onReadSpace, libraryCode, viewer, onRuntimeError }: {
+  onRuntimeError?: (message: string) => void;
   viewer?: { id: string; name: string; role: string } | null;
   source: AppSource; state: AppState; objectId: string; objectName: string; preview: boolean; readOnly: boolean;
   onReadContext?: () => Promise<unknown>;
@@ -40,8 +41,8 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
     observer.observe(window.document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
     return () => observer.disconnect();
   }, [sendTheme]);
-  const callbacks = useRef({ onSave, onReady, readOnly, onReadContext, onReadSpace });
-  useEffect(() => { callbacks.current = { onSave, onReady, readOnly, onReadContext, onReadSpace }; }, [onSave, onReady, readOnly, onReadContext, onReadSpace]);
+  const callbacks = useRef({ onSave, onReady, readOnly, onReadContext, onReadSpace, onRuntimeError });
+  useEffect(() => { callbacks.current = { onSave, onReady, readOnly, onReadContext, onReadSpace, onRuntimeError }; }, [onSave, onReady, readOnly, onReadContext, onReadSpace, onRuntimeError]);
   // The state last handed to the app, to tell whether the saved one has moved on.
   const handed = useRef(state);
   const latest = useRef(state);
@@ -81,7 +82,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
         setHeight(Math.min(MAX_FRAME_HEIGHT, Math.max(MIN_FRAME_HEIGHT, Math.ceil(message.height))));
         return;
       }
-      if (message.type === 'error') { setError(String(message.message).slice(0, 400)); callbacks.current.onReady(false); }
+      if (message.type === 'error') { const text = String(message.message).slice(0, 400); setError(text); callbacks.current.onReady(false); callbacks.current.onRuntimeError?.(text); }
       if (!['save', 'read-context', 'read-space'].includes(message.type)) return;
       if (!Number.isSafeInteger(message.id) || message.id <= lastId) return;
       lastId = message.id;

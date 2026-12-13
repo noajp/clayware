@@ -1380,6 +1380,23 @@
       }
     },
     {
+      "tool": "repairSustainmentApp",
+      "method": "POST",
+      "path": "/sustainments/{id}/app/repair",
+      "idArg": "id",
+      "summary": "Repair the runtime errors people actually hit in a free-standing app; its data stays",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID"
+        }
+      }
+    },
+    {
       "tool": "updateSustainmentAppData",
       "method": "PATCH",
       "path": "/sustainments/{id}/app/data",
