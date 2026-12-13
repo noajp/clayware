@@ -1049,7 +1049,7 @@ export function ListTable({
                         aria-label={isCollapsed ? t('Expand') : t('Collapse')}
                       >
                         <span className="absolute left-2 flex items-center"><DisclosureTriangle open={!isCollapsed} /></span>
-                        <span className="absolute left-6.5 flex items-center text-foreground/70">{section.icon}</span>
+                        <span className="absolute left-6.5 flex w-4 items-center justify-center text-foreground/70">{section.icon}</span>
                       </button>
                     </td>
                     <td colSpan={totalDataColumns + (hasTrailingCol ? 1 : 0)} className={`bg-card pr-1 pb-0 ${sectionIndex === 0 ? 'pt-0' : 'pt-1.5'}`}>
