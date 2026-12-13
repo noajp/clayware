@@ -207,6 +207,6 @@ export {
   ComponentLine,
   FolderLine,
 } from './glyphs';
-export { ClayChat, ActivityCheck, NoteDots, RailPlus } from './railMarks';
+export { ClayChat, ActivityCheck, NotePen, RailPlus } from './railMarks';
 export { ClayMark } from './ClayMark';
 export type { IconProps } from './glyph';
