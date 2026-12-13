@@ -319,32 +319,75 @@ async function callResult(req: Request, db: SupabaseClient, asset: ResolvedAsset
   return json(200, { recorded: true });
 }
 
+/** The most a frame may be in base64 characters: it travels as one Realtime
+ *  broadcast, whose payload is capped at 256 KB. The runner lowers its JPEG
+ *  quality until a frame fits; a larger one is dropped. */
+const LIVE_FRAME_MAX_CHARS = 240_000;
+/** How often an unchanged page refreshes the session row. The row keeps the
+ *  owner's ten-minute window open; the frames themselves never touch disk. */
+const LIVE_META_EVERY_MS = 60_000;
+
+// Per-isolate memory, so a stream of frames costs no database round trip:
+// the run each call belongs to, and what the session row last said.
+const liveCallRuns = new Map<string, string | null>();
+const liveMetaWritten = new Map<string, { key: string; at: number }>();
+
+async function liveRunOf(db: SupabaseClient, asset: ResolvedAsset, callId: unknown): Promise<string | null> {
+  if (typeof callId !== "string" || !UUID_RE.test(callId)) return null;
+  if (liveCallRuns.has(callId)) return liveCallRuns.get(callId) ?? null;
+  const { data } = await db.from("asset_calls").select("run_id")
+    .eq("id", callId).eq("asset_id", asset.id).maybeSingle();
+  if (liveCallRuns.size > 500) liveCallRuns.clear();
+  liveCallRuns.set(callId, data?.run_id ?? null);
+  return data?.run_id ?? null;
+}
+
+/** Sends one frame to whoever has the owner's private channel open, through
+ *  Realtime's broadcast API: nothing is stored on the way. */
+async function broadcastLiveFrame(assetId: string, payload: Record<string, unknown>): Promise<boolean> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return false;
+  const res = await fetch(`${url}/realtime/v1/api/broadcast`, {
+    method: "POST",
+    headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ messages: [{ topic: `browser-live:${assetId}`, event: "frame", payload, private: true }] }),
+  });
+  await res.body?.cancel();
+  return res.ok;
+}
+
 async function liveFrame(req: Request, db: SupabaseClient, asset: ResolvedAsset): Promise<Response> {
   if (asset.status !== "active") return fail(403, "not_active", "only an accepted runner can send a live frame");
   let body: unknown;
   try { body = await req.json(); } catch { return fail(400, "invalid_json", "the body is not JSON"); }
-  if (!isObject(body) || typeof body.frame_jpeg !== "string" || body.frame_jpeg.length > 700_000) {
-    return fail(413, "frame_too_large", "one latest JPEG frame, at most 700000 base64 characters");
+  if (!isObject(body) || typeof body.frame_jpeg !== "string" || body.frame_jpeg.length > LIVE_FRAME_MAX_CHARS) {
+    return fail(413, "frame_too_large", `one latest JPEG frame, at most ${LIVE_FRAME_MAX_CHARS} base64 characters`);
   }
-  let runId: string | null = null;
-  if (typeof body.call_id === "string" && UUID_RE.test(body.call_id)) {
-    const { data } = await db.from("asset_calls").select("run_id")
-      .eq("id", body.call_id).eq("asset_id", asset.id).maybeSingle();
-    runId = data?.run_id ?? null;
-  }
-  const row: Record<string, unknown> = {
-    asset_id: asset.id,
-    frame_jpeg: body.frame_jpeg,
+  const runId = await liveRunOf(db, asset, body.call_id);
+  const meta = {
     url: typeof body.url === "string" ? body.url.slice(0, 2000) : null,
     title: typeof body.title === "string" ? body.title.slice(0, 300) : null,
     width: Number.isFinite(body.width) ? Math.min(3840, Math.max(320, Math.round(body.width as number))) : 1280,
     height: Number.isFinite(body.height) ? Math.min(2160, Math.max(240, Math.round(body.height as number))) : 900,
-    captured_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
   };
-  if (runId) row.run_id = runId;
-  const { error } = await db.from("browser_live_sessions").upsert(row, { onConflict: "asset_id" });
-  if (error) return fail(500, "frame_failed", error.message);
+  const now = Date.now();
+  // The session row says which run the browser is on and where it is; it is
+  // written when that changes, and once a minute otherwise.
+  const key = JSON.stringify([runId, meta]);
+  const last = liveMetaWritten.get(asset.id);
+  if (!last || last.key !== key || now - last.at >= LIVE_META_EVERY_MS) {
+    const row: Record<string, unknown> = {
+      asset_id: asset.id, ...meta,
+      captured_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString(),
+    };
+    if (runId) row.run_id = runId;
+    const { error } = await db.from("browser_live_sessions").upsert(row, { onConflict: "asset_id" });
+    if (error) return fail(500, "frame_failed", error.message);
+    liveMetaWritten.set(asset.id, { key, at: now });
+  }
+  const sent = await broadcastLiveFrame(asset.id, { frame_jpeg: body.frame_jpeg, ...meta, captured_at: new Date(now).toISOString() });
+  if (!sent) return fail(502, "frame_not_sent", "the frame could not be broadcast");
   return json(200, { recorded: true });
 }
 
