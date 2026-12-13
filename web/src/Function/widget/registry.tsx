@@ -37,7 +37,9 @@ function artifactParams(raw: Record<string, unknown> | undefined) {
 
 export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
   'generated-app': {
-    type: 'generated-app', label: 'Canvas',
+    // Not a feature any more: none can be added, and an Object's page does
+    // not show the ones already placed.
+    type: 'generated-app', label: 'Canvas', retired: true,
     description: 'A blank part AI draws into: a dashboard, a whiteboard, a calculator, a tracker',
     group: 'content', accepts: ['object'], zones: ['main'], defaultSize: 'full', holdsContents: true, renamable: true,
     // Its own name, and how it was asked to start.

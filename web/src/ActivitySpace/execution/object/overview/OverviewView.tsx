@@ -36,8 +36,7 @@ import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The rail beside; the document column is fixed, as on an Element's page.
  *  Nothing sits under the name, so there is no band. */
-const SURFACE_ZONES: Zone[] = ['main', 'rail'];
-const CANVAS_ONLY = ['generated-app'];
+const SURFACE_ZONES: Zone[] = ['rail'];
 
 // =============================================================
 // Object Overview — read like an Element's page.
@@ -152,9 +151,6 @@ export function OverviewView({
           <ArtifactsSection subject={{ kind: 'object', id: object.id }} canAdd />
               {/* The Note pinned to this Object, shown in place. */}
               {object.note_id && <LinkedNoteEmbed noteId={object.note_id} onUnlink={() => void linkNote(null)} />}
-
-              {/* Canvases: what was asked to be drawn for this Object. */}
-              {board.layout.main.some((w) => w.type === 'generated-app') && <WidgetZone zone="main" only={CANVAS_ONLY} />}
 
               <PageSection title={t('Milestones')} action={
                 <SectionButton label={t('Add milestone')} onClick={() => setAddingMilestone(true)}><Plus size={14} /></SectionButton>
