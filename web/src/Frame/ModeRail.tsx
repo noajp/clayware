@@ -6,7 +6,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { RAIL_SECTIONS, orderRailKeys, placeKey, sustainmentKey, type RailSection } from '@/Frame/railSections';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { RailAccount } from '@/Frame/RailAccount';
+import { RAIL_ICON, RailAccount } from '@/Frame/RailAccount';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { useSustainments } from '@/hooks/useSustainments';
 import { useNotifications } from '@/hooks/useSupabase';
@@ -27,9 +27,7 @@ import type { Sustainment } from '@/types/database';
 // parts the places from the Sustainments; each half keeps the order the
 // person drags it into. At its foot, Team, Settings and, last, you.
 
-// The marks are drawn a size up from the sidebar's, so the rail reads at a
-// glance.
-const ICON = 20;
+const ICON = RAIL_ICON;
 const CELL = 'flex size-10 shrink-0 items-center justify-center rounded-md transition-colors';
 const cellTone = (on: boolean) => (on
   ? 'bg-sidebar-accent text-foreground'
