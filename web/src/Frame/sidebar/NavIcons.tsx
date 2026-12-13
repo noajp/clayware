@@ -39,6 +39,11 @@ export const NavSustainmentIcon = ({ size = 16, className }: { size?: number; cl
 // Activity — the work, from the Visions down to the Elements: a ticked box.
 export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <ActivityCheck size={size} />;
 // A Portfolio's mark: a folder — it holds Portfolios and Objects.
+// In a sidebar row the folder is drawn smaller than the Vision star, the
+// Object box and the Element mark beside it (13.8px against 15.6px); drawn
+// an eighth larger in its slot it fills the row as they do. A scale, not a
+// size: the row's icon slot is a fixed 16px and would shrink a larger glyph.
+export const NAV_FOLDER_SCALE = 'scale-[1.125]';
 export const NavStrategyIcon = ({ size = 20, className }: { size?: number; className?: string }) => (
   <Folder size={size} className={className} />
 );

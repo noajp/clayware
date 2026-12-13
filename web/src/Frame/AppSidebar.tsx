@@ -6,7 +6,7 @@ import { useStrategies } from '@/hooks/strategyData';
 import { requestElementDetail, requestObjectPage } from '@/Function/shared/element/elementDetailRequest';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 
-import { NavStrategyIcon, NavVisionIcon } from './sidebar/NavIcons';
+import { NAV_FOLDER_SCALE, NavStrategyIcon, NavVisionIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
 import { SidebarTitle } from '@/Function/shared/SidebarRow';
 import { NoteList } from '@/Frame/sidebar/NoteList';
@@ -366,7 +366,7 @@ export function AppSidebar({
                   onClick={() => { setCreateMenuOpen(false); openCreate('vision'); }}
                 />
                 <CreateMenuItem
-                  icon={<NavStrategyIcon size={16} />}
+                  icon={<NavStrategyIcon size={16} className={NAV_FOLDER_SCALE} />}
                   label={t('Portfolio')}
                   onClick={() => { setCreateMenuOpen(false); onNavigate({ strategyCreate: true }); }}
                 />
