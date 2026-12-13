@@ -647,11 +647,16 @@ button, a, input, select, textarea {
   animation: spin-slow 1.5s linear infinite !important;
 }
 
-/* ---- Reduced Motion ---- */
+/* ---- Reduced Motion ----
+   Transitions are off outright (0s), not shortened: every element's
+   transition-property is `all` by default, so any non-zero duration turns
+   every style change into a transition — a height set by script then shows
+   a frame late, and a long list that sizes its unseen rows shakes as it
+   scrolls. Animations keep a hair of time so their end events still fire. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     animation-timing-function: linear !important;
     transition-timing-function: linear !important;
   }
