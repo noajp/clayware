@@ -8,13 +8,12 @@ import { Box, Check, Plus } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { IconPicker } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
-import { NavSustainmentIcon } from '@/Frame/sidebar/NavIcons';
 import { TemplateRow } from '@/Function/sustainment/TemplateRow';
 import {
-  BUSINESS_TEMPLATES, definitionFromTemplate, say, type BusinessTemplate, type FunctionTemplate,
+  BUSINESS_TEMPLATES, definitionFromTemplate, say, type FunctionTemplate,
 } from '@/Function/sustainment/businessTemplates';
 import { definitionErrors, emptyDefinition, publishGaps, type DefinitionGap, type FunctionDefinition } from '@/Function/sustainment/definition';
-import type { NewFunctionInput, NewSustainmentInput } from '@/hooks/useSustainments';
+import type { NewFunctionInput } from '@/hooks/useSustainments';
 import type { Sustainment, SustainmentFunction } from '@/types/database';
 
 // The console's two ways to make something (PRODUCT.md §9.8), each in the
@@ -79,155 +78,57 @@ function inputProblem(template: unknown, name: string): string | null {
   return null;
 }
 
+/** Making a Sustainment is one request, the way conversation makes one:
+ *  say what the work needs, and the builder writes the app. No template,
+ *  no name to invent first, no check step — the app opens while it is
+ *  being built and appears there. */
 export function NewSustainmentFlow({ onCreate, onCreated, onCancel }: {
-  onCreate: (input: NewSustainmentInput) => Promise<Sustainment>;
-  onCreated: (row: Sustainment) => void;
-  /** Back to the Sustainment being built; absent when there is none yet. */
+  onCreate: (request: string) => Promise<string>;
+  onCreated: (id: string) => void;
   onCancel?: () => void;
 }) {
-  const { t, locale } = useI18n();
-  const [step, setStep] = useState<Step>('input');
-  const [template, setTemplate] = useState<BusinessTemplate | null | undefined>(undefined);
-  const [name, setName] = useState('');
-  const [icon, setIcon] = useState<string | null>(null);
-  const [purpose, setPurpose] = useState('');
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const { t } = useI18n();
+  const [request, setRequest] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const choose = (tpl: BusinessTemplate | null) => {
-    setError(null);
-    setTemplate(tpl);
-    setName(tpl ? say(tpl.name, locale) : '');
-    setIcon(tpl?.icon ?? null);
-    setPurpose(tpl ? say(tpl.purpose, locale) : '');
-    setPicked(new Set(tpl?.functions.map((f) => f.key) ?? []));
-  };
-  const functions = (template?.functions ?? []).filter((f) => picked.has(f.key));
-
-  const create = async () => {
+  const examples = [
+    t('Make a CRM'),
+    t('Track expenses and see the monthly total'),
+    t('Manage stock, with what is running low first'),
+  ];
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!request.trim() || saving) return;
     setSaving(true);
     setError(null);
     try {
-      const row = await onCreate({
-        name: name.trim(), icon, description: purpose,
-        functions: functions.map((f) => ({ name: say(f.name, locale), icon: f.icon, templateKey: f.key, definition: definitionFromTemplate(f, locale) })),
-      });
-      onCreated(row);
-    } catch (e) {
-      const detail = e instanceof Error ? e.message : (e as { message?: string } | null)?.message;
+      onCreated(await onCreate(request.trim()));
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : (err as { message?: string } | null)?.message;
       setError(detail ? `${t('Could not create the Sustainment.')} ${detail}` : t('Could not create the Sustainment.'));
       setSaving(false);
     }
   };
-
-  if (step === 'check') {
-    return (
-      <section aria-label={t('New Sustainment')} className="max-w-2xl">
-        <StepHead step="check" title={name.trim()} />
-        {purpose.trim() && <p className="mb-3 text-[13px] text-muted-foreground">{purpose.trim()}</p>}
-        {functions.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">{t('No functions yet. Add them in the console once it is made.')}</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-[var(--border-subtle)] border-y border-[var(--border-subtle)]">
-            {functions.map((f) => (
-              <li key={f.key} className="py-2.5">
-                <p className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-                  <ItemIcon icon={f.icon} size={14} className="text-muted-foreground" />{say(f.name, locale)}
-                </p>
-                <CheckResult def={definitionFromTemplate(f, locale)} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && <p role="alert" className="mt-3 text-[13px] text-[var(--status-danger)]">{error}</p>}
-        <div className="mt-4 flex gap-2">
-          <Button type="button" variant="primary" size="sm" disabled={saving} onClick={() => void create()}>
-            {saving ? t('Creating…') : t('Create the Sustainment')}
-          </Button>
-          <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => { setError(null); setStep('input'); }}>{t('Back')}</Button>
-        </div>
-      </section>
-    );
-  }
-
-  const next = (e: FormEvent) => {
-    e.preventDefault();
-    const problem = inputProblem(template, name);
-    setError(problem ? t(problem) : null);
-    if (!problem) setStep('check');
-  };
-
   return (
-    <form aria-label={t('New Sustainment')} className="max-w-2xl" onSubmit={next} noValidate>
-      <StepHead step="input" title={t('New Sustainment')} />
-      <p className="mb-1.5 text-[12px] font-medium text-muted-foreground">{t('Start from a business template, or blank')}</p>
-      <ul className="-mx-2 flex flex-col gap-0.5" aria-label={t('Business templates')}>
-        {BUSINESS_TEMPLATES.map((tpl) => (
-          <li key={tpl.key}>
-            <TemplateRow icon={<ItemIcon icon={tpl.icon} size={16} />} title={say(tpl.name, locale)}
-              detail={tpl.functions.map((f) => say(f.name, locale)).join(' · ')}
-              selected={template?.key === tpl.key} onClick={() => choose(tpl)} />
-          </li>
+    <form aria-label={t('New Sustainment')} className="mx-auto max-w-xl pt-10" onSubmit={(e) => void create(e)}>
+      <h2 className="text-[18px] font-semibold text-foreground">{t('What would you like to make?')}</h2>
+      <p className="mt-1 text-[13px] text-muted-foreground">{t('Say the work in your own words. The app is built for exactly that, and everyone in this Space can use it.')}</p>
+      <Textarea autoFocus value={request} rows={4} onChange={(e) => setRequest(e.target.value)}
+        placeholder={t('e.g. Make a CRM')} className="mt-4" />
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {examples.map((x) => (
+          <button key={x} type="button" onClick={() => setRequest(x)}
+            className="rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
+            {x}
+          </button>
         ))}
-        <li>
-          <TemplateRow icon={<Plus size={16} />} title={t('Blank')} detail={t('Name it now and add functions inside')}
-            selected={template === null} onClick={() => choose(null)} />
-        </li>
-      </ul>
-      {template !== undefined && (
-        <div className="mt-4 grid gap-3">
-          <div className="flex items-end gap-2">
-            <div>
-              <div className="mb-1.5 text-[12px] font-medium text-muted-foreground">{t('Icon')}</div>
-              <IconPicker value={{ icon, color: null }} onChange={(next) => setIcon(next.icon)} defaultIcon={<NavSustainmentIcon size={16} />}>
-                <button type="button" aria-label={t('Change icon')} title={t('Change icon')}
-                  className="flex size-8 items-center justify-center rounded-md border border-[var(--border-subtle)] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
-                  {icon ? <ItemIcon icon={icon} size={16} /> : <span aria-hidden className="text-[13px] font-semibold">{name.trim().charAt(0) || '·'}</span>}
-                </button>
-              </IconPicker>
-            </div>
-            <label className="min-w-0 flex-1">
-              <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">{t('Name')}</span>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('e.g. Accounting, CRM')}
-                className="h-8 text-[13px] md:text-[13px]" />
-            </label>
-          </div>
-          <label className="block">
-            <span className="mb-1.5 block text-[12px] font-medium text-muted-foreground">{t('What it is for')}</span>
-            <Textarea value={purpose} rows={2} onChange={(e) => setPurpose(e.target.value)}
-              placeholder={t('e.g. Bill customers on the 20th and know what is unpaid')} />
-          </label>
-          {template && (
-            <fieldset className="min-w-0">
-              <legend className="mb-1.5 text-[12px] font-medium text-muted-foreground">{t('Start with these functions')}</legend>
-              <div className="grid gap-0.5">
-                {template.functions.map((f) => {
-                  const on = picked.has(f.key);
-                  return (
-                    <button key={f.key} type="button" role="checkbox" aria-checked={on}
-                      onClick={() => setPicked((prev) => { const next = new Set(prev); if (next.has(f.key)) next.delete(f.key); else next.add(f.key); return next; })}
-                      className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)]">
-                      <span aria-hidden className={`mt-[3px] flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border ${on
-                        ? 'border-transparent bg-[var(--accent-default)] text-white' : 'border-[var(--border-strong)]'}`}>
-                        {on && <Check size={12} />}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-[13px] font-medium text-foreground">{say(f.name, locale)}</span>
-                        <span className="block text-[12px] leading-[1.4] text-muted-foreground">{say(f.intent, locale)}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-          )}
-        </div>
-      )}
+      </div>
       {error && <p role="alert" className="mt-3 text-[13px] text-[var(--status-danger)]">{error}</p>}
-      <div className="mt-4 flex gap-2">
-        <Button type="submit" variant="primary" size="sm">{t('Check')}</Button>
-        {onCancel && <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{t('Cancel')}</Button>}
+      <div className="mt-5 flex gap-2">
+        <Button type="submit" variant="primary" size="sm" disabled={saving || !request.trim()}>
+          {saving ? t('Creating…') : t('Build it')}
+        </Button>
+        {onCancel && <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onCancel}>{t('Cancel')}</Button>}
       </div>
     </form>
   );

@@ -220,7 +220,7 @@ export async function recordAppUsage(db: SupabaseClient, spaceId: string, costUs
  *  overtaken does not overwrite the newer app. */
 export function startAppBuild(
   db: SupabaseClient,
-  job: { id: string; spaceId: string; name: string; request: string; existing?: SustainmentAppSource | null; revision: number },
+  job: { id: string; spaceId: string; name: string; request: string; existing?: SustainmentAppSource | null; revision: number; renameToTitle?: boolean },
   deps: AppBuilderDeps = defaultDeps(),
 ): void {
   const work = (async () => {
@@ -228,7 +228,7 @@ export function startAppBuild(
       const { source, costUsd } = await buildSustainmentApp(job.request, job.name, job.existing, deps);
       await recordAppUsage(db, job.spaceId, costUsd);
       const { data: landed } = await db.from("sustainments")
-        .update({ app_source: source, app_revision: job.revision + 1, app_building: false, app_error: null, updated_at: new Date().toISOString() })
+        .update({ ...(job.renameToTitle && source.title.trim() ? { name: source.title.trim().slice(0, 200) } : {}), app_source: source, app_revision: job.revision + 1, app_building: false, app_error: null, updated_at: new Date().toISOString() })
         .eq("id", job.id).eq("app_revision", job.revision).select("id");
       if (landed?.length) await keepVersion(db, job.id, job.revision + 1, job.request, source);
     } catch (e) {

@@ -2,6 +2,7 @@
 
 import { useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { callApi } from '@/hooks/useSustainmentRecords';
 import { supabase } from '@/lib/supabase';
 import { useCurrentUserId } from '@/providers/authContext';
 import { parseAppSource, parseAppState, statePatch, type AppSource, type AppState } from '@/Function/widget/generated/model';
@@ -100,7 +101,12 @@ export function useSustainmentApp(sustainmentId: string | null) {
     });
   }, [sustainmentId, query.data?.revision]);
 
-  return { app: query.data ?? null, reportRuntimeError, loading: query.isPending && Boolean(sustainmentId), error: query.error, saveState };
+  /** Build a failed or stopped app again, from its own request. */
+  const rebuild = useCallback(async () => {
+    await callApi('POST', `/sustainments/${sustainmentId}/app`, {});
+    await query.refetch();
+  }, [sustainmentId, query]);
+  return { app: query.data ?? null, rebuild, reportRuntimeError, loading: query.isPending && Boolean(sustainmentId), error: query.error, saveState };
 }
 
 /** The server's record of who changed the app or its data. The screen

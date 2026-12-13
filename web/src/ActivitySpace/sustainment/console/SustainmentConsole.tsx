@@ -36,7 +36,9 @@ type Mode = { kind: 'view' } | { kind: 'new-sustainment' } | { kind: 'new-functi
 
 interface FnDef { fn: SustainmentFunction; def: FunctionDefinition }
 
-export function SustainmentConsole({ sustainmentId, startAdding = false, onStarted, onSelectSustainment, onOpenFunction }: {
+export function SustainmentConsole({ sustainmentId, startAdding = false, onStarted, onSelectSustainment, onOpenFunction, onOpenSustainment }: {
+  /** Open a Sustainment's own page (a new app, while it builds). */
+  onOpenSustainment: (id: string) => void;
   /** The Sustainment being built; null opens on making a new one. */
   sustainmentId: string | null;
   /** Open on adding a function to it (its page's "Add function"). */
@@ -49,7 +51,7 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
   onOpenFunction: (sustainmentId: string, functionId: string) => void;
 }) {
   const { t } = useI18n();
-  const { data: sustainments, loading, error, createSustainment } = useSustainments();
+  const { data: sustainments, loading, error, createSustainmentApp } = useSustainments();
   const sustainment = sustainmentId ? sustainments.find((s) => s.id === sustainmentId) ?? null : null;
   const functions = useSustainmentFunctions(sustainment?.id ?? null);
   const [part, setPart] = useState<Part>('functions');
@@ -78,8 +80,8 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
     body = <p role="alert" className="text-[13px] text-[var(--status-danger)]">{t('Could not load the Sustainments. Try again.')}</p>;
   } else if (making) {
     body = (
-      <NewSustainmentFlow onCreate={createSustainment}
-        onCreated={(row) => { setMode({ kind: 'view' }); setPart('functions'); onSelectSustainment(row.id); }}
+      <NewSustainmentFlow onCreate={createSustainmentApp}
+        onCreated={(id) => onOpenSustainment(id)}
         onCancel={sustainment || sustainments[0] ? () => { setMode({ kind: 'view' }); if (!sustainment && sustainments[0]) onSelectSustainment(sustainments[0].id); } : undefined} />
     );
   } else if (!sustainment) {
@@ -115,12 +117,12 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
   return (
     <MainIsland crumbs={[{ id: 'sustainment-console', label: t('Sustainment console') }]}>
       <div className="flex min-h-0 flex-1 flex-col">
-        <SustainmentBar sustainments={sustainments} current={making ? null : sustainment} making={making}
+        {!making && <SustainmentBar sustainments={sustainments} current={making ? null : sustainment} making={making}
           defs={making ? [] : defs} onPick={(id) => { setMode({ kind: 'view' }); onSelectSustainment(id); }}
           onNew={() => setMode({ kind: 'new-sustainment' })}
-          onOpenFunction={(fn) => sustainment && onOpenFunction(sustainment.id, fn.id)} />
+          onOpenFunction={(fn) => sustainment && onOpenFunction(sustainment.id, fn.id)} />}
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          <nav aria-label={t('Parts of the vessel')}
+          {!making && <nav aria-label={t('Parts of the vessel')}
             className="flex shrink-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[var(--border-subtle)] px-4 py-2 md:w-[208px] md:flex-col md:gap-0.5 md:overflow-visible md:border-b-0 md:border-r md:px-3 md:py-4">
             {parts.map((p) => {
               const on = !making && (mode.kind === 'view' || mode.kind === 'intake') && part === p.id;
@@ -138,7 +140,7 @@ export function SustainmentConsole({ sustainmentId, startAdding = false, onStart
             {COMING.map((label) => (
               <span key={label} className="hidden h-7 items-center px-2 text-[13px] text-muted-foreground md:flex">{t(label)}</span>
             ))}
-          </nav>
+          </nav>}
           <div className="min-h-0 flex-1 overflow-auto px-4 py-5 md:px-8 md:py-6">{body}</div>
         </div>
       </div>
