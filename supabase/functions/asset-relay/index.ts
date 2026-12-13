@@ -247,6 +247,24 @@ async function nextCall(db: SupabaseClient, asset: ResolvedAsset): Promise<Respo
   await db.from("assets").update({ last_seen_at: new Date().toISOString() }).eq("id", asset.id);
   const until = Date.now() + CALL_WAIT_MS;
   while (true) {
+    // Exclusive takeover: a person controlling this browser gets their
+    // queued input first, and agent calls wait until control ends.
+    const { data: live } = await db.from("browser_live_sessions")
+      .select("control_by, control_until").eq("asset_id", asset.id).maybeSingle();
+    const controlled = !!live?.control_by && !!live.control_until && new Date(live.control_until).getTime() > Date.now();
+    if (controlled) {
+      const { data: input } = await db.from("browser_live_inputs")
+        .select("id, kind, payload").eq("asset_id", asset.id).eq("status", "pending")
+        .order("created_at").limit(1).maybeSingle();
+      if (input) {
+        const { data: claimed } = await db.from("browser_live_inputs").update({ status: "claimed" })
+          .eq("id", input.id).eq("status", "pending").select("id").maybeSingle();
+        if (claimed) return json(200, { call: { id: input.id, tool: "live_input", input: { kind: input.kind, ...(isObject(input.payload) ? input.payload : {}) } } });
+      }
+      if (Date.now() + CALL_POLL_MS > until) return json(200, { call: null, status: asset.status, controlled: true });
+      await new Promise((r) => setTimeout(r, CALL_POLL_MS));
+      continue;
+    }
     const { data: pending } = await db.from("asset_calls").select("id, tool, input, created_at")
       .eq("asset_id", asset.id).eq("status", "pending").order("created_at").limit(5);
     for (const c of (pending ?? []) as { id: string; tool: string; input: unknown; created_at: string }[]) {
@@ -301,6 +319,48 @@ async function callResult(req: Request, db: SupabaseClient, asset: ResolvedAsset
   return json(200, { recorded: true });
 }
 
+async function liveFrame(req: Request, db: SupabaseClient, asset: ResolvedAsset): Promise<Response> {
+  if (asset.status !== "active") return fail(403, "not_active", "only an accepted runner can send a live frame");
+  let body: unknown;
+  try { body = await req.json(); } catch { return fail(400, "invalid_json", "the body is not JSON"); }
+  if (!isObject(body) || typeof body.frame_jpeg !== "string" || body.frame_jpeg.length > 700_000) {
+    return fail(413, "frame_too_large", "one latest JPEG frame, at most 700000 base64 characters");
+  }
+  let runId: string | null = null;
+  if (typeof body.call_id === "string" && UUID_RE.test(body.call_id)) {
+    const { data } = await db.from("asset_calls").select("run_id")
+      .eq("id", body.call_id).eq("asset_id", asset.id).maybeSingle();
+    runId = data?.run_id ?? null;
+  }
+  const row: Record<string, unknown> = {
+    asset_id: asset.id,
+    frame_jpeg: body.frame_jpeg,
+    url: typeof body.url === "string" ? body.url.slice(0, 2000) : null,
+    title: typeof body.title === "string" ? body.title.slice(0, 300) : null,
+    width: Number.isFinite(body.width) ? Math.min(3840, Math.max(320, Math.round(body.width as number))) : 1280,
+    height: Number.isFinite(body.height) ? Math.min(2160, Math.max(240, Math.round(body.height as number))) : 900,
+    captured_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  if (runId) row.run_id = runId;
+  const { error } = await db.from("browser_live_sessions").upsert(row, { onConflict: "asset_id" });
+  if (error) return fail(500, "frame_failed", error.message);
+  return json(200, { recorded: true });
+}
+
+async function liveInputResult(req: Request, db: SupabaseClient, asset: ResolvedAsset, id: string): Promise<Response> {
+  let body: unknown;
+  try { body = await req.json(); } catch { body = {}; }
+  const ok = !isObject(body) || body.ok !== false;
+  const { data } = await db.from("browser_live_inputs").update({
+    status: ok ? "done" : "failed",
+    error: ok ? null : String((body as Record<string, unknown>).error ?? "failed").slice(0, 500),
+    finished_at: new Date().toISOString(),
+  }).eq("id", id).eq("asset_id", asset.id).eq("status", "claimed").select("id").maybeSingle();
+  if (!data) return fail(409, "not_claimed", "this input is not waiting for this runner");
+  return json(200, { recorded: true });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const path = relayPath(new URL(req.url).pathname);
@@ -344,6 +404,16 @@ Deno.serve(async (req: Request) => {
       if (!asset) return fail(401, "unauthorized", "the token is not known");
       if (asset.status === "revoked") return fail(403, "revoked", "this asset was revoked by a Space owner");
       return callRoute[1] === "next" ? await nextCall(db, asset) : await callResult(req, db, asset, callRoute[1].slice(0, 36));
+    }
+    const liveRoute = /^\/live\/(frame|[0-9a-f-]{36}\/result)$/i.exec(path);
+    if (liveRoute) {
+      if (req.method !== "POST") return fail(405, "method_not_allowed", "POST");
+      const token = bearer(req);
+      if (!token) return fail(401, "unauthorized", "missing bearer token");
+      const asset = await resolve(db, token);
+      if (!asset) return fail(401, "unauthorized", "the token is not known");
+      if (asset.status === "revoked") return fail(403, "revoked", "this asset was revoked by a Space owner");
+      return liveRoute[1] === "frame" ? await liveFrame(req, db, asset) : await liveInputResult(req, db, asset, liveRoute[1].slice(0, 36));
     }
     return fail(404, "not_found", "no such route");
   } catch (e) {

@@ -26,6 +26,9 @@
 //   CLAYWARE_SPACE / --space       the Space id                        first run only
 //   CLAYWARE_NAME  / --name        the runner's name (default: "<host>'s browser")
 //   --headless                  no visible window
+//   --live-view                 send only the latest browser frame to the person
+//                               who accepted this runner, and let them take
+//                               exclusive control. Login pages are never sent.
 //   --allow-writes              let pages submit forms
 //   --browser chromium          use Playwright's bundled Chromium instead of Google Chrome
 //   --isolated --shell          this runner is a disposable VM (e.g. a Vercel Sandbox):
@@ -69,6 +72,7 @@ const ENV_TOKEN = (process.env.CLAYWARE_TOKEN ?? '').trim();
 /** Where shell commands run and relative file paths point. */
 const WORKDIR = process.env.CLAYWARE_WORKDIR ?? join(HOME, 'work');
 const ALLOW_WRITES = flag('allow-writes');
+const LIVE_VIEW = flag('live-view') && !NO_BROWSER;
 const VERSION = '0.3.0';
 
 const log = (...m) => console.error(`[clayware-runner ${new Date().toLocaleTimeString()}]`, ...m);
@@ -77,7 +81,7 @@ if (NO_BROWSER && !SHELL) { log('--no-browser only makes sense with --isolated -
 
 const manifest = {
   runner: 'clayware-runner', version: VERSION, capabilities: SHELL ? (NO_BROWSER ? ['shell', 'files'] : ['browser', 'shell', 'files']) : ['browser'],
-  host: hostname(), platform: platform(), read_only: !ALLOW_WRITES, headless: HEADLESS, isolated: ISOLATED,
+  host: hostname(), platform: platform(), read_only: !ALLOW_WRITES, headless: HEADLESS, isolated: ISOLATED, live_view: LIVE_VIEW,
 };
 
 function loadState() {
@@ -425,28 +429,69 @@ const TOOLS = {
   ...(NO_BROWSER ? {} : BROWSER_TOOLS),
 };
 
+// ── Live view and takeover ───────────────────────────────────────────────
+
+let liveCallId = null;
+let capturing = false;
+
+async function sendLiveFrame(callId = liveCallId) {
+  if (!LIVE_VIEW || !assetToken || !page || page.isClosed() || capturing) return;
+  capturing = true;
+  try {
+    // A login page never leaves this computer, even with dots for a password.
+    if (await passwordField(page).catch(() => null)) return;
+    const frame = await page.screenshot({ type: 'jpeg', quality: 55 });
+    const size = page.viewportSize() ?? { width: 1280, height: 900 };
+    await relay('/live/frame', {
+      call_id: callId, frame_jpeg: frame.toString('base64'),
+      url: page.url(), title: await page.title().catch(() => ''),
+      width: size.width, height: size.height,
+    }, assetToken);
+  } catch { /* the work itself never fails because its picture did */ }
+  finally { capturing = false; }
+}
+
+async function liveInput(input) {
+  const p = await browser();
+  const x = Math.max(0, Math.min(3840, Number(input.x) || 0));
+  const y = Math.max(0, Math.min(2160, Number(input.y) || 0));
+  if (input.kind === 'click') await p.mouse.click(x, y);
+  else if (input.kind === 'type') await p.keyboard.type(String(input.text ?? '').slice(0, 2000));
+  else if (input.kind === 'key') await p.keyboard.press(String(input.key ?? 'Enter').slice(0, 40));
+  else if (input.kind === 'scroll') await p.mouse.wheel(0, Math.max(-5000, Math.min(5000, Number(input.deltaY) || 0)));
+  else if (input.kind === 'navigate') {
+    if (!/^https?:\/\//.test(String(input.url ?? ''))) throw new Error('url must start with http(s)://');
+    await p.goto(String(input.url), { waitUntil: 'domcontentloaded', timeout: 30000 });
+  } else throw new Error('unknown live input');
+  await settle(p);
+  return { url: p.url() };
+}
+
 // ── The loop ─────────────────────────────────────────────────────────────────
 
 async function main() {
   let token = await announce();
   assetToken = token;
-  log(`Read-only: ${!ALLOW_WRITES}. Waiting for work…`);
+  log(`Read-only: ${!ALLOW_WRITES}. Live view: ${LIVE_VIEW}. Waiting for work…`);
+  if (LIVE_VIEW) setInterval(() => { void sendLiveFrame(); }, 2000);
   let backoff = 1000;
   while (true) {
     try {
       const { call } = await relay('/calls/next', {}, token);
       backoff = 1000;
       if (!call) continue;
-      const tool = TOOLS[call.tool];
+      const tool = call.tool === 'live_input' ? liveInput : TOOLS[call.tool];
       // A sign-in call's input carries the pair: it is never logged.
       log(call.tool === 'sign_in' ? 'sign_in' : `${call.tool} ${JSON.stringify(call.input).slice(0, 120)}`);
       try {
         if (!tool) throw new Error(`unknown tool: ${call.tool}`);
         const result = await tool(call.input ?? {});
-        await relay(`/calls/${call.id}/result`, { ok: true, result }, token);
+        if (call.tool !== 'sign_in' && BROWSER_TOOLS[call.tool]) liveCallId = call.id;
+        if (call.tool !== 'sign_in') await sendLiveFrame(call.tool === 'live_input' ? liveCallId : call.id);
+        await relay(call.tool === 'live_input' ? `/live/${call.id}/result` : `/calls/${call.id}/result`, { ok: true, result }, token);
       } catch (e) {
         log(`  failed: ${e.message}`);
-        await relay(`/calls/${call.id}/result`, { ok: false, error: e.message }, token).catch(() => {});
+        await relay(call.tool === 'live_input' ? `/live/${call.id}/result` : `/calls/${call.id}/result`, { ok: false, error: e.message }, token).catch(() => {});
       }
     } catch (e) {
       if (e.status === 403) { log('This runner was revoked in Clayware. Stopping.'); process.exit(1); }

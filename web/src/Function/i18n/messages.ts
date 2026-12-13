@@ -18,6 +18,7 @@ import { PLAN_TRANSLATIONS } from './planMessages';
 type TranslationMap = Record<string, string>;
 
 const ja: TranslationMap = {
+  'Live browser': 'ライブブラウザ', 'Take control': '操作を引き継ぐ', 'Give control back': '操作を返す', 'You are controlling this browser. Clay is waiting.': 'あなたがこのブラウザを操作中です。Clayは待っています。', 'Type text or a URL, then press Enter': '文字かURLを入れてEnter',
   'Ask the agent': 'エージェントに頼む',
   'Write an update… @AI asks the agent': '近況を書く… @AI でエージェントに頼めます',
   '{failed} of {total} Elements could not be created.': '{total} 件中 {failed} 件の Element を作成できませんでした。',
@@ -77,6 +78,7 @@ const ja: TranslationMap = {
 };
 
 const ko: TranslationMap = {
+  'Live browser': '라이브 브라우저', 'Take control': '조작 이어받기', 'Give control back': '조작 돌려주기', 'You are controlling this browser. Clay is waiting.': '이 브라우저를 조작 중입니다. Clay가 기다리고 있습니다.', 'Type text or a URL, then press Enter': '텍스트나 URL을 입력하고 Enter',
   'Ask the agent': '에이전트에게 요청',
   'Write an update… @AI asks the agent': '업데이트 쓰기… @AI로 에이전트에게 요청할 수 있습니다',
   '{failed} of {total} Elements could not be created.': 'Element {total}개 중 {failed}개를 만들지 못했습니다.',
@@ -156,6 +158,7 @@ const ko: TranslationMap = {
 };
 
 const fr: TranslationMap = {
+  'Live browser': 'Navigateur en direct', 'Take control': 'Prendre le contrôle', 'Give control back': 'Rendre le contrôle', 'You are controlling this browser. Clay is waiting.': 'Vous contrôlez ce navigateur. Clay attend.', 'Type text or a URL, then press Enter': 'Saisissez un texte ou une URL, puis Entrée',
   'Ask the agent': 'Demander à l’agent',
   'Write an update… @AI asks the agent': 'Écrire une mise à jour… @AI pour demander à l’agent',
   '{failed} of {total} Elements could not be created.': '{failed} Element(s) sur {total} n’ont pas pu être créés.',
@@ -236,6 +239,7 @@ const fr: TranslationMap = {
 };
 
 const es: TranslationMap = {
+  'Live browser': 'Navegador en vivo', 'Take control': 'Tomar el control', 'Give control back': 'Devolver el control', 'You are controlling this browser. Clay is waiting.': 'Estás controlando este navegador. Clay espera.', 'Type text or a URL, then press Enter': 'Escribe texto o una URL y pulsa Enter',
   'Ask the agent': 'Pedir al agente',
   'Write an update… @AI asks the agent': 'Escribe una actualización… @AI para pedírselo al agente',
   '{failed} of {total} Elements could not be created.': 'No se pudieron crear {failed} de {total} Elements.',
