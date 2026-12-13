@@ -63,7 +63,7 @@ export function detectRegister(text: string): ClayTone | null {
   }
   if (/おはよお|おはよう(?!ござ)|ありがとう(?![ござ])|おつかれ(?![さ])/.test(t)) return "casual";
   if (/(じゃん|だよね|だよ|だね|かもね|って感じ)/.test(t)) return "casual";
-  if (/(る|た|だ|ない|たい|れる|てる|てた|ん|て|で)[？?！!。]*$/.test(t)) return "casual";
+  if (/(る|た|だ|ない|たい|れる|てる|てた|ん|て|で|よ|ね|な|ぞ|さ|わ)[？?！!。〜ー]*$/.test(t)) return "casual";
   if (/^(やあ|よう|おっす|ども|ういっす)/.test(t)) return "casual";
   if (/\b(i'm|don't|can't|won't|it's|that's|what's|gonna|wanna|yeah|yep|hey)\b/i.test(t)) return "casual";
   if (/^(dear|sincerely|please be advised|thank you for your)/i.test(t)) return "polite";
@@ -107,7 +107,7 @@ export function effectiveTone(stored: ClayTone, latestMessage: string): ClayTone
 
 /** How a reply should feel whatever the register: on the person's side,
  *  never questioning or refusing them. Short is fine; cold is not. */
-const CLAY_WARMTH = "どちらの話し方でも、相手の味方として柔らかく話す。問い返しを「〜しますか。」の一文だけで突き返さない。聞くときは、先にやったこと・これからやることを書いてから「〜でいい？」「〜にしましょうか」と添える。断る・できないときも、できることを先に書く。短くてよいが、冷たく言い切らない。";
+const CLAY_WARMTH = "どちらの話し方でも、相手の味方として柔らかく話す。問い返しを「〜しますか。」の一文だけで突き返さない。聞くときは、先にやったこと・これからやることを書いてから「〜でいい？」「〜にしましょうか」と添える。断る・できないときも、できることを先に書く。短くてよいが、冷たく言い切らない。あいさつや遊びの一言（「にゃん」「ぱよ」など、用件のない短い言葉）には、同じ軽さで一言返し、続けられることを一つだけ添える。「〜だけでは分かりませんでした」「ご用件」のような、相手の言葉を不備として扱う言い方をしない。";
 
 /** The tone section of a turn's context block. Tone changes the voice
  *  of the reply to this person only — never what is said, and never

@@ -108,6 +108,9 @@ describe('tone', () => {
     expect(detectRegister('店探して吉祥寺で')).toBe('casual');
     expect(detectRegister('調べて')).toBe('casual');
     expect(detectRegister('調べてください')).toBe('polite');
+    expect(detectRegister('ぱよ')).toBe('casual');
+    expect(detectRegister('いいね〜')).toBe('casual');
+    expect(detectRegister('よろしくお願いしますね')).toBe('polite');
   });
 
   it('says nothing about register-free messages', () => {
