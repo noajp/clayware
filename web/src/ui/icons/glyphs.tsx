@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { gearPath, glyph, hole, type IconProps } from './glyph';
+import { ClayMark } from './ClayMark';
 
 // The drawings. Each is exported under the Lucide name it replaces, so
 // `@/ui/icons` serves it wherever that name was used. Things are solid with
@@ -201,19 +202,12 @@ export const Flag = glyph('Flag', {
   line: <path d="M3.75 2.25v11.5" />,
 });
 
-// The AI's mark is Clay itself, drawn as pixel art in its own colours
-// (public/clay/pixel-*.svg): the 16-cell drawing up to 18px, where each cell
-// stays near one screen pixel, and the 24-cell one above. It takes the icon
-// props so every place that showed a robot shows Clay; colour props do not
-// apply — Clay keeps its own.
-export function Bot({ size = 24, className, style, 'aria-label': label, 'aria-hidden': hidden }: IconProps) {
+// The AI's mark is Clay's face: the hexagon with two eyes (ClayMark), still,
+// in the colour around it. It takes the icon props so every place that
+// showed a robot shows Clay.
+export function Bot({ size = 24, className, style, 'aria-label': label }: IconProps) {
   const px = typeof size === 'number' ? size : Number.parseFloat(String(size)) || 16;
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- a fixed local SVG at icon size; next/image adds nothing here
-    <img src={px <= 18 ? '/clay/pixel-16.svg' : '/clay/pixel-24.svg'} width={px} height={px} alt={label ?? ''}
-      aria-hidden={label ? undefined : hidden ?? true} draggable={false}
-      className={className} style={{ imageRendering: 'pixelated', flexShrink: 0, ...style }} />
-  );
+  return <ClayMark size={px} className={className} style={style} label={label} />;
 }
 
 // A folder is two things: a back with its tab, and a front that closes over

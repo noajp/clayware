@@ -52,7 +52,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
               <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-7 text-foreground">{request.asked}</p>
             </div>
             <div className="border-t border-[var(--border-subtle)] px-6 py-5">
-              <p className="flex items-center gap-3 text-[12px] font-medium text-foreground"><Bot size={18} />Clay</p>
+              <p className="flex items-center text-foreground"><Bot size={18} aria-label="Clay" /></p>
               <ol className="mt-4 space-y-4">
                 {request.lines.map((line, i) => <Line key={i} line={line} say={say} />)}
                 {request.state === 'working' && (
