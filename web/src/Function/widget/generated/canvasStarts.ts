@@ -15,7 +15,7 @@ export interface CanvasStart {
   state?: Record<string, string>;
 }
 
-export const CANVAS_STARTS: readonly CanvasStart[] = [
+const CANVAS_STARTS: readonly CanvasStart[] = [
   { id: 'dashboard', kind: 'app', label: 'Dashboard', template: 'dashboard' },
   { id: 'whiteboard', kind: 'app', label: 'Whiteboard', template: 'whiteboard' },
   { id: 'summary', kind: 'app', label: 'Summary', template: 'summary' },
