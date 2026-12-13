@@ -114,6 +114,16 @@ export const Box = glyph('Box', {
   cut: <path d="M2.8 4.7 8 7.6l5.2-2.9M8 7.6v6.8" />,
 });
 
+// The Object, Element and Portfolio marks are drawn as lines: the outline of
+// the box, of the four tiles and of the folder, with nothing filled and
+// every corner rounded.
+export const BoxLine = glyph('BoxLine', {
+  line: <path d="M8.96 2.49L12.14 4.26Q13.1 4.8 13.1 5.9L13.1 10.1Q13.1 11.2 12.14 11.74L8.96 13.51Q8 14.05 7.04 13.51L3.86 11.74Q2.9 11.2 2.9 10.1L2.9 5.9Q2.9 4.8 3.86 4.26L7.04 2.49Q8 1.95 8.96 2.49ZM3.14 4.94 8 7.65l4.86-2.71M8 7.65v6.13" />,
+});
+export const ComponentLine = glyph('ComponentLine', {
+  line: <path d="M8.53 2.43L9.57 3.47Q10.1 4 9.57 4.53L8.53 5.57Q8 6.1 7.47 5.57L6.43 4.53Q5.9 4 6.43 3.47L7.47 2.43Q8 1.9 8.53 2.43ZM12.53 6.43L13.57 7.47Q14.1 8 13.57 8.53L12.53 9.57Q12 10.1 11.47 9.57L10.43 8.53Q9.9 8 10.43 7.47L11.47 6.43Q12 5.9 12.53 6.43ZM8.53 10.43L9.57 11.47Q10.1 12 9.57 12.53L8.53 13.57Q8 14.1 7.47 13.57L6.43 12.53Q5.9 12 6.43 11.47L7.47 10.43Q8 9.9 8.53 10.43ZM4.53 6.43L5.57 7.47Q6.1 8 5.57 8.53L4.53 9.57Q4 10.1 3.47 9.57L2.43 8.53Q1.9 8 2.43 7.47L3.47 6.43Q4 5.9 4.53 6.43Z" />,
+});
+
 export const Component = glyph('Component', {
   solid: <>
     <path d="M7.5 1.9a.7.7 0 0 1 1 0l1.6 1.6a.7.7 0 0 1 0 1L8.5 6.1a.7.7 0 0 1-1 0L5.9 4.5a.7.7 0 0 1 0-1Z" />
@@ -238,6 +248,7 @@ export const FolderX = glyph('FolderX', {
 // as lines — the same weight as the arrows it sits beside. The outline is the
 // folder; the arrow sits inside, a little finer.
 const FOLDER_OUTLINE = 'M3.1 5v6.15a1.25 1.25 0 0 0 1.25 1.25h7.3a1.25 1.25 0 0 0 1.25-1.25V6.5a1.25 1.25 0 0 0-1.25-1.25H8.6a1 1 0 0 1-.72-.31l-.74-.83a1 1 0 0 0-.74-.36H4.35A1.25 1.25 0 0 0 3.1 5Z';
+export const FolderLine = glyph('FolderLine', { line: <path d={FOLDER_OUTLINE} /> });
 export const FolderInput = glyph('FolderInput', {
   line: <><path d={FOLDER_OUTLINE} /><path d="M6.1 8.85h3.7M8.45 7.5l1.4 1.35-1.4 1.35" strokeWidth={1.3} /></>,
 });

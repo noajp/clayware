@@ -1,10 +1,10 @@
-import { Box, Component, MessageCircle, Files } from '@/ui/icons';
+import { Box, BoxLine, ComponentLine, MessageCircle, Files } from '@/ui/icons';
 
 /**
  * Canonical concept → glyph mapping for the Execution layer's units.
  *
- *   Object  → Box           (the mid-level structural unit)
- *   Element → Component     (the smallest executable unit)
+ *   Object  → BoxLine       (the mid-level structural unit)
+ *   Element → ComponentLine (the smallest executable unit)
  *   Message → MessageCircle (anything someone said: a comment, a
  *                            notification about one)
  *
@@ -31,8 +31,8 @@ const makeConceptIcon = (Glyph: typeof Box, displayName: string) => {
   return ConceptIcon;
 };
 
-export const ObjectIcon = makeConceptIcon(Box, 'ObjectIcon');
-export const ElementIcon = makeConceptIcon(Component, 'ElementIcon');
+export const ObjectIcon = makeConceptIcon(BoxLine, 'ObjectIcon');
+export const ElementIcon = makeConceptIcon(ComponentLine, 'ElementIcon');
 
 /**
  * Comments and notifications about them. One glyph, because they are
