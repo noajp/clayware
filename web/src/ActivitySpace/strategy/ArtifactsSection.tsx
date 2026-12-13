@@ -199,8 +199,8 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
       onClick={() => takeOff(a)}
       className={layout === 'list'
         ? 'grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/card:opacity-100'
-        : 'absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-md bg-[var(--surface-overlay)] text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/card:opacity-100'}>
-      <X size={12} />
+        : 'absolute right-2 top-2 grid size-7 place-items-center rounded-full border border-[var(--border-default)] bg-[var(--surface-overlay)] text-foreground opacity-0 shadow-[var(--shadow-1)] transition-opacity focus-visible:opacity-100 group-hover/card:opacity-100'}>
+      <X size={layout === 'list' ? 12 : 14} />
     </button>
   );
   const meta = (a: Card) => {
@@ -210,12 +210,16 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
       {formatDateOnly(a.addedAt.slice(0, 10), locale)}
     </>;
   };
+  // A card: the thumbnail above, and under it a band with the name and when it
+  // was added. Its × sits on the corner, on hover.
   const card = (a: Card, className: string) => (
-    <div key={a.key} className={`group/card relative ${className}`}>
+    <div key={a.key} className={`group/card relative overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-raised)] transition-colors hover:border-[var(--border-default)] ${className}`}>
       <button type="button" onClick={() => openCard(a)} className="block w-full min-w-0 text-left">
         <ArtifactThumb artifact={a} />
-        <span className="mt-2 line-clamp-2 text-[13px] font-medium leading-5 text-foreground">{a.name}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted-foreground">{meta(a)}</span>
+        <span className="flex items-center gap-3 border-t border-[var(--border-subtle)] px-3 py-2.5">
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{a.name}</span>
+          <span className="shrink-0 text-[12px] text-muted-foreground">{formatDateOnly(a.addedAt.slice(0, 10), locale)}</span>
+        </span>
       </button>
       {remove(a)}
     </div>
@@ -229,11 +233,11 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
         // One row that scrolls sideways: each card its own width, the row
         // never taller than one card.
         <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
-          {cards.map((a) => card(a, 'w-52 shrink-0 snap-start'))}
+          {cards.map((a) => card(a, 'w-60 shrink-0 snap-start'))}
         </div>
       ) : layout === 'tiles' ? (
         // Every card at once, as many to a line as fit.
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-x-4 gap-y-5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(208px,1fr))] gap-4">
           {cards.map((a) => card(a, 'min-w-0'))}
         </div>
       ) : (
@@ -288,11 +292,12 @@ function LayoutSwitch({ value, onChange }: { value: RelatedLayout; onChange: (ne
 const LINES = [92, 78, 86, 64, 80];
 
 /** A card's thumbnail as a page: a sheet with its mark and lines of text,
- *  standing on the card's ground. */
+ *  over another, standing on the card's ground. */
 function SheetPreview({ icon }: { icon: React.ReactNode }) {
   return (
-    <span className="relative block aspect-[16/10] overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] transition-colors group-hover/card:bg-[var(--surface-strong)]">
-      <span className="absolute inset-x-[16%] bottom-0 top-[14%] rounded-t-md bg-[var(--surface-raised)] px-3 pt-3 shadow-[var(--shadow-1)]">
+    <span className="relative block aspect-[16/9] overflow-hidden bg-[var(--surface-muted)] transition-colors group-hover/card:bg-[var(--surface-strong)]">
+      <span className="absolute inset-x-[13%] bottom-0 top-[10%] rotate-[2deg] rounded-t-md border border-[var(--border-subtle)] bg-[var(--surface-raised)]" />
+      <span className="absolute inset-x-[12%] bottom-0 top-[15%] rounded-t-md border border-[var(--border-subtle)] bg-[var(--surface-raised)] px-3 pt-3 shadow-[var(--shadow-1)]">
         <span className="mb-2.5 flex items-center gap-1.5">
           {icon}
           <span className="h-1.5 w-2/5 rounded-full bg-[var(--surface-strong)]" />
@@ -309,7 +314,7 @@ function ArtifactThumb({ artifact: a }: { artifact: { kind: ArtifactKind; id: st
   const { data: url } = useImagePreviewUrl(a.kind === 'file' ? a.id : null, a.mime);
   if (url) {
     return (
-      <span className="block aspect-[16/10] overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)]">
+      <span className="block aspect-[16/9] overflow-hidden bg-[var(--surface-muted)]">
         {/* eslint-disable-next-line @next/next/no-img-element -- a signed link, not a static asset */}
         <img src={url} alt="" className="size-full object-cover transition-transform duration-300 group-hover/card:scale-[1.02]" />
       </span>
