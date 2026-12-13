@@ -151,6 +151,8 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Related': ['Related', '관련', 'Associés', 'Relacionados'],
   'One row': ['横に一列', '한 줄', 'Une ligne', 'Una fila'],
   'Tiles': ['タイル', '타일', 'Tuiles', 'Mosaico'],
+  'Hide properties': ['プロパティを閉じる', '속성 숨기기', 'Masquer les propriétés', 'Ocultar propiedades'],
+  'Show properties': ['プロパティを開く', '속성 표시', 'Afficher les propriétés', 'Mostrar propiedades'],
   'Double-click to rename': ['ダブルクリックで名前を変える', '더블클릭하여 이름 바꾸기', 'Double-cliquez pour renommer', 'Doble clic para renombrar'],
   'Nothing in this Portfolio yet': ['この Portfolio にはまだ何もありません', '이 Portfolio에는 아직 아무것도 없습니다', 'Rien dans ce Portfolio pour l’instant', 'Aún no hay nada en este Portfolio'],
   'Add a Portfolio or an Object from Add.': ['右上の Add から Portfolio か Object を追加できます。', 'Add에서 Portfolio나 Object를 추가하세요.', 'Ajoutez un Portfolio ou un Object depuis Add.', 'Añade un Portfolio o un Object desde Add.'],

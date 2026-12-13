@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Rows3 } from '@/ui/icons';
 import { TabBar } from '@/Frame/TabBar';
+import { PropertiesToggle } from '@/Function/shared/PropertiesToggle';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 import { IslandHeader } from '@/Function/shared/MainIsland';
@@ -229,6 +230,7 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
                   />
                 )}
                 <WidgetActionSlotTarget className="pr-1" />
+                {activeType === 'overview' && <PropertiesToggle page="object" />}
               </>
             }
           />

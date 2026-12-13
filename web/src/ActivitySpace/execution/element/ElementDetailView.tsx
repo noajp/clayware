@@ -105,6 +105,7 @@ import { logActivity, useElementActivityLog, invalidateElementActivity, mergeAct
 import { useAuthContext } from '@/providers/AuthProvider';
 import { formatElementDate, parseDateOnly, toDateOnlyString } from '@/Function/shared/dateUtils';
 import { TypeMark, useTypeIcons } from '@/Function/shared/elementTypeIcon';
+import { PropertiesToggle, usePropertiesRail } from '@/Function/shared/PropertiesToggle';
 
 interface ElementDetailViewProps {
   /** A notification reader stacks supplementary properties below the activity. */
@@ -569,6 +570,7 @@ function ElementDetailBody({
     }
   };
 
+  const [railOpen] = usePropertiesRail('element');
   return (
     <div ref={rootRef} className="flex-1 flex flex-col overflow-hidden bg-card">
       {/* The way back to where this Element was opened from, then its Object
@@ -586,6 +588,7 @@ function ElementDetailBody({
         follow={{ kind: 'element', id: element.id }}
         actions={<>
           {headerActions}
+          <PropertiesToggle page="element" />
           <Button
             variant={agentBusy ? 'secondary' : 'primary'}
             size="sm"
@@ -622,7 +625,7 @@ function ElementDetailBody({
       <div className="flex-1 overflow-auto">
         {/* Right rail — islands (RailCard): each group a raised card with a
             quiet heading. Rows hover-highlight and open inline pickers. */}
-        <DetailPage reader={layout === 'reader'} rail={<>
+        <DetailPage reader={layout === 'reader'} railHidden={!railOpen} rail={<>
             {/* What this Element is standing on — the decisions and
                 assumptions the Portfolio bound to it. Above Properties for the
                 same reason Portfolio intent sits above them on an Object: why
