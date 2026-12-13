@@ -7,7 +7,7 @@ import {
   Bell,
   ChartNoAxesColumn,
   GuidingStar,
-  Folder,
+  FolderLine,
   CompassRose,
   Users,
   AiGraph,
@@ -39,7 +39,8 @@ export const NavSustainmentIcon = ({ size = 16, className }: { size?: number; cl
 );
 // Activity — the work, from the Visions down to the Elements: a ticked box.
 export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <ActivityCheck size={size} />;
-// A Portfolio's mark: a folder — it holds Portfolios and Objects.
+// A Portfolio's mark: a folder, drawn as its outline — it holds Portfolios
+// and Objects.
 // The folder is drawn smaller than the Vision star, the Object box and the
 // Element mark at the same size (13.8px against 15.6px), so wherever it
 // stands — sidebar, lists, Properties, Clay's folders — it is drawn an
@@ -47,7 +48,7 @@ export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <ActivityCh
 // a larger glyph, and the layout does not move.
 export const FOLDER_SCALE = 'scale-[1.125]';
 export const NavStrategyIcon = ({ size = 20, className }: { size?: number; className?: string }) => (
-  <Folder size={size} className={`${FOLDER_SCALE} ${className ?? ''}`} />
+  <FolderLine size={size} className={`${FOLDER_SCALE} ${className ?? ''}`} />
 );
 export const NavWorkloadIcon = ({ size = 20 }: { size?: number }) => <ChartNoAxesColumn size={size} strokeWidth={2} />;
 export const NavTeamsIcon = ({ size = 20 }: { size?: number }) => <Users size={size} />;

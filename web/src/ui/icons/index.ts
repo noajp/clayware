@@ -203,6 +203,9 @@ export {
   Activity,
   ZoomIn,
   ZoomOut,
+  BoxLine,
+  ComponentLine,
+  FolderLine,
 } from './glyphs';
 export { ClayChat, ActivityCheck, NoteDots, RailPlus } from './railMarks';
 export { ClayMark } from './ClayMark';

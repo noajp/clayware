@@ -114,6 +114,15 @@ export const Box = glyph('Box', {
   cut: <path d="M2.8 4.7 8 7.6l5.2-2.9M8 7.6v6.8" />,
 });
 
+// The Object, Element and Portfolio marks are drawn as lines: the outline of
+// the box, of the four tiles and of the folder, with nothing filled.
+export const BoxLine = glyph('BoxLine', {
+  line: <path d="M8 1.95 13.1 4.8v6.4L8 14.05 2.9 11.2V4.8ZM2.9 4.8 8 7.65l5.1-2.85M8 7.65v6.4" />,
+});
+export const ComponentLine = glyph('ComponentLine', {
+  line: <path d="M8 1.9 10.1 4 8 6.1 5.9 4ZM12 5.9 14.1 8 12 10.1 9.9 8ZM8 9.9l2.1 2.1L8 14.1 5.9 12ZM4 5.9 6.1 8 4 10.1 1.9 8Z" />,
+});
+
 export const Component = glyph('Component', {
   solid: <>
     <path d="M7.5 1.9a.7.7 0 0 1 1 0l1.6 1.6a.7.7 0 0 1 0 1L8.5 6.1a.7.7 0 0 1-1 0L5.9 4.5a.7.7 0 0 1 0-1Z" />
@@ -238,6 +247,7 @@ export const FolderX = glyph('FolderX', {
 // as lines — the same weight as the arrows it sits beside. The outline is the
 // folder; the arrow sits inside, a little finer.
 const FOLDER_OUTLINE = 'M3.1 5v6.15a1.25 1.25 0 0 0 1.25 1.25h7.3a1.25 1.25 0 0 0 1.25-1.25V6.5a1.25 1.25 0 0 0-1.25-1.25H8.6a1 1 0 0 1-.72-.31l-.74-.83a1 1 0 0 0-.74-.36H4.35A1.25 1.25 0 0 0 3.1 5Z';
+export const FolderLine = glyph('FolderLine', { line: <path d={FOLDER_OUTLINE} /> });
 export const FolderInput = glyph('FolderInput', {
   line: <><path d={FOLDER_OUTLINE} /><path d="M6.1 8.85h3.7M8.45 7.5l1.4 1.35-1.4 1.35" strokeWidth={1.3} /></>,
 });
