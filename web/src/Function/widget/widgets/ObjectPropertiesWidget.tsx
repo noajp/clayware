@@ -11,6 +11,7 @@ import {
 } from '@/hooks/useSupabase';
 import type { Worker } from '@/types/database';
 import { ElementTypeIcon } from '@/Frame/icons';
+import { RecordFieldRows } from '@/Function/property/RecordFieldRows';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { RailRow } from '@/Function/shared/RailRow';
 import { ElementIcon } from '@/Function/shared/conceptIcons';
@@ -204,6 +205,8 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
           </span>
         }
       />
+      {/* The Space's own fields for Objects. */}
+      <RecordFieldRows kind="object" recordId={object.id} spaceId={object.activity_space_id} readOnly={host.readOnly} />
     </>
   );
 }

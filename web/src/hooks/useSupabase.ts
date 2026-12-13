@@ -76,10 +76,13 @@ export {
   deleteCustomColumn,
   fetchCustomColumnsWithValues,
   fetchElementCustomColumnsWithValues,
+  fetchRecordFields,
   isPropertyWriteRefused,
   noticePropertyValueFailed,
   setCustomColumnValue,
+  setRecordFieldValue,
   updateCustomColumn,
+  type RecordKind,
 } from '@/Function/property/data';
 
 export {

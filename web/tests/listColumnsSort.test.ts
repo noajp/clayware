@@ -32,6 +32,7 @@ function customColumn(
     id,
     object_id: null,
     activity_space_id: null,
+    applies_to: 'element',
     owner_user_id: null,
     name: id,
     column_type: 'text',

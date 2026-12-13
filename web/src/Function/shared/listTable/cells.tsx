@@ -645,18 +645,29 @@ function AssigneeCell({
 // column model is the same shape on both row types. A custom column's values
 // live on the Object's Elements, so an Object row leaves it empty.
 export function ObjectCell({
-  column, obj, elementTypes, onObjectUpdate, objectWorkers, onAddType, onRemoveType,
+  column, obj, elementTypes, onObjectUpdate, objectWorkers, onCustomColumnValueChange, onAddType, onRemoveType,
 }: {
   column: DataColumn;
   obj: ClaywareObjectWithChildren;
   elementTypes: string[];
   onObjectUpdate?: (objectId: string, updates: { type?: string | null; due_date?: string | null; lead_id?: string | null }) => void | Promise<void>;
   objectWorkers: Worker[];
+  onCustomColumnValueChange?: (columnId: string, objectId: string, value: Json) => void | Promise<void>;
   onAddType?: (name: string) => void | Promise<void>;
   onRemoveType?: (name: string) => void | Promise<void>;
 }) {
+  // One of the Space's Object fields: its value for this Object.
   if (column.kind === 'custom') {
-    return <td className="table-cell px-1.5 py-2 max-w-0 text-muted-foreground/30 overflow-hidden" />;
+    const col = column.custom;
+    // An Object of another Space has none of this Space's fields.
+    if (!col || !onCustomColumnValueChange || (col.activity_space_id && obj.activity_space_id !== col.activity_space_id)) return <td className="table-cell px-1.5 py-2 max-w-0 text-muted-foreground/30 overflow-hidden" />;
+    return (
+      <td className={`table-cell px-1.5 py-1 max-w-0 overflow-hidden ${column.align === 'end' ? 'text-right' : ''}`}
+        onClick={(e) => e.stopPropagation()}>
+        <CustomColumnCell column={col} value={col.values?.[obj.id]?.value ?? null}
+          onChange={(v) => onCustomColumnValueChange(col.id, obj.id, v)} />
+      </td>
+    );
   }
   if (column.id === 'type') {
     return (

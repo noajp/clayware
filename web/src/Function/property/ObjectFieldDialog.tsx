@@ -22,8 +22,10 @@ const COLOR_NAMES = ['Gray', 'Accent', 'Green', 'Amber', 'Red'];
 const FORMAT_LABELS: Record<string, string> = { number: 'Number', currency: 'Currency', percent: 'Percent', custom: 'Custom' };
 
 /** One draft, one save. Failed writes leave the draft intact. */
-export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplicate }: {
+export function ObjectFieldDialog({ column, note, onClose, onSave, onDelete, onDuplicate }: {
   column?: CustomColumnWithValues;
+  /** Where the field belongs and where it shows; an Object's Element field when absent. */
+  note?: string;
   onClose: () => void;
   onSave: (draft: FieldDraft) => Promise<void>;
   onDelete?: () => Promise<void>;
@@ -74,7 +76,7 @@ export function ObjectFieldDialog({ column, onClose, onSave, onDelete, onDuplica
       <DialogContent className="sm:max-w-lg" showCloseButton={!busy} onEscapeKeyDown={(e) => { if (dragging.current) e.preventDefault(); }}>
         <DialogHeader>
           <DialogTitle>{deleting ? t('Delete field') : column ? t('Edit field') : t('Add field')}</DialogTitle>
-          <DialogDescription>{deleting ? t('This deletes the field and its saved values. Hide the column instead to keep its data.') : t('Custom fields belong to this Object. Tags stay with the Element across views.')}</DialogDescription>
+          <DialogDescription>{deleting ? t('This deletes the field and its saved values. Hide the column instead to keep its data.') : (note ?? t('Custom fields belong to this Object. Tags stay with the Element across views.'))}</DialogDescription>
         </DialogHeader>
         <form onSubmit={(e) => { e.preventDefault(); if (!deleting) save(); }}>
           <fieldset disabled={busy} className="space-y-3.5 max-h-[60vh] overflow-y-auto px-0.5 pb-4">

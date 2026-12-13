@@ -3,6 +3,7 @@
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { memo, useState } from 'react';
 import type { ClaywareObjectWithChildren, Worker } from '@/hooks/useSupabase';
+import type { Json } from '@/types/database';
 import { useSortable } from '@dnd-kit/sortable';
 import { ObjectIcon } from '@/Frame/icons';
 import { type DataColumn } from '@/Function/shared/listTable/useListColumns';
@@ -32,6 +33,8 @@ interface ObjectRowProps {
   onRowSelect: (id: string, mode: 'single' | 'range' | 'replace') => void;
   onObjectUpdate?: (objectId: string, updates: { name?: string; type?: string | null; due_date?: string | null; lead_id?: string | null }) => void | Promise<void>;
   objectWorkers: Worker[];
+  /** Save one of the Space's Object fields for this Object. */
+  onCustomColumnValueChange?: (columnId: string, objectId: string, value: Json) => void | Promise<void>;
   /** The row's place among all the list's rows, when only some are drawn. */
   ariaRowIndex?: number;
 }
@@ -39,7 +42,7 @@ interface ObjectRowProps {
 export const ObjectRow = memo(function ObjectRow({
   obj, isSelected, hasSelectionRef, visibleColumns, hasTrailingCol,
   elementTypes, canRowSelect, onAddType, onRemoveType, dropEdge, selPrev, selNext, onSelectObject, onRowSelect,
-  onObjectUpdate, objectWorkers, ariaRowIndex,
+  onObjectUpdate, objectWorkers, onCustomColumnValueChange, ariaRowIndex,
 }: ObjectRowProps) {
   const { t } = useI18n();
   // The name is renamed where it stands, as an Element's title is: a click
@@ -141,6 +144,7 @@ export const ObjectRow = memo(function ObjectRow({
           elementTypes={elementTypes}
           onObjectUpdate={onObjectUpdate}
           objectWorkers={objectWorkers}
+          onCustomColumnValueChange={onCustomColumnValueChange}
           onAddType={onAddType}
           onRemoveType={onRemoveType}
         />

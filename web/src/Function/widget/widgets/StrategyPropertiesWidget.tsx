@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { RailRow } from '@/Function/shared/RailRow';
 import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
+import { RecordFieldRows } from '@/Function/property/RecordFieldRows';
 import { Contrast, Gauge, History, User as UserIcon } from '@/ui/icons';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { completionOf } from '@/Function/shared/completion';
@@ -69,6 +70,8 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
       <RailRow name={t('Portfolios')} icon={<NavStrategyIcon size={14} />}
         label={<span className="tabular-nums">{childCount}</span>} />
       <RailRow name={t('Updated')} icon={<History size={14} />} label={formatRelative(strategy.updated_at)} />
+      {/* The Space's own fields for Portfolios. */}
+      <RecordFieldRows kind="portfolio" recordId={strategy.id} spaceId={strategy.activity_space_id} readOnly={host.readOnly} />
     </div>
   );
 }

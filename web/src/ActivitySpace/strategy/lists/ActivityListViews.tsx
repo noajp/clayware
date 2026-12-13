@@ -13,7 +13,10 @@ import { formatError } from '@/Function/shared/formatError';
 import { ListTable } from '@/Function/shared/listTable/ListTable';
 import { SectionNameInput } from '@/Function/shared/listTable/SectionParts';
 import { LEAD_CELL, LEAD_CELL_HOVER, ROW_END_HOVER, ROW_ROUND_BASE, type ListSection } from '@/Function/shared/listTable/shared';
-import { CELL_TRIGGER_BASE } from '@/Function/property/CustomColumnCell';
+import { CELL_TRIGGER_BASE, CustomColumnCell } from '@/Function/property/CustomColumnCell';
+import { Button } from '@/ui/button';
+import { Plus } from '@/ui/icons';
+import { useRecordFields } from '@/Function/property/useRecordFields';
 import { ListControls, loadState, saveState, DEFAULT_STATE, type ListControlsState } from '@/Function/shared/listControls';
 import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
@@ -77,6 +80,8 @@ const LEAD_W = 52;
 const OWNER_W = 104;
 const PROGRESS_W = 160;
 const TRAILING_W = 40;
+/** A Portfolio field's column. */
+const FIELD_W = 160;
 /** How far a Portfolio inside another steps in. */
 const NEST_STEP = 22;
 /** The mark: where it sits in the lead cell (the Element list's 30px) and its size. */
@@ -96,6 +101,8 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
 }) {
   const { t } = useI18n();
   const byUser = useWorkersByUser();
+  // The Space's Portfolio fields, one column each after Progress.
+  const fields = useRecordFields('portfolio');
   const tree = useMemo(() => buildInitiativeTree(portfolios), [portfolios]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const rename = async (id: string, name: string) => {
@@ -159,6 +166,12 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
               <span className="text-[12px] text-muted-foreground w-9 text-right tabular-nums shrink-0">{pct}%</span>
             </div>
           </td>
+          {fields.fields.map((field) => (
+            <td key={field.id} className="table-cell px-1.5 py-1 max-w-0 overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              <CustomColumnCell column={field} value={field.values?.[p.id]?.value ?? null}
+                onChange={(v) => fields.setValue(field.id, p.id, v)} />
+            </td>
+          ))}
           <td className="table-cell w-8 px-1 py-2" />
         </tr>,
       );
@@ -167,13 +180,15 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
   };
   walk(tree);
 
-  return (
-        <table className="w-full table-fixed bg-card border-separate border-spacing-0 text-[14px]">
+  return (<>
+        <table className="w-full table-fixed bg-card border-separate border-spacing-0 text-[14px]"
+          style={{ minWidth: LEAD_W + 240 + OWNER_W + PROGRESS_W + fields.fields.length * FIELD_W + TRAILING_W }}>
           <colgroup>
             <col style={{ width: LEAD_W }} />
             <col />
             <col style={{ width: OWNER_W }} />
             <col style={{ width: PROGRESS_W }} />
+            {fields.fields.map((field) => <col key={field.id} style={{ width: FIELD_W }} />)}
             <col style={{ width: TRAILING_W }} />
           </colgroup>
           <thead className="sticky top-0 z-20 bg-card">
@@ -181,12 +196,28 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
               <th colSpan={2} className="pl-7.5 pr-3 py-2.5 text-left text-[13px] font-normal text-muted-foreground bg-card">{t('Name')}</th>
               <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-1.5">{t('Lead')}</span></th>
               <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-2">{t('Progress')}</span></th>
-              <th className="bg-card" />
+              {fields.fields.map((field) => (
+                <th key={field.id} className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap">
+                  <button type="button" onClick={() => fields.openEditField(field)} title={t('Edit field')}
+                    className="max-w-full truncate rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
+                    {field.name}
+                  </button>
+                </th>
+              ))}
+              <th className="bg-card px-1 py-1.5 text-center">
+                {fields.canAdd && (
+                  <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"
+                    aria-label={t('Add field')} title={t('Add field')} onClick={fields.openAddField}>
+                    <Plus size={14} />
+                  </Button>
+                )}
+              </th>
             </tr>
           </thead>
           <tbody>{rows}</tbody>
         </table>
-  );
+        {fields.fieldDialog}
+  </>);
 }
 
 /** A Vision's Portfolios (PortfolioTable) under the list's header. */
@@ -227,6 +258,8 @@ export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStora
 }) {
   const { data: workers } = useWorkers();
   const { objectTypes } = useSpaceTypes();
+  // The Space's Object fields, as columns the Fields menu adds and shows.
+  const fields = useRecordFields('object', { colStorageKey });
   const sections = useMemo<ListSection[]>(
     () => (groups ? groups.map((g) => ({ ...g, elements: [] })) : [{ id: 'objects', name: '', objects, elements: [] }]),
     [groups, objects],
@@ -236,12 +269,17 @@ export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStora
     catch (e) { void appDialog.alert(formatError(e)); }
     finally { await onChanged(); }
   };
-  return (
+  return (<>
     <ListTable sections={sections} hideSectionHeaders={!groups} entity="object" colStorageKey={colStorageKey}
       elementTypes={objectTypes} objectWorkers={workers}
+      customColumns={fields.fields}
+      onCustomColumnValueChange={fields.setValue}
+      onAddColumn={fields.canAdd ? fields.openAddField : undefined}
+      onEditColumn={fields.openEditField}
       onSelectObject={onOpenObject}
       onObjectUpdate={update} />
-  );
+    {fields.fieldDialog}
+  </>);
 }
 
 /** The Objects a Vision's Portfolios hold (ObjectTable) under the list's header. */

@@ -1945,6 +1945,7 @@ export type Database = {
           element_id: string | null
           id: string
           object_id: string | null
+          strategy_id: string | null
           updated_at: string | null
           value: Json | null
         }
@@ -1954,6 +1955,7 @@ export type Database = {
           element_id?: string | null
           id?: string
           object_id?: string | null
+          strategy_id?: string | null
           updated_at?: string | null
           value?: Json | null
         }
@@ -1963,6 +1965,7 @@ export type Database = {
           element_id?: string | null
           id?: string
           object_id?: string | null
+          strategy_id?: string | null
           updated_at?: string | null
           value?: Json | null
         }
@@ -1993,6 +1996,7 @@ export type Database = {
       custom_columns: {
         Row: {
           activity_space_id: string | null
+          applies_to: string
           column_type: string
           created_at: string | null
           id: string
@@ -2007,6 +2011,7 @@ export type Database = {
         }
         Insert: {
           activity_space_id?: string | null
+          applies_to?: string
           column_type: string
           created_at?: string | null
           id?: string
@@ -2021,6 +2026,7 @@ export type Database = {
         }
         Update: {
           activity_space_id?: string | null
+          applies_to?: string
           column_type?: string
           created_at?: string | null
           id?: string
