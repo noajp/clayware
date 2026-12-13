@@ -7,6 +7,7 @@ import { useCurrentUserId } from '@/providers/authContext';
 import type { Sustainment } from '@/types/database';
 import type { Json } from '@/types/supabase';
 import type { FunctionDefinition } from '@/Function/sustainment/definition';
+import { callApi } from '@/hooks/useSustainmentRecords';
 
 /** True for a read of a table the database does not have yet (its migration
  *  not run): PostgREST's PGRST205, or Postgres's 42P01. */
@@ -133,6 +134,19 @@ export function useSustainments() {
     },
   });
 
+  // A new app from a request: the very route conversation takes
+  // (createSustainment), so the screen and Clay build the same way.
+  const createApp = useMutation({
+    meta: { silent: true },
+    mutationFn: async (request: string): Promise<string> => {
+      if (!userId || !spaceId) throw new Error('No Space is open.');
+      const row = await callApi('POST', '/sustainments', { spaceId, request }) as { id?: string } | null;
+      if (!row?.id) throw new Error('Could not create the Sustainment.');
+      return row.id;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['sustainments'] }),
+  });
+
   const update = useMutation({
     mutationFn: async ({ id, patch }: { id: string; patch: Partial<Pick<Sustainment, 'name' | 'icon' | 'description'>> }) => {
       const { data: rows, error } = await supabase.from('sustainments').update(patch).eq('id', id).select('id');
@@ -167,6 +181,7 @@ export function useSustainments() {
     loading: enabled && query.isPending,
     error: enabled ? query.error : null,
     createSustainment: create.mutateAsync,
+    createSustainmentApp: createApp.mutateAsync,
     creating: create.isPending,
     updateSustainment: update.mutateAsync,
     deleteSustainment: remove.mutateAsync,

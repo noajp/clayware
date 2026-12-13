@@ -90,7 +90,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
 export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   {
     name: "createSustainment",
-    description: "Space に Sustainment（会社ごとの業務アプリ）を、依頼からそのまま作る。request に本人が欲しいアプリを本人の言葉で渡すと、専用のビルダーがその仕事のためのアプリを一から書き、データも保存できる形でそのまま使えるようになる。定義書・型・画面を先に設計しない。getSustainmentDesignGuide も createSustainmentFunction も、この経路では使わない。本人が言ったことに、会話から分かる文脈（誰が使うか、今どうやっているか、決まっている区分や数字）があれば request に含める。言われていない機能を足さない。依頼を受けたらすぐ返り、生成は裏で進む（building: true）。本人には作っていることを伝え、出来たかは getSustainmentApp で確かめられる。アプリを作るときは spaceId・name・request を揃えて一度で呼ぶ。",
+    description: "Space に Sustainment（会社ごとの業務アプリ）を、依頼からそのまま作る。request に本人が欲しいアプリを本人の言葉で渡すと、専用のビルダーがその仕事のためのアプリを一から書き、データも保存できる形でそのまま使えるようになる。定義書・型・画面を先に設計しない。getSustainmentDesignGuide も createSustainmentFunction も、この経路では使わない。本人が言ったことに、会話から分かる文脈（誰が使うか、今どうやっているか、決まっている区分や数字）があれば request に含める。言われていない機能を足さない。依頼を受けたらすぐ返り、生成は裏で進む（building: true）。本人には作っていることを伝え、出来たかは getSustainmentApp で確かめられる。アプリを作るときは spaceId と request で一度で呼ぶ。name は決まっていれば添え、無ければ生成したアプリの名前になる。",
     input_schema: {
       type: "object",
       properties: {
@@ -100,7 +100,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         icon: { type: "string", description: "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字（省略可）" },
         description: { type: "string", description: "何のためのものか（1〜2 文、省略可）" },
       },
-      required: ["spaceId", "name"],
+      required: ["spaceId"],
       additionalProperties: false,
     },
   },
@@ -555,7 +555,7 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
       }
       case "createSustainment": {
         const spaceId = uuidArg(input.spaceId, "spaceId");
-        const sustainmentName = textArg(input.name, "name", 200);
+        const givenName = typeof input.name === "string" && input.name.trim() ? textArg(input.name, "name", 200) : null;
         // The way a new app comes into being: the request goes to a builder
         // that sees nothing else, and what it writes is the app. The
         // definition path below stays for callers that still bring their
@@ -564,6 +564,9 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
         // simulations can still make an empty shell for a definition.
         if (typeof input.request === "string" && input.request.trim()) {
           const request = textArg(input.request, "request", 8_000);
+          // No name asked of the person: the request stands in until the
+          // built app names itself.
+          const sustainmentName = givenName ?? (request.split(/\n/)[0].replace(/(を)?(作って|つくって|ください|。)+$/u, "").trim().slice(0, 40) || "アプリ");
           await assertAppBudget(db, spaceId);
           // The row first, the build behind the response: no gateway's
           // patience decides whether an app can be made.
@@ -577,12 +580,13 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
           });
           if (error) throw error;
           const row = data as Record<string, unknown>;
-          startAppBuild(db, { id: String(row.id), spaceId, name: sustainmentName, request, revision: 0 });
+          startAppBuild(db, { id: String(row.id), spaceId, name: sustainmentName, request, revision: 0, renameToTitle: !givenName });
           return { ok: true, data: { id: row.id, name: row.name, app: true, building: true, note: "作っています。出来たら画面にそのまま現れます" }, meta: { rows: 1 } };
         }
+        if (!givenName) throw new Error("request か name を渡してください");
         const { data, error } = await db.rpc("create_sustainment", {
           p_space_id: spaceId,
-          p_name: sustainmentName,
+          p_name: givenName,
           p_icon: typeof input.icon === "string" ? input.icon : null,
           p_description: typeof input.description === "string" ? input.description : null,
           p_functions: initialFunctions(input.functions),

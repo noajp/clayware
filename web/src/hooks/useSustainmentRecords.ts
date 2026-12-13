@@ -180,7 +180,7 @@ export async function readSustainmentExport(functionId: string, view: string, da
 }
 
 /** The API the tools are served from (clayware-api), as the signed-in person. */
-async function callApi(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
+export async function callApi(method: 'GET' | 'POST', path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
   // Only the session and the body: the API answers the headers it lists for
   // its outside callers (clayware-api's CORS), not every header
   // functions.invoke adds.

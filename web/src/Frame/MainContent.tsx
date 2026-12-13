@@ -99,6 +99,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
               startAdding={!!navigation.sustainmentAddFunction}
               onStarted={() => onNavigate({ sustainmentAddFunction: false })}
               onSelectSustainment={(id) => onNavigate({ sustainmentId: id, sustainmentFunctionId: null, sustainmentScreen: null, sustainmentRecordId: null, sustainmentAddFunction: false })}
+              onOpenSustainment={(id) => { onNavigate({ sustainmentId: id, sustainmentFunctionId: null, sustainmentScreen: null, sustainmentRecordId: null, sustainmentAddFunction: false }); onViewChange?.('sustainment'); }}
               onOpenFunction={(sid, fid) => { onNavigate({ sustainmentId: sid, sustainmentFunctionId: fid, sustainmentScreen: 'definition', sustainmentRecordId: null, sustainmentAddFunction: false }); onViewChange?.('sustainment'); }} />
           )}
 
