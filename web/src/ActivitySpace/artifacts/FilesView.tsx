@@ -38,6 +38,7 @@ import { createDeckInFolder, openDeck } from '@/ActivitySpace/artifacts/slides/a
 import { setNextNotebookFolder } from '@/ActivitySpace/artifacts/notebook/notebookActions';
 import { artifactTabOf, type ArtifactTab, type FilesRoute } from '@/Function/files/filesRoute';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
+import { FOLDER_SCALE } from '@/Frame/sidebar/NavIcons';
 
 const OWNER_LABEL: Record<AttachmentOwnerKind, string> = {
   element: 'Element', object: 'Object', strategy: 'Portfolio', folder: 'Folder',
@@ -363,7 +364,7 @@ function FolderRow({ folder, where, onOpen }: { folder: Folder; where?: React.Re
   return (
     <div className="group/row flex h-9 items-center gap-3 rounded-md px-[18px] hover:bg-muted/40">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <FolderIcon size={16} className="shrink-0 text-muted-foreground" />
+        <FolderIcon size={16} className={`shrink-0 text-muted-foreground ${FOLDER_SCALE}`} />
         <span className="truncate text-[13px] text-foreground">{folder.name}</span>
       </button>
       {where !== undefined && <span className="w-40 shrink-0">{where}</span>}

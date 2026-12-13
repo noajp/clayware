@@ -11,7 +11,7 @@ import {
 } from '@/hooks/useSupabase';
 import type { Worker } from '@/types/database';
 import { ElementTypeIcon } from '@/Frame/icons';
-import { NAV_FOLDER_SCALE, NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { RailRow } from '@/Function/shared/RailRow';
 import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { useWorkStatuses } from '@/hooks/workStatuses';
@@ -130,7 +130,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
               className="w-full text-left"
             >
               <RailRow
-                icon={<NavStrategyIcon size={16} className={`text-muted-foreground ${NAV_FOLDER_SCALE}`} />}
+                icon={<NavStrategyIcon size={16} className="text-muted-foreground" />}
                 name={t('Portfolio')}
                 label={s.name}
               />
