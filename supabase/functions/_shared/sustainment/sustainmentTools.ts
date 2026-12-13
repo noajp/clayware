@@ -97,6 +97,7 @@ export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
         spaceId: { type: "string", description: "Space の UUID（getMe の spaces にある activity_space_id）" },
         name: { type: "string", description: "アプリの名前（例：経費）" },
         request: { type: "string", description: "欲しいアプリの依頼。本人の言葉をそのまま、会話で分かった文脈を添えて" },
+        kind: { type: "string", enum: ["app", "static"], description: "app はデータを保存する業務アプリ（既定）。static は内容が生成時に固定され入力を保存しないページ（料金表・案内・計算機）で、こちらだけ公開リンクで共有できる" },
         icon: { type: "string", description: "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字（省略可）" },
         description: { type: "string", description: "何のためのものか（1〜2 文、省略可）" },
       },
@@ -580,7 +581,9 @@ export async function runSustainmentTool(db: SupabaseClient, name: string, input
           });
           if (error) throw error;
           const row = data as Record<string, unknown>;
-          startAppBuild(db, { id: String(row.id), spaceId, name: sustainmentName, request, revision: 0, renameToTitle: !givenName });
+          const kind = input.kind === "static" ? "static" : "app";
+          if (kind === "static") await db.from("sustainments").update({ app_kind: kind }).eq("id", row.id);
+          startAppBuild(db, { id: String(row.id), spaceId, name: sustainmentName, request, revision: 0, renameToTitle: !givenName, kind });
           return { ok: true, data: { id: row.id, name: row.name, app: true, building: true, note: "作っています。出来たら画面にそのまま現れます" }, meta: { rows: 1 } };
         }
         if (!givenName) throw new Error("request か name を渡してください");

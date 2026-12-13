@@ -37,7 +37,7 @@ export interface SustainmentAppSource {
 export interface AppScreen { id: string; label: string; icon?: string; group?: string }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision, app_building, app_error, app_writers, updated_at";
+export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision, app_building, app_error, app_writers, app_kind, app_share_token, app_shared_revision, updated_at";
 
 /** Pure. Declared screens: few, named, unique. One screen is no
  *  navigation at all, so it declares none. */
@@ -150,6 +150,7 @@ export async function buildSustainmentApp(
   name: string,
   existing?: SustainmentAppSource | null,
   deps: AppBuilderDeps = defaultDeps(),
+  kind: string = "app",
 ): Promise<{ source: SustainmentAppSource; costUsd: number }> {
   if (!deps.apiKey) throw new Error("このサーバーではアプリの生成が設定されていません（ANTHROPIC_API_KEY）");
   let problem = "";
@@ -158,7 +159,9 @@ export async function buildSustainmentApp(
     const { data, costUsd: spent } = await askJson<Record<string, unknown>>({
       apiKey: deps.apiKey,
       model: APP_BUILDER_MODEL,
-      system: APP_BUILDER_SYSTEM,
+      system: kind === "static" ? APP_BUILDER_SYSTEM + `
+
+This one is static: its content is fixed at build time and nobody's input is ever saved. Everything it shows lives in the code itself. Never call clayware.save, declare no actions ([]), and dataGuide says the content is in the code. Interactivity that needs no memory (filtering, sorting, a calculator, switching views) is welcome; forms that pretend to keep something are not.` : APP_BUILDER_SYSTEM,
       user: JSON.stringify({
         appName: name,
         request,
@@ -220,12 +223,12 @@ export async function recordAppUsage(db: SupabaseClient, spaceId: string, costUs
  *  overtaken does not overwrite the newer app. */
 export function startAppBuild(
   db: SupabaseClient,
-  job: { id: string; spaceId: string; name: string; request: string; existing?: SustainmentAppSource | null; revision: number; renameToTitle?: boolean },
+  job: { id: string; spaceId: string; name: string; request: string; existing?: SustainmentAppSource | null; revision: number; renameToTitle?: boolean; kind?: string },
   deps: AppBuilderDeps = defaultDeps(),
 ): void {
   const work = (async () => {
     try {
-      const { source, costUsd } = await buildSustainmentApp(job.request, job.name, job.existing, deps);
+      const { source, costUsd } = await buildSustainmentApp(job.request, job.name, job.existing, deps, job.kind ?? "app");
       await recordAppUsage(db, job.spaceId, costUsd);
       const { data: landed } = await db.from("sustainments")
         .update({ ...(job.renameToTitle && source.title.trim() ? { name: source.title.trim().slice(0, 200) } : {}), app_source: source, app_revision: job.revision + 1, app_building: false, app_error: null, updated_at: new Date().toISOString() })
@@ -357,6 +360,12 @@ export const APP_WRITE_TOOLS: ToolDef[] = [
   },
 ];
 
+APP_WRITE_TOOLS.push({
+    name: "shareSustainmentApp",
+    description: "static な Sustainment を公開リンクで共有する、または撤回する。共有できるのは static だけ（保存される入力が無いもの）で、Space の owner の明示操作。リンクが出すのは共有した時点の版だけ：あとの編集は、もう一度共有するまで訪問者に届かない。share:false でリンクは即座に死ぬ。本人が公開すると言ったときだけ呼ぶ。",
+    input_schema: { type: "object", properties: { id: { type: "string", description: "Sustainment の UUID" }, share: { type: "boolean", description: "true で今の版を共有、false で撤回" } }, required: ["id", "share"], additionalProperties: false },
+  } as never);
+
 export const APP_TOOL_NAMES = new Set([...APP_READ_TOOLS, ...APP_WRITE_TOOLS].map((t) => t.name));
 
 interface AppRow {
@@ -370,6 +379,9 @@ interface AppRow {
   app_building?: boolean;
   app_error?: string | null;
   app_writers?: string;
+  app_kind?: string;
+  app_share_token?: string | null;
+  app_shared_revision?: number | null;
   updated_at?: string;
 }
 
@@ -406,7 +418,7 @@ export async function runAppTool(
           .eq("id", id).eq("app_revision", row.app_revision).select("id");
         if (writeError) throw writeError;
         if (!rows?.length) return { ok: false, error: "このアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）。読み直してからもう一度どうぞ" };
-        startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: null, revision: row.app_revision }, deps);
+        startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: null, revision: row.app_revision, kind: row.app_kind }, deps);
         return { ok: true, data: { id, name: row.name, building: true, note: "もう一度作っています" } };
       }
       if (row.app_error) return { ok: true, data: { id: row.id, name: row.name, request: row.app_request, building: false, error: row.app_error } };
@@ -445,10 +457,27 @@ export async function runAppTool(
         data: {
           id: row.id, name: row.name, request: row.app_request, revision: row.app_revision,
           building: row.app_building ?? false, ...(row.app_error ? { error: row.app_error } : {}),
-          ...rest, state: row.app_state ?? {}, versions: versions ?? [], writers: row.app_writers ?? 'members', history: history ?? [], runtimeErrors: runtimeErrors ?? [],
+          ...rest, state: row.app_state ?? {}, versions: versions ?? [], writers: row.app_writers ?? 'members', kind: row.app_kind ?? 'app', shared: Boolean(row.app_share_token), sharedRevision: row.app_shared_revision ?? null, history: history ?? [], runtimeErrors: runtimeErrors ?? [],
           ...(input.includeSource === true ? { source: { html, css, js } } : {}),
         },
       };
+    }
+    if (name === "shareSustainmentApp") {
+      if (row.app_kind !== "static") return { ok: false, error: "公開できるのは static だけです（保存される入力のあるアプリは共有できません）" };
+      const { data: me } = await db.auth.getUser();
+      const { data: member } = await db.from("activity_space_members").select("role")
+        .eq("activity_space_id", row.activity_space_id).eq("user_id", me.user?.id ?? "").maybeSingle();
+      if (member?.role !== "owner") return { ok: false, error: "公開できるのは Space の owner だけです" };
+      if (input.share !== true) {
+        await db.from("sustainments").update({ app_share_token: null, app_shared_source: null, app_shared_revision: null }).eq("id", id);
+        return { ok: true, data: { id, shared: false } };
+      }
+      const token = row.app_share_token ?? (crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, ""));
+      const { data: rows, error: e } = await db.from("sustainments")
+        .update({ app_share_token: token, app_shared_source: row.app_source, app_shared_revision: row.app_revision }).eq("id", id).select("id");
+      if (e) throw e;
+      if (!rows?.length) return { ok: false, error: "共有できませんでした" };
+      return { ok: true, data: { id, shared: true, revision: row.app_revision, path: `/s/${token}`, note: "このリンクは共有した版だけを出します。編集しても、もう一度共有するまで変わりません" } };
     }
     if (name === "updateSustainmentApp") {
       const request = typeof input.request === "string" ? input.request.trim() : "";
@@ -460,7 +489,7 @@ export async function runAppTool(
         .eq("id", id).eq("app_revision", row.app_revision).select("id");
       if (writeError) throw writeError;
       if (!rows?.length) return { ok: false, error: "作っている間にこのアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）。読み直してからもう一度どうぞ" };
-      startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: row.app_source, revision: row.app_revision }, deps);
+      startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: row.app_source, revision: row.app_revision, kind: row.app_kind }, deps);
       return { ok: true, data: { id, name: row.name, building: true, note: "作り直しています。出来たら画面がそのまま切り替わります" } };
     }
     if (name === "repairSustainmentApp") {
@@ -477,7 +506,7 @@ export async function runAppTool(
         .eq("id", id).eq("app_revision", row.app_revision).select("id");
       if (writeError) throw writeError;
       if (!rows?.length) return { ok: false, error: "このアプリが変わったか、変える権限がありません（作った人か Space の owner だけが変えられます）" };
-      startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: row.app_source, revision: row.app_revision }, deps);
+      startAppBuild(db, { id, spaceId: row.activity_space_id, name: row.name, request, existing: row.app_source, revision: row.app_revision, kind: row.app_kind }, deps);
       return { ok: true, data: { id, name: row.name, building: true, errors: errors.length, note: "記録された実行時エラーを修理しています。データはそのままです" } };
     }
     if (name === "restoreSustainmentApp") {

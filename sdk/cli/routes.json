@@ -1277,6 +1277,14 @@
           "type": "string",
           "description": "欲しいアプリの依頼。本人の言葉をそのまま、会話で分かった文脈を添えて"
         },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "app",
+            "static"
+          ],
+          "description": "app はデータを保存する業務アプリ（既定）。static は内容が生成時に固定され入力を保存しないページ（料金表・案内・計算機）で、こちらだけ公開リンクで共有できる"
+        },
         "icon": {
           "type": "string",
           "description": "'glyph:<Name>' / 'lucide:<kebab-name>' / 絵文字（省略可）"
@@ -1375,6 +1383,28 @@
             "owners"
           ],
           "description": "members は全員（viewer を除く）、owners は作った人と owner だけ"
+        }
+      }
+    },
+    {
+      "tool": "shareSustainmentApp",
+      "method": "POST",
+      "path": "/sustainments/{id}/app/share",
+      "idArg": "id",
+      "summary": "Share a static app by public link, or revoke it",
+      "area": "sustainment",
+      "required": [
+        "id",
+        "share"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID"
+        },
+        "share": {
+          "type": "boolean",
+          "description": "true で今の版を共有、false で撤回"
         }
       }
     },
