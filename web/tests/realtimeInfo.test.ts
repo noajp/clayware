@@ -71,29 +71,11 @@ describe('B7 realtime info', () => {
     expect(data.precipitation[1].probabilityPercent).toBe(20);
   });
 
-  it('reads one GDELT request and labels seen time honestly', async () => {
+  it('does not offer the rate-limited news index', async () => {
     let calls = 0;
-    const f = async (url: string) => {
-      calls++;
-      expect(url).toContain('mode=ArtList');
-      return response(JSON.stringify({ articles: [{
-        title: 'A headline', url: 'https://example.com/a', domain: 'example.com',
-        seendate: '20261213T041500Z', language: 'English', sourcecountry: 'Japan',
-      }] }));
-    };
-    const out = await runRealtimeInfo({ kind: 'news', query: 'Japan AI', hours: 24 }, f);
-    expect(calls).toBe(1);
-    expect((out.data as { articles: { seenAt: string }[] }).articles[0].seenAt).toBe('2026-12-13T04:15:00Z');
-    expect((out.data as { note: string }).note).toContain('発表時刻そのものではありません');
-  });
-
-  it('does not retry a GDELT rate limit', async () => {
-    let calls = 0;
-    const f = async () => { calls++; return response('Please limit requests to one every 5 seconds', false, 429); };
-    const out = await runRealtimeInfo({ kind: 'news', query: 'Japan' }, f);
+    const out = await runRealtimeInfo({ kind: 'news', query: 'Japan' }, async () => { calls++; return response('{}'); });
     expect(out.ok).toBe(false);
-    expect(out.error).toContain('HTTP 429');
-    expect(calls).toBe(1);
+    expect(calls).toBe(0);
   });
 
   it('calculates a cross rate from the ECB fixing and says it is not tradable', async () => {
