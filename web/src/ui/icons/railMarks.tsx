@@ -23,7 +23,15 @@ const PlusBox = createLucideIcon('RailPlus', [
   ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '5', key: 'box' }],
   ['path', { d: 'M12 8v8M8 12h8', key: 'plus' }],
 ]);
+// Notebook: three dots, each with its line, in the same rounded box as
+// Activity — a list of notes.
+const DotList = createLucideIcon('NoteDots', [
+  ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '5', key: 'box' }],
+  ['path', { d: 'M8 8h.01M8 12h.01M8 16h.01', key: 'dots' }],
+  ['path', { d: 'M11.5 8h4.5M11.5 12h4.5M11.5 16h4.5', key: 'lines' }],
+]);
 
 export const ClayChat = (props: LucideProps) => <ChatBubble strokeWidth={RAIL_STROKE} {...props} />;
 export const ActivityCheck = (props: LucideProps) => <CheckBox strokeWidth={RAIL_STROKE} {...props} />;
 export const RailPlus = (props: LucideProps) => <PlusBox strokeWidth={RAIL_STROKE} {...props} />;
+export const NoteDots = (props: LucideProps) => <DotList strokeWidth={RAIL_STROKE} {...props} />;
