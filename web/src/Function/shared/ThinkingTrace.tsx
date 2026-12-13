@@ -64,7 +64,7 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
     <div className={cn('min-w-0 text-[13px] leading-5', className)}>
       <button type="button" aria-expanded={expanded} aria-controls={`${id}-trace`} onClick={() => setManual(!expanded)}
         className="group/cot -mx-1.5 flex min-h-6 max-w-full items-center gap-2 rounded-md px-1.5 text-left font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
-        <ClayMark size={16} working={working} className="text-[var(--accent-default)]" />
+        <ClayMark size={16} working={working} className="text-foreground" />
         <span className="min-w-0 truncate">{steps.length === 1 ? t('Used 1 tool') : t('Used {n} tools', { n: steps.length })}</span>
         {!expanded && seconds != null && <span className="shrink-0 font-normal tabular-nums text-muted-foreground">{t('{n}s', { n: seconds })}</span>}
         {failed > 0 && <span className="shrink-0 font-normal text-[var(--status-danger)]">{t('{n} failed', { n: failed })}</span>}
@@ -129,7 +129,7 @@ function WorkingLine({ working, seconds, progress }: { working: boolean; seconds
   return (
     <div className="flex min-h-6 items-center gap-2 text-muted-foreground">
       <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
-        {working ? <ClayMark size={16} working className="text-[var(--accent-default)]" /> : <Check size={14} strokeWidth={2.5} className="animate-scale-in" />}
+        {working ? <ClayMark size={16} working className="text-foreground" /> : <Check size={14} strokeWidth={2.5} className="animate-scale-in" />}
       </span>
       <span role="status" className="min-w-0 truncate">
         {working ? <span className="animate-shimmer">{progress || t('Thinking…')}</span> : t('Thought for {n}s', { n: seconds! })}
