@@ -336,6 +336,21 @@ export async function latestVersionOf(fileId: string): Promise<Attachment | null
   return latest && !latest.deleted_at ? latest : null;
 }
 
+/** A picture of an image file's latest version, for a card's thumbnail: a
+ *  signed link that lasts an hour (null when it is not an image or is gone). */
+export function useImagePreviewUrl(fileId: string | null, mime: string | null) {
+  const isImage = !!mime && mime.startsWith('image/');
+  return useQuery({
+    queryKey: ['image-preview', fileId],
+    enabled: !!fileId && isImage,
+    staleTime: 50 * 60 * 1000,
+    queryFn: async () => {
+      const latest = await latestVersionOf(fileId!);
+      return latest ? signedUrl(latest, 3600) : null;
+    },
+  });
+}
+
 /** One attached file by id, as its latest version (null when gone, trashed
  *  or not visible) — a board pinned to a file shows it as last edited. */
 export function useAttachment(fileId: string | null) {

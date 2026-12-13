@@ -85,7 +85,6 @@ import { RailRow } from '@/Function/shared/RailRow';
 import { ObjectIcon } from '@/Frame/icons';
 import { DetailPage, PageSection, PageTitleField } from '@/Function/shared/PageHead';
 import { ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
-import { SectionMenuItems } from '@/Function/shared/sectionVisibility';
 import { DescriptionEditor } from '@/Function/shared/DescriptionEditor';
 import { useObjects } from '@/hooks/useSupabase';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
@@ -604,8 +603,7 @@ function ElementDetailBody({
         menu={<ElementActionsMenu element={element} onRefresh={onRefresh} onDeleted={onBack}
           onAddDependency={() => setDependencySignal((n) => n + 1)}
           onOpenApproval={() => setApprovalSignal((n) => n + 1)}
-          onDelegateToAi={() => setDelegateOpen(true)}
-          extra={<SectionMenuItems page="element" sections={[{ id: 'element-artifacts', label: t('Artifacts') }]} />} />}
+          onDelegateToAi={() => setDelegateOpen(true)} />}
         follow={{ kind: 'element', id: element.id }}
         actions={<>
           {headerActions}

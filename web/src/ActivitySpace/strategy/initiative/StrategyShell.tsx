@@ -77,7 +77,6 @@ import {
   DropdownMenuItem,
 } from '@/ui/dropdown-menu';
 import { ConceptSection, SECTION_CELL, SECTION_NAME } from '@/Function/shared/ConceptSection';
-import { useSectionItems } from '@/Function/shared/sectionVisibility';
 import { ArtifactsSection } from '../ArtifactsSection';
 import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
 import { completionOf } from '@/Function/shared/completion';
@@ -442,10 +441,6 @@ function StrategyDetailView({
     return path;
   }, [allStrategies, strategy.id, strategy.parentIds]);
   const byUser = useWorkersByUser();
-  // The page "…" lists the sections, to show one hidden from its own "…".
-  const sectionItems = useSectionItems('portfolio', [
-    { id: 'portfolio-artifacts', label: t('Artifacts') },
-  ]);
   // What the "Add Portfolios" card lists. strategy_children's INSERT policy
   // needs the caller to be able to edit the child as well as the parent, so a
   // colleague's Portfolio — readable Space-wide — is offered only to those
@@ -599,7 +594,7 @@ function StrategyDetailView({
   // The Portfolios inside this one, and the Objects that carry it: each
   // a tab of its own, shown while there is something in it.
   const portfoliosSection = (
-    <ConceptSection page="portfolio" id="portfolio-portfolios" hideable={false} title={t('Portfolios')} count={childStrategies.length}
+    <ConceptSection id="portfolio-portfolios" title={t('Portfolios')} count={childStrategies.length}
       columns={[{ key: 'owner', label: t('Owner'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
       addLabel={t('Add Portfolios')} onAdd={canEdit ? () => openPanel('portfolios') : undefined}
       empty={childStrategies.length === 0}>
@@ -616,7 +611,7 @@ function StrategyDetailView({
     </ConceptSection>
   );
   const objectsSection = (
-    <ConceptSection page="portfolio" id="portfolio-domains-objects" hideable={false} title={t('Objects')} count={selectedIds.size}
+    <ConceptSection id="portfolio-domains-objects" title={t('Objects')} count={selectedIds.size}
       columns={[{ key: 'type', label: t('Type'), cell: SECTION_CELL.type, inset: true }, { key: 'due', label: t('Due date'), cell: SECTION_CELL.due, inset: true }, { key: 'lead', label: t('Lead'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
       addLabel={t('Add Objects')} onAdd={canEdit ? () => openPanel('objects') : undefined}
       empty={selectedIds.size === 0}>
@@ -713,7 +708,7 @@ function StrategyDetailView({
         ...parentPath.map((p) => ({ id: p.id, label: p.name, onClick: () => onOpenStrategy(p.id) })),
         { id: strategy.id, label: strategy.name },
       ]}
-        menu={<InitiativeActionsButton initiative={strategy} extraItems={sectionItems} onDelete={() => { if (!deleting) setConfirmingDelete(true); }} />}
+        menu={<InitiativeActionsButton initiative={strategy} onDelete={() => { if (!deleting) setConfirmingDelete(true); }} />}
         follow={{ kind: 'strategy', id: strategy.id }}
         after={!canEdit && (
           // Said once, where the eye lands first. The Portfolio's own

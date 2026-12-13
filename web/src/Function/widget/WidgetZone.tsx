@@ -54,7 +54,7 @@ export function WidgetZone({
 
   const { setNodeRef, isOver } = useDroppable({ id: zoneDroppableId(zone), data: { zone } });
 
-  const gapClass = zone === 'rail' ? 'space-y-4' : zone === 'band' ? 'space-y-2' : 'space-y-8';
+  const gapClass = zone === 'rail' ? 'flex flex-col gap-4' : zone === 'band' ? 'flex flex-col gap-2' : 'flex flex-col gap-8';
 
   // Empty and idle, a zone takes no space at all — the + that fills it lives
   // on the surface. While arranging it becomes a visible drop target, so a
@@ -62,7 +62,9 @@ export function WidgetZone({
   if (items.length === 0 && !arranging) return null;
 
   return (
-    <div ref={setNodeRef} className={className}>
+    // Every widget in it hiding itself, the zone takes no place on the page
+    // either (a page's own spacing would still count it).
+    <div ref={setNodeRef} className={`${className} ${arranging ? '' : '[&:not(:has([data-widget]:not(.hidden)))]:hidden'}`}>
       <SortableContext
         items={items.map((w) => w.id)}
         strategy={columns === 2 ? rectSortingStrategy : verticalListSortingStrategy}
@@ -170,7 +172,9 @@ function SortableWidget({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={spanClass}
+      // A widget with nothing to show hides itself (WidgetFrame); its place
+      // goes with it, so the zone's spacing does not leave a gap for it.
+      className={`${spanClass} has-[>[data-widget].hidden]:hidden`}
       {...(arranging ? { ...attributes, ...listeners } : {})}
     >
       <WidgetFrame

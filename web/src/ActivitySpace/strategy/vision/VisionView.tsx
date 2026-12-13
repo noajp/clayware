@@ -15,7 +15,6 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { DetailPage, PageHead } from '@/Function/shared/PageHead';
-import { useSectionItems } from '@/Function/shared/sectionVisibility';
 import { ArtifactsSection } from '../ArtifactsSection';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
@@ -37,10 +36,7 @@ export function VisionView({ visionId }: {
   const role = vision ? roles.get(vision.id) : undefined;
   const canEdit = role === 'owner' || role === 'admin';
   const canWork = canEdit || role === 'member';
-  const sectionItems = useSectionItems('vision', [
-    { id: 'vision-artifacts', label: t('Artifacts') },
-  ]);
-  const actions = [...useVisionActions(vision, role), ...sectionItems];
+  const actions = useVisionActions(vision, role);
   const userId = useAuthContext().user?.id ?? null;
   const { reactions, refresh: refreshReactions } = useVisionReactions(vision?.id ?? null);
   const reactWith = async (emoji: string) => {
