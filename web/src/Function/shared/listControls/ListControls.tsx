@@ -8,7 +8,7 @@ import {
   Plus,
   X,
   Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpNarrowWide,
-  Calendar as CalendarIcon, CalendarRange, Contrast, List as ListIcon, Tag as TagIcon, User as UserIcon,
+  Calendar as CalendarIcon, CalendarRange, CalendarPlus, Contrast, GripVertical, Hash, History, Type as TitleIcon, List as ListIcon, Tag as TagIcon, User as UserIcon,
 } from '@/ui/icons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { ElementTypeIcon } from '@/Frame/icons';
@@ -130,12 +130,12 @@ interface ListControlsProps {
   showClosedWindow?: boolean;
 }
 
-const ORDER_OPTIONS: { id: ListOrderBy; label: string }[] = [
-  { id: 'manual',   label: 'Manual' },
-  { id: 'due',      label: 'Due date' },
-  { id: 'created',  label: 'Created' },
-  { id: 'updated',  label: 'Updated' },
-  { id: 'title',    label: 'Title' },
+const ORDER_OPTIONS: { id: ListOrderBy; label: string; icon: React.ReactNode }[] = [
+  { id: 'manual',   label: 'Manual',   icon: <GripVertical size={14} /> },
+  { id: 'due',      label: 'Due date', icon: <CalendarIcon size={14} /> },
+  { id: 'created',  label: 'Created',  icon: <CalendarPlus size={14} /> },
+  { id: 'updated',  label: 'Updated',  icon: <History size={14} /> },
+  { id: 'title',    label: 'Title',    icon: <TitleIcon size={14} /> },
 ];
 
 // Sort axes are independent of which columns the user has chosen to display
@@ -144,15 +144,16 @@ const ORDER_OPTIONS: { id: ListOrderBy; label: string }[] = [
 // is the Ordering menu's candidate list; `cc:`-prefixed custom Properties are
 // appended alongside it for whichever ones the user currently shows as
 // columns (see OrderingControl below).
-const SORTABLE_ELEMENT_FIELDS: { id: ColumnId; label: string }[] = [
-  { id: 'title',     label: 'Title' },
-  { id: 'type',      label: 'Type' },
-  { id: 'status',    label: 'Status' },
-  { id: 'due_date',  label: 'Due date' },
-  { id: 'created_at', label: 'Created' },
-  { id: 'updated_at', label: 'Updated' },
-  { id: 'assignee',  label: 'Assignee' },
+const SORTABLE_ELEMENT_FIELDS: { id: ColumnId; label: string; icon: React.ReactNode }[] = [
+  { id: 'title',      label: 'Title',    icon: <TitleIcon size={14} /> },
+  { id: 'type',       label: 'Type',     icon: <ElementTypeIcon size={14} /> },
+  { id: 'status',     label: 'Status',   icon: <Contrast size={14} /> },
+  { id: 'due_date',   label: 'Due date', icon: <CalendarIcon size={14} /> },
+  { id: 'created_at', label: 'Created',  icon: <CalendarPlus size={14} /> },
+  { id: 'updated_at', label: 'Updated',  icon: <History size={14} /> },
+  { id: 'assignee',   label: 'Assignee', icon: <UserIcon size={14} /> },
 ];
+const MANUAL_ICON = <GripVertical size={14} />;
 
 // Linear's "Completed issues": how far back done / cancelled Elements stay.
 const CLOSED_OPTIONS: { id: ListClosedWindow; label: string }[] = [
@@ -781,17 +782,17 @@ function OrderingControl({ storageKey, customColumns, display, setDisplay }: {
   const active = cols.sort ?? (legacyId ? { id: legacyId, direction: legacyDirection } : null);
   const candidates = [
     ...SORTABLE_ELEMENT_FIELDS.map(field => ({ ...field, label: fieldDisplayLabel(t, field) })),
-    ...cols.visibleColumns.filter(c => c.kind === 'custom').map(c => ({ id: c.id, label: c.label })),
+    ...cols.visibleColumns.filter(c => c.kind === 'custom').map(c => ({ id: c.id, label: c.label, icon: <Hash size={14} /> as React.ReactNode })),
   ];
   // Header sorting may name another visible built-in (e.g. Object progress).
   const activeColumn = cols.allColumns.find(c => c.id === active?.id);
-  if (activeColumn && !candidates.some(c => c.id === activeColumn.id)) candidates.push({ id: activeColumn.id, label: fieldDisplayLabel(t, activeColumn) });
+  if (activeColumn && !candidates.some(c => c.id === activeColumn.id)) candidates.push({ id: activeColumn.id, label: fieldDisplayLabel(t, activeColumn), icon: <Hash size={14} /> });
   const choose = (id: string, direction: 'asc' | 'desc') => {
     cols.setSort(id === 'manual' ? null : { id, direction });
     setDisplay({ orderBy: 'manual', orderDir: direction });
   };
   return <LabeledSelect label="Ordering"
     leading={active ? <DirectionToggle direction={active.direction} onChange={(direction) => choose(active.id, direction)} /> : undefined}
-    value={active?.id ?? 'manual'} options={[{ id: 'manual', label: t('Manual') }, ...candidates]}
+    value={active?.id ?? 'manual'} options={[{ id: 'manual', label: t('Manual'), icon: MANUAL_ICON }, ...candidates]}
     onSelect={(id) => choose(id, active?.direction ?? 'asc')} />;
 }
