@@ -13,6 +13,7 @@ import { NavNoteIcon } from '@/Frame/sidebar/NavIcons';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useNoteFolders } from '@/hooks/noteFoldersData';
 import type { NavigationState } from '@/types/navigation';
+import { FOLDER_SCALE } from '@/Frame/sidebar/NavIcons';
 
 // The sidebar while Note is open: every notebook, then the person's folders,
 // one row each. A row lists its notebooks in the main island; the notebooks
@@ -107,7 +108,7 @@ export function NoteList({ navigation, actions, onOpenShelf }: {
           onClick={() => onOpenShelf(null)} />
         {shelf.folders.map(({ folder, books }) => (
           <SidebarRow key={folder.id} {...dropProps(folder.id)} className={dropTone(folder.id)}
-            active={lit === folder.id} icon={<Folder size={16} />} label={folder.name || t('Untitled')}
+            active={lit === folder.id} icon={<Folder size={16} className={FOLDER_SCALE} />} label={folder.name || t('Untitled')}
             title={folder.name || t('Untitled')} onClick={() => onOpenShelf(folder.id)}
             actions={(
               <DropdownMenu>

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Plus } from '@/ui/icons';
-import { NAV_FOLDER_SCALE, NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
+import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { ElementIcon, ObjectIcon } from '@/Function/shared/conceptIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
@@ -25,9 +25,9 @@ function readFolds(): Record<string, boolean> {
 /** The lists under a Vision's name, and the screens that light each one:
  *  its list, and the pages its rows open. */
 const VISION_LISTS = [
-  { view: 'portfolio-list', label: 'Portfolio', Icon: NavStrategyIcon, className: NAV_FOLDER_SCALE, lights: ['portfolio-list', 'strategy'] },
-  { view: 'object-list', label: 'Objects', Icon: ObjectIcon, className: undefined, lights: ['object-list', 'objects'] },
-  { view: 'element-list', label: 'Elements', Icon: ElementIcon, className: undefined, lights: ['element-list', 'element'] },
+  { view: 'portfolio-list', label: 'Portfolio', Icon: NavStrategyIcon, lights: ['portfolio-list', 'strategy'] },
+  { view: 'object-list', label: 'Objects', Icon: ObjectIcon, lights: ['object-list', 'objects'] },
+  { view: 'element-list', label: 'Elements', Icon: ElementIcon, lights: ['element-list', 'element'] },
 ] as const;
 
 /**
@@ -76,8 +76,8 @@ export function ActivityList({ activeView, visionId, onOpenVision, onOpenList, o
                 </>} />
               {expanded && (
                 <Nested>
-                  {VISION_LISTS.map(({ view, label, Icon, className, lights }) => (
-                    <SidebarRow key={view} size="sm" icon={<Icon size={16} className={className} />} label={t(label)} title={t(label)}
+                  {VISION_LISTS.map(({ view, label, Icon, lights }) => (
+                    <SidebarRow key={view} size="sm" icon={<Icon size={16} />} label={t(label)} title={t(label)}
                       active={here && (lights as readonly string[]).includes(activeView)}
                       onClick={() => onOpenList(view, vision.id)} />
                   ))}

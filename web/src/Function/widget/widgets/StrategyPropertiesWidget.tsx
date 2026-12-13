@@ -5,7 +5,7 @@ import { RailRow } from '@/Function/shared/RailRow';
 import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
-import { NAV_FOLDER_SCALE, NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { completionOf } from '@/Function/shared/completion';
 import { formatRelative } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -66,7 +66,7 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
           Elements belong to the Objects, not to the Portfolio. */}
       <RailRow name={t('Objects')} icon={<ObjectIcon size={16} />}
         label={<span className="tabular-nums">{strategy.objectIds.length}</span>} />
-      <RailRow name={t('Portfolios')} icon={<NavStrategyIcon size={16} className={NAV_FOLDER_SCALE} />}
+      <RailRow name={t('Portfolios')} icon={<NavStrategyIcon size={16} />}
         label={<span className="tabular-nums">{childCount}</span>} />
       <RailRow name={t('Updated')} label={formatRelative(strategy.updated_at)} />
     </div>

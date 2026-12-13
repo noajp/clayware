@@ -17,6 +17,7 @@ import { SkillsDialog } from './kata/components/shell/SkillsDialog';
 import { fromKataJson } from './kata/model/kataFile';
 import { tx } from './kata/i18n';
 import { slidesReady, useSlidesSync } from './sync';
+import { FOLDER_SCALE } from '@/Frame/sidebar/NavIcons';
 
 /** Opens a .kata.json file as a new deck, in the open deck's folder or the first one. */
 async function openDeckFile(file: File) {
@@ -150,7 +151,7 @@ export function SlidesSidebar({ onOpen }: { onOpen: () => void }) {
             return (
               <div key={folder.id}>
                 <ActionsContextMenu items={actions}>
-                  <SidebarRow size="sm" icon={<FolderIcon size={14} />}
+                  <SidebarRow size="sm" icon={<FolderIcon size={16} className={FOLDER_SCALE} />}
                     actions={<>
                       <ActionsButton onRow align="end" items={actions} label={t('More options')} />
                       <SidebarRowAction label={t(folder.open ? 'Collapse {name}' : 'Expand {name}', { name: folder.name })} aria-expanded={folder.open} onClick={() => st().toggleFolder(folder.id)}>
