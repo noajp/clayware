@@ -74,7 +74,7 @@ export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate
   };
 
   return (
-    <div className="flex items-center gap-1.5 bg-transparent py-2 pl-[19px] pr-4">
+    <div className="flex select-none items-center gap-1.5 bg-transparent py-2 pl-[19px] pr-4">
       {/* Tabs — every view stays on the strip as its own pill; a strip
           wider than the bar scrolls sideways rather than folding into a menu. */}
       <div className="flex min-w-0 flex-1 items-center gap-1.5">

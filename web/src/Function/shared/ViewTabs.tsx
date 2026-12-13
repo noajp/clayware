@@ -49,7 +49,7 @@ export function ViewTabs<T extends string>({ tabs, active, onSelect, label, acti
   return (
     // On a narrow window the strip scrolls sideways rather than cutting a
     // view off; each tab keeps its width.
-    <div role="tablist" aria-label={label} className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto bg-transparent py-2 pl-[19px] pr-4">
+    <div role="tablist" aria-label={label} className="no-scrollbar flex select-none shrink-0 items-center gap-1.5 overflow-x-auto bg-transparent py-2 pl-[19px] pr-4">
       {tabs.map((v) => {
         const isActive = active === v.id;
         const name = labels[v.id] ?? t(v.label);

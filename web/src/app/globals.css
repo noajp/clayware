@@ -863,6 +863,13 @@ button, a, input, select, textarea {
 @layer base {
   * { @apply border-border; }
   body { @apply bg-background text-foreground; }
+  /* The app's frame — the rail, the sidebar, a page's header and tabs, the
+     Properties rail — is not text to select (`select-none` on the rest);
+     what people write is, and so is any field inside the frame. */
+  .app-sidebar, .island-sidebar { -webkit-user-select: none; user-select: none; }
+  :is(.select-none, .app-sidebar, .island-sidebar) :is(input, textarea, [contenteditable="true"], [contenteditable=""]) {
+    -webkit-user-select: text; user-select: text;
+  }
 }
 
 /* ============================================

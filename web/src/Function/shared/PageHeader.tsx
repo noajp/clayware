@@ -52,7 +52,7 @@ export function PageHeader({
   );
 
   return (
-    <header className={`gloss-bar flex h-12 flex-shrink-0 items-center gap-1.5 bg-card pl-6 pr-3 max-md:pl-3 ${className}`}>
+    <header className={`gloss-bar flex h-12 select-none flex-shrink-0 items-center gap-1.5 bg-card pl-6 pr-3 max-md:pl-3 ${className}`}>
       <SidebarReveal />
       <div className="flex min-w-0 items-center gap-1">
         {resolvedCrumbs.map((c, i) => {
