@@ -361,6 +361,16 @@ async function liveInputResult(req: Request, db: SupabaseClient, asset: Resolved
   return json(200, { recorded: true });
 }
 
+async function liveState(db: SupabaseClient, asset: ResolvedAsset): Promise<Response> {
+  const { data } = await db.from("browser_live_sessions")
+    .select("watch_until, control_by, control_until").eq("asset_id", asset.id).maybeSingle();
+  const now = Date.now();
+  return json(200, {
+    watching: !!data?.watch_until && new Date(data.watch_until).getTime() > now,
+    controlled: !!data?.control_by && !!data.control_until && new Date(data.control_until).getTime() > now,
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const path = relayPath(new URL(req.url).pathname);
@@ -405,7 +415,7 @@ Deno.serve(async (req: Request) => {
       if (asset.status === "revoked") return fail(403, "revoked", "this asset was revoked by a Space owner");
       return callRoute[1] === "next" ? await nextCall(db, asset) : await callResult(req, db, asset, callRoute[1].slice(0, 36));
     }
-    const liveRoute = /^\/live\/(frame|[0-9a-f-]{36}\/result)$/i.exec(path);
+    const liveRoute = /^\/live\/(frame|state|[0-9a-f-]{36}\/result)$/i.exec(path);
     if (liveRoute) {
       if (req.method !== "POST") return fail(405, "method_not_allowed", "POST");
       const token = bearer(req);
@@ -413,7 +423,7 @@ Deno.serve(async (req: Request) => {
       const asset = await resolve(db, token);
       if (!asset) return fail(401, "unauthorized", "the token is not known");
       if (asset.status === "revoked") return fail(403, "revoked", "this asset was revoked by a Space owner");
-      return liveRoute[1] === "frame" ? await liveFrame(req, db, asset) : await liveInputResult(req, db, asset, liveRoute[1].slice(0, 36));
+      return liveRoute[1] === "frame" ? await liveFrame(req, db, asset) : liveRoute[1] === "state" ? await liveState(db, asset) : await liveInputResult(req, db, asset, liveRoute[1].slice(0, 36));
     }
     return fail(404, "not_found", "no such route");
   } catch (e) {
