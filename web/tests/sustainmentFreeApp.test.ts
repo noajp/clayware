@@ -56,7 +56,7 @@ describe('a Sustainment built from a request alone', () => {
     expect(() => app.parseSustainmentApp({ ...GOOD, js: 'if (' })).toThrow(/does not parse/);
     expect(() => app.parseSustainmentApp({ ...GOOD, js: "fetch('/x')" })).toThrow(/network/);
     expect(() => app.parseSustainmentApp({ ...GOOD, html: '<script>x()</script>' })).toThrow(/html/);
-    expect(() => app.parseSustainmentApp({ ...GOOD, html: ' ' })).toThrow(/empty/);
+    expect(() => app.parseSustainmentApp({ ...GOOD, html: ' ' })).toThrow(/html is empty/);
     // Places belong to Clayware's sidebar: declared, and read by the app.
     const screensJson = JSON.stringify([{ id: 'dashboard', label: 'ダッシュボード', icon: 'layout-dashboard' }, { id: 'vehicles', label: '車両', icon: 'truck' }]);
     expect(app.parseSustainmentApp({ ...GOOD, screensJson, js: 'clayware.onScreen(() => {});' }).screens).toHaveLength(2);
@@ -69,7 +69,7 @@ describe('a Sustainment built from a request alone', () => {
     const page = { ...GOOD, actionsJson: '[]', js: "document.getElementById('list').textContent = '料金';" };
     expect(app.parseSustainmentApp(page, 'static').actions).toEqual([]);
     expect(app.parseSustainmentApp({ ...page, js: '' }, 'static').js).toBe('');
-    expect(() => app.parseSustainmentApp({ ...GOOD, js: '' })).toThrow(/empty/);
+    expect(() => app.parseSustainmentApp({ ...GOOD, js: '' })).toThrow(/saved-data app js is empty/);
     expect(() => app.parseSustainmentApp(GOOD, 'static')).toThrow(/static/);
     expect(() => app.parseSustainmentApp({ ...page, js: 'clayware.save({})' }, 'static')).toThrow(/static/);
     expect(() => app.parseSustainmentApp({ ...page, js: "clayware['save']({})" }, 'static')).toThrow(/static/);

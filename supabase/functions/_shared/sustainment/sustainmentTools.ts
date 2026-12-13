@@ -90,7 +90,7 @@ export const SUSTAINMENT_READ_TOOLS: ToolDef[] = [
 export const SUSTAINMENT_WRITE_TOOLS: ToolDef[] = [
   {
     name: "createSustainment",
-    description: "Space に Sustainment（会社ごとの業務アプリ）を、依頼からそのまま作る。request に本人が欲しいアプリを本人の言葉で渡すと、専用のビルダーがその仕事のためのアプリを一から書き、データも保存できる形でそのまま使えるようになる。定義書・型・画面を先に設計しない。getSustainmentDesignGuide も createSustainmentFunction も、この経路では使わない。本人が言ったことに、会話から分かる文脈（誰が使うか、今どうやっているか、決まっている区分や数字）があれば request に含める。言われていない機能を足さない。依頼を受けたらすぐ返り、生成は裏で進む（building: true）。本人には作っていることを伝え、出来たかは getSustainmentApp で確かめられる。アプリを作るときは spaceId と request で一度で呼ぶ。name は決まっていれば添え、無ければ生成したアプリの名前になる。",
+    description: "Space に Sustainment（会社ごとの業務アプリ）を、依頼からそのまま作る。request に本人が欲しいアプリを本人の言葉で渡すと、専用のビルダーがその仕事のためのアプリを一から書き、データも保存できる形でそのまま使えるようになる。定義書・型・画面を先に設計しない。getSustainmentDesignGuide も createSustainmentFunction も、この経路では使わない。本人が言ったことに、会話から分かる文脈（誰が使うか、今どうやっているか、決まっている区分や数字）があれば request に含める。言われていない機能を足さない。依頼を受けたらすぐ返り、生成は裏で進む（building: true）。本人には作っていることを伝え、出来たかは getSustainmentApp で確かめられる。アプリを作るときは spaceId と request で一度で呼ぶ。name は決まっていれば添え、無ければ生成したアプリの名前になる。入力を保存しない・static・公開リンク・料金表や案内のような固定ページは、必ず kind: \"static\" を一緒に渡す（省略すると保存アプリになる）。",
     input_schema: {
       type: "object",
       properties: {
