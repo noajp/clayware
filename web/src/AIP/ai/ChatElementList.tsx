@@ -24,7 +24,8 @@ import type { ElementListItem } from './chartSpec';
 
 // Elements the AI lists in an answer, as plain rows with no frame: the
 // Status mark the rest of the app uses, the title, who is on it as faces,
-// and the due day as month and day — never a table of ids. A row that resolves
+// and the due day as month and day — never a table of ids. The mark and the
+// faces are the list's sizes (16px), so a row reads as one from the list. A row that resolves
 // to an Element the viewer can read is changed in place: one click on the
 // mark moves the Status a step along the flow, the day and the faces open
 // their pickers. A row that does not resolve shows what the answer wrote.
@@ -56,10 +57,10 @@ function StaticRow({ item, people }: { item: ElementListItem; people: { name: st
   return (
     <div className="flex min-w-0 items-center gap-2 py-1">
       <span className="flex shrink-0" title={t(statusLabel(item.status))}>
-        <ElementProgressMark status={item.status as ElementStatus} size={14} />
+        <ElementProgressMark status={item.status as ElementStatus} size={16} />
       </span>
       <span className="min-w-0 flex-1 truncate text-foreground" title={item.title}>{item.title}</span>
-      <span className={WHO_COL}>{people.length > 0 && <WorkerAvatarStack workers={people} max={3} size={18} />}</span>
+      <span className={WHO_COL}>{people.length > 0 && <WorkerAvatarStack workers={people} max={3} size={16} />}</span>
       <span className={`${DAY_COL} px-1 text-[0.92em] tabular-nums text-muted-foreground`}>{item.due ? formatMonthDay(item.due) ?? item.due : null}</span>
     </div>
   );
@@ -93,7 +94,7 @@ function EditableRow({ el, onChanged }: { el: ElementWithDetails; onChanged: () 
       <button type="button" onClick={stepStatus} className={`${CONTROL} -ml-1 p-1`}
         title={`${t(statusLabel(shownStatus))} → ${t(statusLabel(nextCycleStatus(shownStatus)))}`}
         aria-label={`${t('Status')}: ${t(statusLabel(shownStatus))}`}>
-        <ElementProgressMark status={shownStatus as ElementStatus} progress={status ? undefined : el.progress ?? undefined} size={14} />
+        <ElementProgressMark status={shownStatus as ElementStatus} progress={status ? undefined : el.progress ?? undefined} size={16} />
       </button>
       <span className="min-w-0 flex-1 truncate text-foreground" title={el.title}>{el.title}</span>
       <span className={WHO_COL}><AssigneePicker el={el} onChanged={onChanged} /></span>
@@ -175,7 +176,7 @@ function AssigneePicker({ el, onChanged }: { el: ElementWithDetails; onChanged: 
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label={t('Assignees')}
           className={`${CONTROL} h-6 px-0.5 text-muted-foreground hover:text-foreground ${people.length ? '' : 'opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100'} ${open ? 'opacity-100' : ''}`}>
-          {people.length ? <WorkerAvatarStack workers={people} max={3} size={18} /> : <UserPlus size={13} />}
+          {people.length ? <WorkerAvatarStack workers={people} max={3} size={16} /> : <UserPlus size={13} />}
         </button>
       </DropdownMenuTrigger>
       <AssigneeMenuContent

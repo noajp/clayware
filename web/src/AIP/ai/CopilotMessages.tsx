@@ -112,7 +112,6 @@ export function CopilotMessageView({
   const timeline = streaming ? message.timeline : undefined;
   return (
     <div className="group space-y-2.5">
-      <div className={`font-medium text-foreground/85 ${compact ? 'text-[11px]' : 'text-[12px]'}`}>{t('Clay')}</div>
       {timeline ? (
         <LiveTurn timeline={timeline} events={events} shown={quick.shown} progress={message.progress} compact={compact} />
       ) : <>

@@ -736,6 +736,22 @@ button, a, input, select, textarea {
 .cot-beat  { animation: cot-beat 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .cot-beat { animation: none; } }
 
+/* Clay's mark at work (ui/icons/ClayMark): one 6s loop — the frame spins a
+   full turn, the eyes look left and right, the two halves part and close,
+   and it blinks. Every part turns or moves about the hexagon's centre. */
+.clay-mark g, .clay-mark path { transform-box: view-box; transform-origin: 12px 12px; }
+@keyframes clay-spin  { 0% { rotate: 0deg; } 18%, 100% { rotate: 360deg; } }
+@keyframes clay-look  { 0%, 22% { translate: 0 0; } 27%, 31% { translate: -1.5px 0; } 36%, 40% { translate: 1.5px 0; } 44%, 100% { translate: 0 0; } }
+@keyframes clay-left  { 0%, 50% { translate: 0 0; } 56%, 64% { translate: -2.25px 0; } 70%, 100% { translate: 0 0; } }
+@keyframes clay-right { 0%, 50% { translate: 0 0; } 56%, 64% { translate: 2.25px 0; } 70%, 100% { translate: 0 0; } }
+@keyframes clay-blink { 0%, 80% { scale: 1 1; } 83% { scale: 1 0.15; } 86%, 100% { scale: 1 1; } }
+.clay-mark-working .clay-mark-frame { animation: clay-spin 6s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.clay-mark-working .clay-mark-look  { animation: clay-look 6s ease-in-out infinite; }
+.clay-mark-working .clay-mark-left  { animation: clay-left 6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.clay-mark-working .clay-mark-right { animation: clay-right 6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.clay-mark-working .clay-mark-blink { animation: clay-blink 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .clay-mark-working * { animation: none !important; } }
+
 /* A word of an answer still arriving: it resolves out of blur as it lands. */
 @keyframes word-in { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
 .word-in { animation: word-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both; }
