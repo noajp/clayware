@@ -1,13 +1,12 @@
 'use client';
 
-import { TypeShapes } from '@/ui/icons';
+import { Atom } from '@/ui/icons';
 
-// The Type icon — a triangle over a square and a circle, solid: "what kind
-// of thing". Stands for the `type` facet of an Element or Object. Accepts
+// The Type icon — an atom: "what kind of thing it is made of". Stands for the `type` facet of an Element or Object. Accepts
 // `size` (group-by chips) or `className` (rail / dropdown, where size-* +
 // text-* set dimensions and colour).
 export const ElementTypeIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
-  <TypeShapes size={size} className={className} />
+  <Atom size={size} className={className} aria-hidden />
 );
 
 // Object concept icon — re-exported from the canonical concept-icon source so

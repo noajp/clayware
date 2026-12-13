@@ -8,7 +8,7 @@ import {
   Plus,
   X,
   Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpNarrowWide,
-  Calendar as CalendarIcon, CalendarRange, List as ListIcon, Tag as TagIcon, User as UserIcon,
+  Calendar as CalendarIcon, CalendarRange, Contrast, List as ListIcon, Tag as TagIcon, User as UserIcon,
 } from '@/ui/icons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { ElementTypeIcon } from '@/Frame/icons';
@@ -16,6 +16,18 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuItem,
   MenuCheck,
 } from '@/ui/dropdown-menu';
+
+// Sections: a stack of four sheets — the list cut into layers.
+function SectionsIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2 21 6 12 10 3 6Z" />
+      <path d="M3 10.2 12 14.2 21 10.2" />
+      <path d="M3 14.2 12 18.2 21 14.2" />
+      <path d="M3 18.2 12 22.2 21 18.2" />
+    </svg>
+  );
+}
 
 // 3-bar filter glyph — top longest, middle shorter, bottom shortest.
 // Abstracts the classic funnel without pulling in lucide's heavier shape.
@@ -151,12 +163,11 @@ const CLOSED_OPTIONS: { id: ListClosedWindow; label: string }[] = [
   { id: 'none',  label: 'None' },
 ];
 
-// Each grouping wears the mark of what it groups by: the same marks the
-// section bands draw (group.tsx).
+// Each grouping wears a quiet mark of what it groups by, all one colour.
 const GROUP_OPTIONS_BASE: { id: ListGroupBy; label: string; icon: React.ReactNode }[] = [
   { id: 'none',       label: 'No grouping',    icon: <ListIcon size={14} /> },
   { id: 'object',     label: 'Objects',        icon: <ObjectIcon size={14} /> },
-  { id: 'status',     label: 'Status',         icon: <ElementProgressMark status="in_progress" progress={50} size={14} /> },
+  { id: 'status',     label: 'Status',         icon: <Contrast size={14} /> },
   { id: 'assignee',   label: 'Assignee',       icon: <UserIcon size={14} /> },
   { id: 'type',       label: 'Type',           icon: <ElementTypeIcon size={14} /> },
   { id: 'label',      label: 'Label',          icon: <TagIcon size={14} /> },
@@ -189,7 +200,7 @@ export function ListControls({
 }: ListControlsProps) {
   const groupOptions = useMemo(() => {
     const opts = buildGroupOptions(groupNoneLabel);
-    if (sectionGrouping) return opts.map((o) => (o.id === 'object' ? { ...o, label: 'Sections' } : o));
+    if (sectionGrouping) return opts.map((o) => (o.id === 'object' ? { ...o, label: 'Sections', icon: <SectionsIcon size={14} /> } : o));
     return hideObjectGrouping ? opts.filter((o) => o.id !== 'object') : opts;
   }, [groupNoneLabel, hideObjectGrouping, sectionGrouping]);
   const [filterOpen, setFilterOpen] = useState(false);
