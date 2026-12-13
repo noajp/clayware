@@ -10,7 +10,6 @@ import { IslandHeader } from '@/Function/shared/MainIsland';
 import { ListControls, loadState, saveState, DEFAULT_STATE, type ListControlsState } from '@/Function/shared/listControls';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { isArchivedObject } from '@/Function/shared/objectArchive';
-import { SectionMenuItems } from '@/Function/shared/sectionVisibility';
 import { ViewOnlyBadge } from '@/Function/shared/ViewOnlyBadge';
 import { AddMenu } from '@/Function/shared/AddMenu';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
@@ -194,8 +193,7 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
         {!elementOpen && (
           <IslandHeader
             crumbs={[...path, { id: 'object', label: object.name }]}
-            menu={<ObjectActionsMenu object={object} onRefresh={onRefresh} onDeleted={() => onNavigate({ objectId: null })}
-              extra={<SectionMenuItems page="object" sections={[{ id: 'object-artifacts', label: t('Artifacts') }]} />} />}
+            menu={<ObjectActionsMenu object={object} onRefresh={onRefresh} onDeleted={() => onNavigate({ objectId: null })} />}
             follow={{ kind: 'object', id: object.id }}
             actions={headerActions}
           />

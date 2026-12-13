@@ -1,30 +1,26 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
-import { useHiddenSections } from '@/Function/shared/sectionVisibility';
+import { Plus, SlidersHorizontal } from '@/ui/icons';
 import { MORE_BUTTON } from '@/Function/shared/ActionMenus';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { FONT } from '@/shared/designTokens';
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger,
 } from '@/ui/dropdown-menu';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // =============================================================
-// A section of a concept's page that holds things added to it — a Vision's
-// Artifacts and Portfolios, a Portfolio's Artifacts, Portfolios and
-// Objects. One shape for all of them:
+// A section of a page that holds things added to it — a Portfolio's
+// Portfolios and Objects. One shape for all of them:
 //
-//   Title ▶ 3                              [display] + …
+//   Title ▶ 3                                [display] +
 //   Name                    Due date   Lead   Progress
 //   rows…            (empty: the heading alone)
 //
 // The title folds the section. "Display" picks which columns the rows show
 // (kept in this browser per section); "+" adds — directly, or from a menu
-// when there is more than one way; "…" hides the section, which the page's
-// own "…" (beside its name) lists to show again (sectionVisibility).
+// when there is more than one way.
 // =============================================================
 
 export interface SectionColumn {
@@ -63,11 +59,8 @@ function readHidden(id: string, fallback: readonly string[]): Set<string> {
 }
 
 export function ConceptSection({
-  page, id, title, count, columns = [], defaultHidden = [], addLabel, onAdd, addMenu, addAnchor, empty, hideable = true, children,
+  id, title, count, columns = [], defaultHidden = [], addLabel, onAdd, addMenu, addAnchor, empty, children,
 }: {
-  /** The kind of page it is on ("vision", "portfolio"): hiding a section
-   *  hides it on every page of that kind. */
-  page: string;
   /** Names the section in this browser's display settings. */
   id: string;
   title: string;
@@ -85,9 +78,6 @@ export function ConceptSection({
   addAnchor?: ReactNode;
   /** Nothing is in it yet: no rows, and no "Display". */
   empty: boolean;
-  /** False where the section is the whole of a tab: it cannot be hidden
-   *  (the tab would be left blank), so it has no "…". */
-  hideable?: boolean;
   /** The rows, told which columns to show. */
   children: (shows: (column: string) => boolean) => ReactNode;
 }) {
@@ -101,8 +91,6 @@ export function ConceptSection({
     return next;
   });
   const canAdd = !!onAdd || !!addMenu;
-  const visibility = useHiddenSections(page);
-  if (hideable && visibility.isHidden(id)) return null;
 
   const addTrigger = (button: ReactNode) => addMenu ? (
     <DropdownMenu>
@@ -143,21 +131,6 @@ export function ConceptSection({
             <button type="button" aria-label={addLabel} title={addLabel} onClick={onAdd} className={MORE_BUTTON}>
               <Plus size={14} />
             </button>,
-          )}
-          {hideable && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" aria-label={t('{name} actions', { name: title })} title={t('More')} className={MORE_BUTTON}>
-                  <MoreHorizontal size={14} />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => visibility.toggle(id)}>
-                  <MenuIcon name="hide" />
-                  {t('Hide section')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           )}
         </div>
       </div>
