@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { AlertCircle, Bot, Check, ChevronDown, Search, Sparkles } from '@/ui/icons';
+import { AlertCircle, Bot, Check, ChevronDown, ClayMark, Search } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
@@ -64,7 +64,7 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
     <div className={cn('min-w-0 text-[13px] leading-5', className)}>
       <button type="button" aria-expanded={expanded} aria-controls={`${id}-trace`} onClick={() => setManual(!expanded)}
         className="group/cot -mx-1.5 flex min-h-6 max-w-full items-center gap-2 rounded-md px-1.5 text-left font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
-        <Sparkles size={16} aria-hidden="true" className="shrink-0 text-[var(--accent-default)]" />
+        <ClayMark size={16} working={working} className="text-[var(--accent-default)]" />
         <span className="min-w-0 truncate">{steps.length === 1 ? t('Used 1 tool') : t('Used {n} tools', { n: steps.length })}</span>
         {!expanded && seconds != null && <span className="shrink-0 font-normal tabular-nums text-muted-foreground">{t('{n}s', { n: seconds })}</span>}
         {failed > 0 && <span className="shrink-0 font-normal text-[var(--status-danger)]">{t('{n} failed', { n: failed })}</span>}
