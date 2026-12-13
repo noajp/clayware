@@ -11,6 +11,7 @@ import { screenOfType, type Screen } from '@/Function/sustainment/screens';
 import type { TypeDef } from '@/Function/sustainment/definition';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainments } from '@/hooks/useSustainments';
+import { useSustainmentApp } from '@/hooks/useSustainmentApp';
 import type { Sustainment, SustainmentFunction } from '@/types/database';
 import { EMPTY_LIST, listed, ScreenActions, ScreenPage, type ListState } from './app/ScreenPage';
 import { RecordForm } from './app/RecordForm';
@@ -49,6 +50,7 @@ export function SustainmentView({ sustainmentId, functionId, screen, recordId, o
   const { data: sustainments, loading, error, updateSustainment } = useSustainments();
   const sustainment = sustainmentId ? sustainments.find((s) => s.id === sustainmentId) ?? null : null;
   const functions = useSustainmentFunctions(sustainment?.id ?? null);
+  const { app } = useSustainmentApp(sustainment?.id ?? null);
 
   if (!sustainment) {
     if (loading) return null;
@@ -68,7 +70,8 @@ export function SustainmentView({ sustainmentId, functionId, screen, recordId, o
   if ((sustainment.app_revision ?? 0) > 0 || sustainment.app_building) {
     const icon = (size: number) => <ItemIcon icon={sustainment.icon} size={size} fallback={<Initial sustainment={sustainment} size={size} />} />;
     return (
-      <MainIsland crumbs={[{ id: sustainment.id, label: sustainment.name, icon: icon(14) }]}>
+      <MainIsland crumbs={[{ id: sustainment.id, label: sustainment.name, icon: icon(14) },
+        ...(() => { const open = app?.screens.find((s) => s.id === screen) ?? app?.screens[0]; return open ? [{ id: open.id, label: open.label }] : []; })()]}>
         <div className="flex-1 overflow-auto"><FreeApp sustainment={sustainment} screen={screen} /></div>
       </MainIsland>
     );

@@ -7,7 +7,7 @@ import { useCurrentUserId } from '@/providers/authContext';
 import { parseAppSource, parseAppState, statePatch, type AppSource, type AppState } from '@/Function/widget/generated/model';
 import type { Json } from '@/types/supabase';
 
-export interface AppScreen { id: string; label: string; icon?: string }
+export interface AppScreen { id: string; label: string; icon?: string; group?: string }
 
 export interface SustainmentApp {
   screens: AppScreen[];
