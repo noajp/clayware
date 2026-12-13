@@ -5,7 +5,8 @@ import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
-import type { ClaywareObjectWithChildren, ElementWithDetails, Worker } from '@/hooks/useSupabase';
+import type { ClaywareObjectWithChildren, ElementWithDetails } from '@/hooks/useSupabase';
+import { useAssignableWorkers } from '@/hooks/teamData';
 import {
   createElement,
   addElementToObject,
@@ -16,7 +17,6 @@ import {
   deleteElement,
   deleteElements,
   noticeElementSaveFailed,
-  fetchAllWorkers,
   useObjectTabs,
   reorderObjectTabs,
   useElementTemplates,
@@ -106,13 +106,9 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
   // Templates). Empty when the Space has none — the popup hides the pill.
   const { templates: elementTemplates } = useElementTemplates(object.activity_space_id);
   // Workers for the QuickAdd popup's Assignee pill — those this Object's work
-  // can go to.
-  const [popupWorkers, setPopupWorkers] = useState<Worker[]>([]);
-  useEffect(() => {
-    fetchAllWorkers({ id: object.id, activity_space_id: object.activity_space_id })
-      .then(setPopupWorkers)
-      .catch((e) => console.error('Failed to load workers for QuickAdd', e));
-  }, [object.id, object.activity_space_id]);
+  // can go to. Read through the query cache, which retries a read cut short
+  // (a reload, a dropped connection) instead of logging it as a failure.
+  const { data: popupWorkers } = useAssignableWorkers({ spaceId: object.activity_space_id ?? null, objectId: object.id });
 
   // A template keeps only the assignees that are on that list.
   const quickAddTemplates = useMemo<QuickAddTemplate[]>(
