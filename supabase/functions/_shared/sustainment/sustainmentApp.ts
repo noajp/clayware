@@ -288,14 +288,14 @@ export const APP_READ_TOOLS: ToolDef[] = [
 export const APP_WRITE_TOOLS: ToolDef[] = [
   {
     name: "updateSustainmentApp",
-    description: "自由アプリとして作られた Sustainment を、頼まれた変更で作り直す。今のアプリと変更の依頼をビルダーに渡し、保存されたデータはそのまま残る。画面や機能を変えるときはこれを使う（定義書の道具は使わない）。作る途中で失敗・停止したアプリも、元の依頼を渡せばこれで作り直せる。",
+    description: "自由アプリとして作られた Sustainment を、頼まれた変更で作り直す。今のアプリと変更の依頼をビルダーに渡し、保存されたデータはそのまま残る。画面や機能を変えるときはこれを使う（定義書の道具は使わない）。作る途中で失敗・停止したアプリは request を省略すれば元の依頼で作り直せる。",
     input_schema: {
       type: "object",
       properties: {
         id: { type: "string", description: "Sustainment の UUID" },
-        request: { type: "string", description: "何をどう変えるか。本人の言葉をそのまま、文脈が要る分だけ補って" },
+        request: { type: "string", description: "何をどう変えるか。本人の言葉をそのまま、文脈が要る分だけ補って。失敗・停止した初回生成を元の依頼で再試行するときだけ省略できる" },
       },
-      required: ["id", "request"],
+      required: ["id"],
       additionalProperties: false,
     },
   },
