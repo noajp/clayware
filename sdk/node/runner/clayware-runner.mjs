@@ -467,13 +467,57 @@ async function liveInput(input) {
   return { url: p.url() };
 }
 
+let cdp = null;
+let lastFrameAt = 0;
+let sendingFrame = false;
+
+async function stopScreencast() {
+  if (!cdp) return;
+  const session = cdp;
+  cdp = null;
+  await session.send('Page.stopScreencast').catch(() => {});
+  await session.detach().catch(() => {});
+}
+
+/** Moving video, only while the owner is watching: Chrome screencast,
+ *  throttled to 8fps, latest frame only. A login page stops it. */
+async function syncScreencast() {
+  if (!LIVE_VIEW || !assetToken || !page || page.isClosed()) return stopScreencast();
+  try {
+    if (await passwordField(page).catch(() => null)) return stopScreencast();
+    const state = await relay('/live/state', {}, assetToken);
+    if (!state.watching && !state.controlled) return stopScreencast();
+    if (cdp) return;
+    cdp = await context.newCDPSession(page);
+    cdp.on('Page.screencastFrame', async ({ data, sessionId, metadata }) => {
+      await cdp?.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+      const now = Date.now();
+      if (sendingFrame || now - lastFrameAt < 125) return;
+      lastFrameAt = now;
+      sendingFrame = true;
+      try {
+        await relay('/live/frame', {
+          call_id: liveCallId, frame_jpeg: data,
+          url: page.url(), title: await page.title().catch(() => ''),
+          width: Math.round(metadata?.deviceWidth ?? 1280),
+          height: Math.round(metadata?.deviceHeight ?? 900),
+        }, assetToken);
+      } catch { /* a dropped frame is replaced by the next one */ }
+      finally { sendingFrame = false; }
+    });
+    await cdp.send('Page.startScreencast', {
+      format: 'jpeg', quality: 50, maxWidth: 1280, maxHeight: 900, everyNthFrame: 1,
+    });
+  } catch { await stopScreencast(); }
+}
+
 // ── The loop ─────────────────────────────────────────────────────────────────
 
 async function main() {
   let token = await announce();
   assetToken = token;
   log(`Read-only: ${!ALLOW_WRITES}. Live view: ${LIVE_VIEW}. Waiting for work…`);
-  if (LIVE_VIEW) setInterval(() => { void sendLiveFrame(); }, 2000);
+  if (LIVE_VIEW) setInterval(() => { void syncScreencast(); }, 1000);
   let backoff = 1000;
   while (true) {
     try {

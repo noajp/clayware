@@ -23,6 +23,14 @@ describe('browser live view', () => {
     expect(relay.indexOf('if (controlled)')).toBeLessThan(relay.indexOf('const { data: pending }'));
   });
 
+  it('is moving video only while watching', () => {
+    const runner = read('sdk/node/runner/clayware-runner.mjs');
+    expect(runner).toContain('Page.startScreencast');
+    expect(runner).toContain('now - lastFrameAt < 125');
+    expect(runner).toContain('only while the owner is watching');
+    expect(read('web/src/hooks/browserLiveViewData.ts')).toContain('watch_browser_live');
+  });
+
   it('shows the frame and controls on the run', () => {
     expect(read('web/src/ActivitySpace/execution/element/agent/AgentRunPanel.tsx')).toContain('<BrowserLiveView runId={run.id} />');
     const ui = read('web/src/Function/shared/BrowserLiveView.tsx');
