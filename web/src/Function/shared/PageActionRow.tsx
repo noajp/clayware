@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { MoreHorizontal } from '@/ui/icons';
+import { Paperclip } from '@/ui/icons';
 import { ButtonAppearanceProvider } from '@/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { AttachmentList } from '@/Function/shared/attachments/AttachmentList';
@@ -14,9 +14,10 @@ const ICON_BUTTON = 'inline-flex h-7 w-7 items-center justify-center rounded-md 
 /**
  * The one quiet row under a concept page's description — the same on a
  * Vision, a Portfolio, an Object and an Element: react (the
- * smile), the "…" of other things to add (a Document, a Slide), then the
- * reactions given; under it, the files already attached. A page passes only
- * what differs: its reactions, whose files to list, and the "…" items.
+ * smile), the paperclip that attaches something related (a file from this
+ * computer, a Note), then the reactions given; under it, the files already
+ * attached. A page passes only what differs: its reactions, whose files to
+ * list, and the paperclip's items.
  */
 export function PageActionRow({
   reactions, userId, onReact, filesOf, attachmentActions, moreItems, moreAnchor, trailing, children,
@@ -29,11 +30,11 @@ export function PageActionRow({
   filesOf: AttachmentOwner | null;
   /** Per-file actions on the attached files (an import). */
   attachmentActions?: (file: Attachment) => ReactNode;
-  /** The "…" menu's `DropdownMenuItem`s; none, no "…". */
+  /** The paperclip menu's `DropdownMenuItem`s; none, no paperclip. */
   moreItems?: ReactNode;
-  /** Anchored under the "…" (a Note picker opened from it). */
+  /** Anchored under the paperclip. */
   moreAnchor?: ReactNode;
-  /** After the "…", before the reactions (an approval's state). */
+  /** After the paperclip, before the reactions (an approval's state). */
   trailing?: ReactNode;
   /** Full-width blocks after the attached files (Sub-elements). */
   children?: ReactNode;
@@ -48,8 +49,8 @@ export function PageActionRow({
             <div className="relative">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" title={t('More')} aria-label={t('More')} className={ICON_BUTTON}>
-                    <MoreHorizontal size={14} />
+                  <button type="button" title={t('Attach')} aria-label={t('Attach')} className={ICON_BUTTON}>
+                    <Paperclip size={14} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">{moreItems}</DropdownMenuContent>

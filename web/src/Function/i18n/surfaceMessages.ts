@@ -146,6 +146,8 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'No Artifacts match.': ['一致する Artifacts はありません。', '일치하는 Artifacts가 없습니다.', 'Aucun Artifact ne correspond.', 'Ningún Artifact coincide.'],
   'New Portfolio': ['新しい Portfolio', '새 Portfolio', 'Nouveau Portfolio', 'Nuevo Portfolio'],
   'Add Artifacts': ['Artifacts を追加', 'Artifacts 추가', 'Ajouter des Artifacts', 'Añadir Artifacts'],
+  'Add a Note': ['Note を付ける', 'Note 추가', 'Ajouter une Note', 'Añadir una Note'],
+  'Attach': ['添付', '첨부', 'Joindre', 'Adjuntar'],
   '{n} Artifacts': ['{n} 件の Artifacts', 'Artifacts {n}개', '{n} Artifacts', '{n} Artifacts'],
   'It could not be taken off.': ['外せませんでした。', '제거하지 못했습니다.', 'Impossible de le retirer.', 'No se pudo quitar.'],
   'It was created, but not everything picked could be added to it.': ['作成しましたが、選んだもののうち追加できなかったものがあります。', '만들었지만 선택한 항목 중 일부를 추가하지 못했습니다.', 'Créé, mais tout ce qui a été choisi n’a pas pu y être ajouté.', 'Se creó, pero no se pudo añadir todo lo elegido.'],

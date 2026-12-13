@@ -50,7 +50,9 @@ export function WidgetZone({
 }) {
   const { board, arranging } = useBoardContext();
   const { t } = useI18n();
-  const items = only ? board.layout[zone].filter((w) => only.includes(w.type)) : board.layout[zone];
+  // A retired widget is no longer a feature: one already placed is not shown.
+  const placed = board.layout[zone].filter((w) => !WIDGET_REGISTRY[w.type]?.retired);
+  const items = only ? placed.filter((w) => only.includes(w.type)) : placed;
 
   const { setNodeRef, isOver } = useDroppable({ id: zoneDroppableId(zone), data: { zone } });
 
