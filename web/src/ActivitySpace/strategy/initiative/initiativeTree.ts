@@ -24,7 +24,7 @@ export interface InitiativeNode<T> {
 
 /** Sibling order: the order a person dragged them into, then — for those
  *  never moved — oldest first. */
-export function siblingOrder(a: InitiativeMember, b: InitiativeMember): number {
+function siblingOrder(a: InitiativeMember, b: InitiativeMember): number {
   const ao = a.order_index ?? Number.POSITIVE_INFINITY;
   const bo = b.order_index ?? Number.POSITIVE_INFINITY;
   if (ao !== bo) return ao < bo ? -1 : 1;

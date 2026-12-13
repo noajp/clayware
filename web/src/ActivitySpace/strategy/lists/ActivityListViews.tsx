@@ -21,7 +21,7 @@ import { ElementsList } from '@/ActivitySpace/execution/element/ElementsList';
 import { useVisions } from '@/hooks/visionData';
 import { updateStrategy, useStrategiesInSpace } from '@/hooks/strategyData';
 import { updateObject } from '@/hooks/objectData';
-import { useObjects } from '@/hooks/useSupabase';
+import { useObjects, type ClaywareObjectWithChildren } from '@/hooks/useSupabase';
 import { useWorkers } from '@/hooks/teamData';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { buildInitiativeTree, type InitiativeNode } from '../initiative/initiativeTree';
@@ -83,22 +83,27 @@ const NEST_STEP = 22;
 const MARK_X = 30;
 const MARK = 18;
 
-/** A Vision's Portfolios as their tree, in the Element list's look: the
- *  mark and the name on one line (renamed with a click on its words), the
- *  Portfolios inside one step in on a guide line, then Owner and Progress.
- *  A row opens the Portfolio's page. */
-export function PortfolioListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
+/** Portfolios as their tree, in the Element list's look: the mark and the
+ *  name on one line (renamed with a click on its words), the Portfolios
+ *  inside one step in on a guide line, then Lead and Progress. A row opens
+ *  the Portfolio's page. A Vision's list and a Portfolio's Portfolios tab
+ *  both draw this. */
+function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: {
+  portfolios: StrategyWithObjects[];
+  allObjects: readonly ClaywareObjectWithChildren[];
+  onOpenPortfolio: (id: string) => void;
+  onRenamed?: () => void | Promise<void>;
+}) {
   const { t } = useI18n();
-  const { vision, portfolios, allObjects, refetchPortfolios, loading } = useVisionScope(visionId);
   const byUser = useWorkersByUser();
   const tree = useMemo(() => buildInitiativeTree(portfolios), [portfolios]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const rename = async (id: string, name: string) => {
     try { await updateStrategy(id, { name }); }
     catch (e) { void appDialog.alert(formatError(e)); }
-    finally { await refetchPortfolios?.(); }
+    finally { await onRenamed?.(); }
   };
-  const open = (id: string) => onOpen('strategy', { strategyId: id, visionId: vision?.id ?? null });
+  const open = onOpenPortfolio;
 
   const rows: React.ReactNode[] = [];
   const walk = (nodes: InitiativeNode<StrategyWithObjects>[]) => {
@@ -163,6 +168,32 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
   walk(tree);
 
   return (
+        <table className="w-full table-fixed bg-card border-separate border-spacing-0 text-[14px]">
+          <colgroup>
+            <col style={{ width: LEAD_W }} />
+            <col />
+            <col style={{ width: OWNER_W }} />
+            <col style={{ width: PROGRESS_W }} />
+            <col style={{ width: TRAILING_W }} />
+          </colgroup>
+          <thead className="sticky top-0 z-20 bg-card">
+            <tr>
+              <th colSpan={2} className="pl-7.5 pr-3 py-2.5 text-left text-[13px] font-normal text-muted-foreground bg-card">{t('Name')}</th>
+              <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-1.5">{t('Lead')}</span></th>
+              <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-2">{t('Progress')}</span></th>
+              <th className="bg-card" />
+            </tr>
+          </thead>
+          <tbody>{rows}</tbody>
+        </table>
+  );
+}
+
+/** A Vision's Portfolios (PortfolioTable) under the list's header. */
+export function PortfolioListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
+  const { t } = useI18n();
+  const { vision, portfolios, allObjects, refetchPortfolios, loading } = useVisionScope(visionId);
+  return (
     <div className="flex h-full flex-col bg-card">
       <ListHeader vision={vision} title={t('Portfolio')} onOpen={onOpen} />
       {!loading && portfolios.length === 0 ? (
@@ -171,45 +202,52 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
           cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('portfolio-list', { visionId: vision.id, strategyCreate: true }) : undefined} />
       ) : (
         <div className="flex-1 overflow-auto">
-          <table className="w-full table-fixed bg-card border-separate border-spacing-0 text-[14px]">
-            <colgroup>
-              <col style={{ width: LEAD_W }} />
-              <col />
-              <col style={{ width: OWNER_W }} />
-              <col style={{ width: PROGRESS_W }} />
-              <col style={{ width: TRAILING_W }} />
-            </colgroup>
-            <thead className="sticky top-0 z-20 bg-card">
-              <tr>
-                <th colSpan={2} className="pl-7.5 pr-3 py-2.5 text-left text-[13px] font-normal text-muted-foreground bg-card">{t('Name')}</th>
-                <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-1.5">{t('Owner')}</span></th>
-                <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-2">{t('Progress')}</span></th>
-                <th className="bg-card" />
-              </tr>
-            </thead>
-            <tbody>{rows}</tbody>
-          </table>
+          <PortfolioTable portfolios={portfolios} allObjects={allObjects}
+            onOpenPortfolio={(id) => onOpen('strategy', { strategyId: id, visionId: vision?.id ?? null })}
+            onRenamed={() => refetchPortfolios?.()} />
         </div>
       )}
     </div>
   );
 }
 
-/** The Objects a Vision's Portfolios hold, in the list table the Element
- *  list uses (its Object rows): Type, Due date, Lead and Progress, edited in
- *  place, and the name renamed with a click on its words. A row opens the
- *  Object. */
-export function ObjectListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
-  const { t } = useI18n();
-  const { vision, objects, refetchObjects, loading } = useVisionScope(visionId);
+/** Objects in the list table the Element list uses (its Object rows):
+ *  Type, Due date, Lead and Progress, edited in place, and the name renamed
+ *  with a click on its words. A row opens the Object. A Vision's list and a
+ *  Portfolio's Objects tab both draw this. */
+export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStorageKey }: {
+  objects: ClaywareObjectWithChildren[];
+  /** Objects in bands instead (a Portfolio's own, then each Portfolio
+   *  inside it), each band with its name and count. */
+  groups?: { id: string; name: string; icon?: React.ReactNode; objects: ClaywareObjectWithChildren[] }[];
+  onOpenObject: (id: string) => void;
+  onChanged: () => void | Promise<void>;
+  /** Where its column widths are kept. */
+  colStorageKey: string;
+}) {
   const { data: workers } = useWorkers();
   const { objectTypes } = useSpaceTypes();
-  const sections = useMemo<ListSection[]>(() => [{ id: 'objects', name: '', objects, elements: [] }], [objects]);
+  const sections = useMemo<ListSection[]>(
+    () => (groups ? groups.map((g) => ({ ...g, elements: [] })) : [{ id: 'objects', name: '', objects, elements: [] }]),
+    [groups, objects],
+  );
   const update = async (id: string, updates: { name?: string; type?: string | null; due_date?: string | null; lead_id?: string | null }) => {
     try { await updateObject(id, updates); }
     catch (e) { void appDialog.alert(formatError(e)); }
-    finally { await refetchObjects(); }
+    finally { await onChanged(); }
   };
+  return (
+    <ListTable sections={sections} hideSectionHeaders={!groups} entity="object" colStorageKey={colStorageKey}
+      elementTypes={objectTypes} objectWorkers={workers}
+      onSelectObject={onOpenObject}
+      onObjectUpdate={update} />
+  );
+}
+
+/** The Objects a Vision's Portfolios hold (ObjectTable) under the list's header. */
+export function ObjectListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
+  const { t } = useI18n();
+  const { vision, objects, refetchObjects, loading } = useVisionScope(visionId);
   return (
     <div className="flex h-full flex-col bg-card">
       <ListHeader vision={vision} title={t('Objects')} onOpen={onOpen} />
@@ -218,10 +256,8 @@ export function ObjectListView({ visionId, onOpen }: { visionId: string | null; 
           description="An Object holds the Elements of one piece of work. Add one from a Portfolio's page." />
       ) : (
         <div className="flex-1 overflow-auto">
-          <ListTable sections={sections} hideSectionHeaders entity="object" colStorageKey="activity-objects"
-            elementTypes={objectTypes} objectWorkers={workers}
-            onSelectObject={(id) => onOpen('objects', { objectId: id })}
-            onObjectUpdate={update} />
+          <ObjectTable objects={objects} colStorageKey="activity-objects"
+            onOpenObject={(id) => onOpen('objects', { objectId: id })} onChanged={refetchObjects} />
         </div>
       )}
     </div>

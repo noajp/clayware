@@ -53,7 +53,7 @@ export function StrategyPropertiesWidget({ host }: { host: WidgetHost }) {
           <button type="button" className="w-full text-left">{statusRow}</button>
         </WorkStatusPicker>
       )}
-      <RailRow name={t('Owner')} placeholder={!owner}
+      <RailRow name={t('Lead')} placeholder={!owner}
         icon={owner ? <WorkerAvatar worker={owner} size={14} /> : undefined}
         label={owner?.name ?? t('Unknown')} />
       <RailRow name={t('Progress')} label={

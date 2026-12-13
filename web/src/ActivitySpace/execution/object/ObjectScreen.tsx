@@ -36,7 +36,7 @@ const ACTIVE_TAB_PREFIX = 'domain:objectActiveTabType:';
 const VISIBLE_TABS_PREFIX = 'domain:objectVisibleTabs:';
 const DEFAULT_TABS: ObjectTabType[] = ['overview', 'elements'];
 const TAB_TITLE: Record<ObjectTabType, string> = {
-  summary: 'Dashboard', elements: 'Elements', overview: 'Overview',
+  summary: 'Dashboard', elements: 'List', overview: 'Overview',
   workers: 'Member', resource: 'Team', note: 'Note',
 };
 // An Object's people are not a tab: they open from its ⋯ menu.

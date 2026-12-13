@@ -48,13 +48,3 @@ export function ContentRow({ icon, name, description, meta, actions, onOpen, ind
     </div>
   );
 }
-
-/** A trailing control in a ContentRow — shown on row hover or focus. */
-export function ContentRowAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" aria-label={label} title={label} onClick={onClick}
-      className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-[opacity,color] hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100">
-      {children}
-    </button>
-  );
-}
