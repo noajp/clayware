@@ -11,15 +11,19 @@ const CELL_EYES = 'M11 12h0M13 12h0';
 // round, the eyes look left and right, it divides into two hexagons and then
 // four, they come back together into one, and it blinks. At rest it is
 // still.
-export function ClayMark({ size = 16, working = false, className }: {
+export function ClayMark({ size = 16, working = false, className, style, label }: {
   size?: number;
   /** Animate while Clay is at work. */
   working?: boolean;
   className?: string;
+  style?: React.CSSProperties;
+  /** Its name, where the mark stands for Clay on its own; decorative otherwise. */
+  label?: string;
 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+      strokeLinecap="round" strokeLinejoin="round" style={style}
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
       className={`clay-mark shrink-0 ${working ? 'clay-mark-working' : ''} ${className ?? ''}`}>
       <g className="clay-mark-face">
         <path className="clay-mark-frame" d="M2.5 12 7 4h10l4.5 8-4.5 8H7Z" />
