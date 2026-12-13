@@ -18,7 +18,7 @@ import { getElementProgress } from '@/Function/shared/ElementProgressMark';
 import { useListColumns, sortElements, NAME_COL_KEY, type ColumnId, type DataColumn, type ColumnEntity } from '@/Function/shared/listTable/useListColumns';
 import { refreshAwaitingAnswers, useAwaitingAnswerElementIds } from '@/hooks/awaitingAnswerData';
 import { useQuestionNotificationCount, useUnreadCommentElementIds } from '@/hooks/notificationData';
-import { EMPTY_CUSTOM_COLUMNS, EMPTY_ELEMENT_TYPES, EMPTY_WORKERS, EMPTY_ELEMENT_IDS, type ElementUpdate, type ListSection, type ListSectionEditor, HEADER_DRAG_PREFIX, OBJECT_DRAG_PREFIX, SECTION_DROP_PREFIX, SECTION_DRAG_PREFIX, DROP_LINE_CLASS, dropLineVar, ROW_ROUND_BASE, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, signalsTrackWidth } from './shared';
+import { EMPTY_CUSTOM_COLUMNS, EMPTY_ELEMENT_TYPES, EMPTY_WORKERS, EMPTY_ELEMENT_IDS, type ElementUpdate, type ListSection, type ListSectionEditor, HEADER_DRAG_PREFIX, OBJECT_DRAG_PREFIX, SECTION_DROP_PREFIX, SECTION_DRAG_PREFIX, DROP_LINE_CLASS, dropLineVar, ROW_ROUND_BASE, ROW_END_HOVER, ROW_MID_HOVER, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, signalsTrackWidth } from './shared';
 import { FIRST_ROWS, WINDOW_FROM, splitRange, widenRange, windowRange, type RowRange } from './rowWindow';
 import { clampWidth, NAME_SPEC, tableLayout } from './columnWidths';
 
@@ -1208,7 +1208,7 @@ export function ListTable({
                 {!isCollapsed && windowed && spacer(itemCount - range[1], false)}
                 {!isCollapsed && onAddObject && (
                   <tr
-                    className={`group cursor-pointer ${ROW_ROUND_BASE} [&:hover>td:not(.sticky):not(:last-child)]:bg-foreground/[0.06] ${STICKY_TINT_HOVER}`}
+                    className={`group cursor-pointer ${ROW_ROUND_BASE} ${ROW_MID_HOVER} ${STICKY_TINT_HOVER} ${ROW_END_HOVER}`}
                     onClick={onAddObject}
                   >
                     <td className={`sticky left-0 z-10 bg-card w-13 pl-7.5 pr-1.5 py-2 ${LEAD_CELL} ${LEAD_CELL_HOVER}`}>

@@ -6,7 +6,7 @@ import type { ClaywareObjectWithChildren, Worker } from '@/hooks/useSupabase';
 import { useSortable } from '@dnd-kit/sortable';
 import { ObjectIcon } from '@/Frame/icons';
 import { type DataColumn } from '@/Function/shared/listTable/useListColumns';
-import { OBJECT_DRAG_PREFIX, DROP_LINE_CLASS, DROP_LINE_SQUARE, dropLineVar, ROW_ROUND_BASE, ROW_ROUND_TO_LAST, LEAD_CELL, LEAD_CELL_HOVER, LEAD_CELL_SELECTED, selectionSquareClass, selectionSquareClassToLast } from './shared';
+import { OBJECT_DRAG_PREFIX, DROP_LINE_CLASS, DROP_LINE_SQUARE, dropLineVar, ROW_ROUND_BASE, ROW_END_HOVER, ROW_END_SELECTED, LEAD_CELL, LEAD_CELL_HOVER, LEAD_CELL_SELECTED, selectionSquareClass } from './shared';
 import { ObjectCell } from './cells';
 import { SectionNameInput } from './SectionParts';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -82,16 +82,14 @@ export const ObjectRow = memo(function ObjectRow({
       }}
       // The Object list never scrolls horizontally (overflow-x-hidden on the
       // wrap), so nothing can slide under the sticky Name cells — the selected
-      // tint safely spans the full rounded band. Without a trailing fields button
-      // column the band (rounding + tint) runs to the LAST cell (Elements);
-      // with one it stops a cell short, mirroring the Element rows.
-      className={`group cursor-pointer select-none leading-[1.4] ${hasTrailingCol ? ROW_ROUND_BASE : ROW_ROUND_TO_LAST} ${isSelected ? (hasTrailingCol ? selectionSquareClass(selPrev, selNext) : selectionSquareClassToLast(selPrev, selNext)) : ''} ${DROP_LINE_CLASS} ${dropEdge ? DROP_LINE_SQUARE : ''} ${
+      // tint safely spans the full rounded band, which runs to the last cell
+      // as the Element rows' does.
+      className={`group cursor-pointer select-none leading-[1.4] ${ROW_ROUND_BASE} ${isSelected ? selectionSquareClass(selPrev, selNext) : ''} ${DROP_LINE_CLASS} ${dropEdge ? DROP_LINE_SQUARE : ''} ${
         isSelected
-          ? (hasTrailingCol
-              ? '[&>td:not(:first-child):not(:last-child)]:bg-[var(--accent-default)]/15 dark:[&>td:not(:first-child):not(:last-child)]:bg-[var(--accent-default)]/20 [&:hover>td:not(:first-child):not(:last-child)]:bg-[var(--accent-default)]/20 dark:[&:hover>td:not(:first-child):not(:last-child)]:bg-[var(--accent-default)]/25'
-              : '[&>td:not(:first-child)]:bg-[var(--accent-default)]/15 dark:[&>td:not(:first-child)]:bg-[var(--accent-default)]/20 [&:hover>td:not(:first-child)]:bg-[var(--accent-default)]/20 dark:[&:hover>td:not(:first-child)]:bg-[var(--accent-default)]/25')
-          // Hover tints the cells after the lead one, which paints its own part (LEAD_CELL).
-          : (hasTrailingCol ? '[&:hover>td:not(:first-child):not(:last-child)]:bg-foreground/[0.06]' : '[&:hover>td:not(:first-child)]:bg-foreground/[0.06]')
+          ? `[&>td:not(:first-child):not(:last-child)]:bg-[var(--accent-default)]/15 dark:[&>td:not(:first-child):not(:last-child)]:bg-[var(--accent-default)]/20 [&:hover>td:not(:first-child):not(:last-child)]:bg-[var(--accent-default)]/20 dark:[&:hover>td:not(:first-child):not(:last-child)]:bg-[var(--accent-default)]/25 ${ROW_END_SELECTED}`
+          // Hover tints the cells between the lead and the last, which paint
+          // their own parts (LEAD_CELL, ROW_ROUND_BASE).
+          : `[&:hover>td:not(:first-child):not(:last-child)]:bg-muted/70 ${ROW_END_HOVER}`
       }`}
       onClick={(e) => {
         if (canRowSelect && (e.shiftKey || e.metaKey || e.ctrlKey)) {

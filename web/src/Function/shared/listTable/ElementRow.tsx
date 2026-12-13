@@ -23,7 +23,7 @@ import { useUnreadCommentElementIds } from '@/hooks/notificationData';
 import { useAwaitingAnswerElementIds } from '@/hooks/awaitingAnswerData';
 import { StatusPicker } from '@/Function/shared/StatusPicker';
 import { type DataColumn } from '@/Function/shared/listTable/useListColumns';
-import { type ElementUpdate, DROP_LINE_CLASS, DROP_LINE_SQUARE, dropLineVar, ROW_ROUND_BASE, selectionSquareClass, STICKY_TINT_SELECTED, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, LEAD_CELL_SELECTED, rowLabels } from './shared';
+import { type ElementUpdate, DROP_LINE_CLASS, DROP_LINE_SQUARE, dropLineVar, ROW_ROUND_BASE, ROW_END_HOVER, ROW_END_SELECTED, ROW_MID_HOVER, selectionSquareClass, STICKY_TINT_SELECTED, STICKY_TINT_HOVER, LEAD_CELL, LEAD_CELL_HOVER, LEAD_CELL_SELECTED, rowLabels } from './shared';
 import { ElementCell, LabelChip } from './cells';
 import { SectionNameInput } from './SectionParts';
 import { toDateOnlyString } from '@/Function/shared/dateUtils';
@@ -161,8 +161,8 @@ export const ElementRow = memo(function ElementRow({
       onMouseLeave={cancelElementDetailPrefetch}
       className={`group cursor-pointer select-none leading-[1.4] ${ROW_ROUND_BASE} ${isSelected ? selectionSquareClass(selPrev, selNext) : ''} ${DROP_LINE_CLASS} ${dropEdge ? DROP_LINE_SQUARE : ''} ${
         isSelected
-          ? `[&>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/15 dark:[&>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/20 [&:hover>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/20 dark:[&:hover>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/25 ${STICKY_TINT_SELECTED}`
-          : `[&:hover>td:not(.sticky):not(:last-child)]:bg-foreground/[0.06] ${STICKY_TINT_HOVER}`
+          ? `[&>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/15 dark:[&>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/20 [&:hover>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/20 dark:[&:hover>td:not(.sticky):not(:last-child)]:bg-[var(--accent-default)]/25 ${STICKY_TINT_SELECTED} ${ROW_END_SELECTED}`
+          : `${ROW_MID_HOVER} ${STICKY_TINT_HOVER} ${ROW_END_HOVER}`
       }`}
       onClick={(e) => {
         // Shift / Cmd / Ctrl click → row selection (multi-select).

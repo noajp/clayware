@@ -12,7 +12,7 @@ import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
 import { ListTable } from '@/Function/shared/listTable/ListTable';
 import { SectionNameInput } from '@/Function/shared/listTable/SectionParts';
-import { LEAD_CELL, LEAD_CELL_HOVER, ROW_ROUND_TO_LAST, type ListSection } from '@/Function/shared/listTable/shared';
+import { LEAD_CELL, LEAD_CELL_HOVER, ROW_END_HOVER, ROW_ROUND_BASE, type ListSection } from '@/Function/shared/listTable/shared';
 import { CELL_TRIGGER_BASE } from '@/Function/property/CustomColumnCell';
 import { ListControls, loadState, saveState, DEFAULT_STATE, type ListControlsState } from '@/Function/shared/listControls';
 import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
@@ -118,7 +118,7 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
       const line = (left: number) => <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-[var(--border-subtle)]" style={{ left }} />;
       rows.push(
         <tr key={node.key} data-row onClick={() => open(p.id)}
-          className={`group cursor-pointer select-none leading-[1.4] ${ROW_ROUND_TO_LAST} [&:hover>td:not(:first-child)]:bg-foreground/[0.06]`}>
+          className={`group cursor-pointer select-none leading-[1.4] ${ROW_ROUND_BASE} [&:hover>td:not(:first-child):not(:last-child)]:bg-muted/70 ${ROW_END_HOVER}`}>
           <td className={`sticky left-0 z-10 bg-card w-13 pl-7.5 pr-1.5 py-2 ${LEAD_CELL} ${LEAD_CELL_HOVER}`}>
             {node.depth > 0 && lineX < LEAD_W && line(lineX)}
             {node.depth === 0 && <div className="flex items-center text-muted-foreground/70">{mark}</div>}

@@ -116,10 +116,10 @@ export interface ListSectionEditor {
 export const DROP_LINE_CLASS = '[&>td]:shadow-[var(--drop-line,0_0_transparent)]';
 
 // While a row shows the drop line, square off its cells. The hover/selection
-// pill rounds the 2nd/2nd-last cells (rounded-l/r-lg); left as-is, the inset
+// pill rounds the lead and last cells' ::before pieces; left as-is, the inset
 // box-shadow hugs that radius and the line's left end reads as a curve. The
 // `!` wins over the rounding utilities regardless of class order.
-export const DROP_LINE_SQUARE = '[&>td]:!rounded-none';
+export const DROP_LINE_SQUARE = '[&>td]:!rounded-none [&>td]:before:!rounded-none';
 
 // Gray, slightly-thick (2px) insertion line — muted rather than the accent
 // blue so it reads as a neutral "drops here" guide.
@@ -129,24 +129,28 @@ export function dropLineVar(edge: 'before' | 'after' | undefined): string | unde
   return undefined;
 }
 
-// Row hover / selection highlight is a rounded pill from the lead mark (the
-// status, the Object icon) to the 2nd-last cell. The lead cell keeps its 30px
-// inset, so it paints its part as a ::before starting just before the mark
-// (LEAD_CELL), rounded on the left; the last data cell rounds the right.
-export const ROW_ROUND_BASE = '[&>td:nth-last-child(2)]:rounded-r-lg';
+// Row hover / selection highlight is the section band's shape and colour: a
+// rounded pill 4px in from both ends of the row, as the band is. The lead
+// cell keeps its 30px inset, so it paints its part as a ::before from 4px in
+// (LEAD_CELL), rounded on the left; the last cell paints its part as a
+// ::before ending 4px short, rounded on the right (this). The cells between
+// take the tint as their background.
+export const ROW_ROUND_BASE =
+  "[&>td:last-child]:relative [&>td:last-child]:isolate [&>td:last-child]:before:pointer-events-none [&>td:last-child]:before:absolute [&>td:last-child]:before:inset-y-0 [&>td:last-child]:before:left-0 [&>td:last-child]:before:right-1 [&>td:last-child]:before:-z-10 [&>td:last-child]:before:rounded-r-lg [&>td:last-child]:before:content-['']";
+/** The last cell's share of the hover / selection tint (see ROW_ROUND_BASE). */
+export const ROW_END_HOVER = '[&:hover>td:last-child]:before:bg-muted/70';
+export const ROW_END_SELECTED = '[&>td:last-child]:before:bg-[var(--accent-default)]/15 dark:[&>td:last-child]:before:bg-[var(--accent-default)]/20 [&:hover>td:last-child]:before:bg-[var(--accent-default)]/20 dark:[&:hover>td:last-child]:before:bg-[var(--accent-default)]/25';
+/** The hover tint of the cells between the lead and the last: the band's. */
+export const ROW_MID_HOVER = '[&:hover>td:not(.sticky):not(:first-child):not(:last-child)]:bg-muted/70';
 
 /** The lead cell's share of the row highlight (see ROW_ROUND_BASE). Behind
  *  the mark (-z), so the mark stays crisp. No colour transition anywhere in
  *  the pill: the sticky cells' tint is a background-image (untransitionable),
  *  so a fade on the other cells made the pill arrive in pieces — the whole
  *  pill now switches in one frame. */
-export const LEAD_CELL = "before:pointer-events-none before:absolute before:inset-y-0 before:left-5 before:right-0 before:-z-10 before:rounded-l-lg before:content-['']";
-export const LEAD_CELL_HOVER = 'group-hover:before:bg-foreground/[0.06]';
+export const LEAD_CELL = "before:pointer-events-none before:absolute before:inset-y-0 before:left-1 before:right-0 before:-z-10 before:rounded-l-lg before:content-['']";
+export const LEAD_CELL_HOVER = 'group-hover:before:bg-muted/70';
 export const LEAD_CELL_SELECTED = 'before:bg-[var(--accent-default)]/15 dark:before:bg-[var(--accent-default)]/20 group-hover:before:bg-[var(--accent-default)]/20 dark:group-hover:before:bg-[var(--accent-default)]/25';
-
-// Object rows on the Objects list carry no trailing fields column, so the pill
-// runs all the way to the LAST cell (Elements) instead of stopping one short.
-export const ROW_ROUND_TO_LAST = '[&>td:last-child]:rounded-r-lg';
 
 // For a CONTIGUOUS block of selected rows, square off the corners that touch
 // the neighbour so the block reads as one continuous pill instead of a stack
@@ -154,16 +158,8 @@ export const ROW_ROUND_TO_LAST = '[&>td:last-child]:rounded-r-lg';
 // the row immediately above / below is also selected.
 export function selectionSquareClass(selPrev?: boolean, selNext?: boolean): string {
   let s = '';
-  if (selPrev) s += ' [&>td:first-child]:before:!rounded-tl-none [&>td:nth-last-child(2)]:!rounded-tr-none';
-  if (selNext) s += ' [&>td:first-child]:before:!rounded-bl-none [&>td:nth-last-child(2)]:!rounded-br-none';
-  return s;
-}
-
-// ROW_ROUND_TO_LAST's counterpart — squares the last cell's corners instead.
-export function selectionSquareClassToLast(selPrev?: boolean, selNext?: boolean): string {
-  let s = '';
-  if (selPrev) s += ' [&>td:first-child]:before:!rounded-tl-none [&>td:last-child]:!rounded-tr-none';
-  if (selNext) s += ' [&>td:first-child]:before:!rounded-bl-none [&>td:last-child]:!rounded-br-none';
+  if (selPrev) s += ' [&>td:first-child]:before:!rounded-tl-none [&>td:last-child]:before:!rounded-tr-none';
+  if (selNext) s += ' [&>td:first-child]:before:!rounded-bl-none [&>td:last-child]:before:!rounded-br-none';
   return s;
 }
 
@@ -179,4 +175,4 @@ export const STICKY_TINT_SELECTED =
   '[&>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_15%,transparent),color-mix(in_oklab,var(--accent-default)_15%,transparent))] dark:[&>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_20%,transparent),color-mix(in_oklab,var(--accent-default)_20%,transparent))] [&:hover>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_20%,transparent),color-mix(in_oklab,var(--accent-default)_20%,transparent))] dark:[&:hover>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--accent-default)_25%,transparent),color-mix(in_oklab,var(--accent-default)_25%,transparent))]';
 
 export const STICKY_TINT_HOVER =
-  '[&:hover>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--foreground)_6%,transparent),color-mix(in_oklab,var(--foreground)_6%,transparent))]';
+  '[&:hover>td.sticky:not(:first-child)]:bg-[linear-gradient(color-mix(in_oklab,var(--muted)_70%,transparent),color-mix(in_oklab,var(--muted)_70%,transparent))]';
