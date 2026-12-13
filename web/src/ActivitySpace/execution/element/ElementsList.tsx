@@ -102,16 +102,9 @@ export function ElementsList({
 }: ElementsListProps) {
   const { user } = useAuthContext();
 
-  // Dependency blockers for everything in scope — fetched BEFORE filtering,
-  // since the Ready filter is one of the things that reads them. Fetched once
-  // here and handed to the table, so the row marker and the filter can never
-  // disagree about which Elements are waiting.
+  // Dependency blockers for everything in scope, for the row marker.
   const elementIds = useMemo(() => elements.map((e) => e.id), [elements]);
   const blockers = useElementBlockers(elementIds);
-  const blockedElementIds = useMemo(
-    () => new Set(Object.keys(blockers)),
-    [blockers],
-  );
 
   // Filter / group pipeline. Three shapes:
   //   - 'object'  → keep the caller's per-Object partition (section per
@@ -122,8 +115,8 @@ export function ElementsList({
   // surfaces bucket identically.
   const closedTimes = useClosedWindow(controls.display.closed);
   const sections = useMemo<ListSection[]>(
-    () => buildSections(elements, objectSections, controls, user?.id ?? null, blockedElementIds, closedTimes),
-    [elements, objectSections, controls, user?.id, blockedElementIds, closedTimes],
+    () => buildSections(elements, objectSections, controls, user?.id ?? null, closedTimes),
+    [elements, objectSections, controls, user?.id, closedTimes],
   );
 
   // Hide the band whenever there's a single anonymous section (no group name)

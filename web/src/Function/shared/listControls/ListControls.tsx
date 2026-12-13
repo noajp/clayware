@@ -8,11 +8,26 @@ import {
   Plus,
   X,
   Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpNarrowWide,
+  Calendar as CalendarIcon, CalendarRange, CalendarPlus, Contrast, GripVertical, Hash, History, Type as TitleIcon, List as ListIcon, Tag as TagIcon, User as UserIcon,
 } from '@/ui/icons';
+import { ObjectIcon } from '@/Function/shared/conceptIcons';
+import { ElementTypeIcon } from '@/Frame/icons';
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuItem,
   MenuCheck,
 } from '@/ui/dropdown-menu';
+
+// Sections: a stack of four sheets — the list cut into layers.
+function SectionsIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2 21 6 12 10 3 6Z" />
+      <path d="M3 10.2 12 14.2 21 10.2" />
+      <path d="M3 14.2 12 18.2 21 14.2" />
+      <path d="M3 18.2 12 22.2 21 18.2" />
+    </svg>
+  );
+}
 
 // 3-bar filter glyph — top longest, middle shorter, bottom shortest.
 // Abstracts the classic funnel without pulling in lucide's heavier shape.
@@ -115,12 +130,12 @@ interface ListControlsProps {
   showClosedWindow?: boolean;
 }
 
-const ORDER_OPTIONS: { id: ListOrderBy; label: string }[] = [
-  { id: 'manual',   label: 'Manual' },
-  { id: 'due',      label: 'Due date' },
-  { id: 'created',  label: 'Created' },
-  { id: 'updated',  label: 'Updated' },
-  { id: 'title',    label: 'Title' },
+const ORDER_OPTIONS: { id: ListOrderBy; label: string; icon: React.ReactNode }[] = [
+  { id: 'manual',   label: 'Manual',   icon: <GripVertical size={14} /> },
+  { id: 'due',      label: 'Due date', icon: <CalendarIcon size={14} /> },
+  { id: 'created',  label: 'Created',  icon: <CalendarPlus size={14} /> },
+  { id: 'updated',  label: 'Updated',  icon: <History size={14} /> },
+  { id: 'title',    label: 'Title',    icon: <TitleIcon size={14} /> },
 ];
 
 // Sort axes are independent of which columns the user has chosen to display
@@ -129,15 +144,16 @@ const ORDER_OPTIONS: { id: ListOrderBy; label: string }[] = [
 // is the Ordering menu's candidate list; `cc:`-prefixed custom Properties are
 // appended alongside it for whichever ones the user currently shows as
 // columns (see OrderingControl below).
-const SORTABLE_ELEMENT_FIELDS: { id: ColumnId; label: string }[] = [
-  { id: 'title',     label: 'Title' },
-  { id: 'type',      label: 'Type' },
-  { id: 'status',    label: 'Status' },
-  { id: 'due_date',  label: 'Due date' },
-  { id: 'created_at', label: 'Created' },
-  { id: 'updated_at', label: 'Updated' },
-  { id: 'assignee',  label: 'Assignee' },
+const SORTABLE_ELEMENT_FIELDS: { id: ColumnId; label: string; icon: React.ReactNode }[] = [
+  { id: 'title',      label: 'Title',    icon: <TitleIcon size={14} /> },
+  { id: 'type',       label: 'Type',     icon: <ElementTypeIcon size={14} /> },
+  { id: 'status',     label: 'Status',   icon: <Contrast size={14} /> },
+  { id: 'due_date',   label: 'Due date', icon: <CalendarIcon size={14} /> },
+  { id: 'created_at', label: 'Created',  icon: <CalendarPlus size={14} /> },
+  { id: 'updated_at', label: 'Updated',  icon: <History size={14} /> },
+  { id: 'assignee',   label: 'Assignee', icon: <UserIcon size={14} /> },
 ];
+const MANUAL_ICON = <GripVertical size={14} />;
 
 // Linear's "Completed issues": how far back done / cancelled Elements stay.
 const CLOSED_OPTIONS: { id: ListClosedWindow; label: string }[] = [
@@ -148,15 +164,16 @@ const CLOSED_OPTIONS: { id: ListClosedWindow; label: string }[] = [
   { id: 'none',  label: 'None' },
 ];
 
-const GROUP_OPTIONS_BASE: { id: ListGroupBy; label: string }[] = [
-  { id: 'none',       label: 'No grouping' },
-  { id: 'object',     label: 'Objects' },
-  { id: 'status',     label: 'Status' },
-  { id: 'assignee',   label: 'Assignee' },
-  { id: 'type',       label: 'Type' },
-  { id: 'label',      label: 'Label' },
-  { id: 'date_week',  label: 'Due — by week' },
-  { id: 'date_month', label: 'Due — by month' },
+// Each grouping wears a quiet mark of what it groups by, all one colour.
+const GROUP_OPTIONS_BASE: { id: ListGroupBy; label: string; icon: React.ReactNode }[] = [
+  { id: 'none',       label: 'No grouping',    icon: <ListIcon size={14} /> },
+  { id: 'object',     label: 'Objects',        icon: <ObjectIcon size={14} /> },
+  { id: 'status',     label: 'Status',         icon: <Contrast size={14} /> },
+  { id: 'assignee',   label: 'Assignee',       icon: <UserIcon size={14} /> },
+  { id: 'type',       label: 'Type',           icon: <ElementTypeIcon size={14} /> },
+  { id: 'label',      label: 'Label',          icon: <TagIcon size={14} /> },
+  { id: 'date_week',  label: 'Due — by week',  icon: <CalendarIcon size={14} /> },
+  { id: 'date_month', label: 'Due — by month', icon: <CalendarRange size={14} /> },
 ];
 
 function buildGroupOptions(noneLabel?: string): typeof GROUP_OPTIONS_BASE {
@@ -184,7 +201,7 @@ export function ListControls({
 }: ListControlsProps) {
   const groupOptions = useMemo(() => {
     const opts = buildGroupOptions(groupNoneLabel);
-    if (sectionGrouping) return opts.map((o) => (o.id === 'object' ? { ...o, label: 'Sections' } : o));
+    if (sectionGrouping) return opts.map((o) => (o.id === 'object' ? { ...o, label: 'Sections', icon: <SectionsIcon size={14} /> } : o));
     return hideObjectGrouping ? opts.filter((o) => o.id !== 'object') : opts;
   }, [groupNoneLabel, hideObjectGrouping, sectionGrouping]);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -423,17 +440,6 @@ function FilterPanel({
       />
       </Submenu>
 
-      <button
-        type="button"
-        onClick={() => setFilter({ readyOnly: !filter.readyOnly })}
-        aria-pressed={Boolean(filter.readyOnly)}
-        className={`${MENU_ROW} justify-between`}
-        title={t('Hide Elements still waiting on an unfinished dependency')}
-      >
-        <MenuIcon name="try" /><span className="flex-1">{t('Ready to start')}</span>
-        {filter.readyOnly && <MenuCheck />}
-      </button>
-
       {showOwnerFilter && (
         <button
           type="button"
@@ -483,7 +489,7 @@ function DisplayPanel({
   setDisplay: (patch: Partial<ListDisplay>) => void;
   displayProperties?: DisplayPropertiesAPI<string>;
   onReset?: () => void;
-  groupOptions: { id: ListGroupBy; label: string }[];
+  groupOptions: { id: ListGroupBy; label: string; icon?: React.ReactNode }[];
   propertiesStorageKey?: string;
   propertiesCustom?: CustomColumnWithValues[];
   onAddColumn?: () => void;
@@ -594,7 +600,8 @@ export function LabeledSelect<T extends string>({
 }: {
   label: string;
   value: T;
-  options: { id: T; label: string }[];
+  /** Each choice's name, and the mark it wears in the box and the menu. */
+  options: { id: T; label: string; icon?: React.ReactNode }[];
   onSelect: (id: T) => void;
   leading?: React.ReactNode;
 }) {
@@ -612,13 +619,17 @@ export function LabeledSelect<T extends string>({
               aria-label={t(label)}
               className="inline-flex h-6 w-32 items-center justify-between gap-1 rounded-md border border-[var(--border-default)] bg-[var(--surface-strong)] px-2 text-[12px] text-foreground transition-colors hover:border-[var(--border-strong)] data-[state=open]:border-[var(--border-strong)]"
             >
-              <span className="truncate">{current?.label ?? value}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                {current?.icon && <span className="flex shrink-0 text-muted-foreground">{current.icon}</span>}
+                <span className="truncate">{current?.label ?? value}</span>
+              </span>
               <ChevronDown size={12} className="shrink-0 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
           <MenuShell as="dropdown" align="end">
             {options.map((o) => (
               <DropdownMenuItem key={o.id} onSelect={() => onSelect(o.id)}>
+                {o.icon && <span className="flex w-4 shrink-0 justify-center text-muted-foreground">{o.icon}</span>}
                 <span className="flex-1 truncate">{o.label}</span>
                 {o.id === value && <MenuCheck />}
               </DropdownMenuItem>
@@ -760,17 +771,17 @@ function OrderingControl({ storageKey, customColumns, display, setDisplay }: {
   const active = cols.sort ?? (legacyId ? { id: legacyId, direction: legacyDirection } : null);
   const candidates = [
     ...SORTABLE_ELEMENT_FIELDS.map(field => ({ ...field, label: fieldDisplayLabel(t, field) })),
-    ...cols.visibleColumns.filter(c => c.kind === 'custom').map(c => ({ id: c.id, label: c.label })),
+    ...cols.visibleColumns.filter(c => c.kind === 'custom').map(c => ({ id: c.id, label: c.label, icon: <Hash size={14} /> as React.ReactNode })),
   ];
   // Header sorting may name another visible built-in (e.g. Object progress).
   const activeColumn = cols.allColumns.find(c => c.id === active?.id);
-  if (activeColumn && !candidates.some(c => c.id === activeColumn.id)) candidates.push({ id: activeColumn.id, label: fieldDisplayLabel(t, activeColumn) });
+  if (activeColumn && !candidates.some(c => c.id === activeColumn.id)) candidates.push({ id: activeColumn.id, label: fieldDisplayLabel(t, activeColumn), icon: <Hash size={14} /> });
   const choose = (id: string, direction: 'asc' | 'desc') => {
     cols.setSort(id === 'manual' ? null : { id, direction });
     setDisplay({ orderBy: 'manual', orderDir: direction });
   };
   return <LabeledSelect label="Ordering"
     leading={active ? <DirectionToggle direction={active.direction} onChange={(direction) => choose(active.id, direction)} /> : undefined}
-    value={active?.id ?? 'manual'} options={[{ id: 'manual', label: t('Manual') }, ...candidates]}
+    value={active?.id ?? 'manual'} options={[{ id: 'manual', label: t('Manual'), icon: MANUAL_ICON }, ...candidates]}
     onSelect={(id) => choose(id, active?.direction ?? 'asc')} />;
 }

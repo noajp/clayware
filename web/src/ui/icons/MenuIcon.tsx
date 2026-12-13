@@ -1,10 +1,10 @@
 'use client';
 
 import {
-  Archive, ArchiveRestore, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, BringToFront, Calendar, Check, Circle, CircleDot, Columns3, Copy, Download,
+  Archive, ArchiveRestore, Atom, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Box, BringToFront, Calendar, Check, Circle, Contrast, Columns3, Copy, Download,
   Eye, EyeOff, FileDown, FilePlus, FileText, FileUp, Folder, FolderInput, FolderMinus, FolderPlus, GitBranch, Hash, History, Image, Link,
   ListChecks, Mail, MailOpen, MessageSquareText, Minus, NotebookText, Paperclip, Pencil, Pin, PinOff, Play, Plus, Presentation, RefreshCw, RotateCcw,
-  Rows3, Save, Search, SendToBack, Settings2, Shapes, ShieldCheck, SlidersHorizontal, Square, SquarePen, Star, StarOff, TableCellsMerge, TableCellsSplit, Tag, Trash2, Type, Unlink, Unplug, Upload,
+  Rows3, Save, Search, SendToBack, Settings2, ShieldCheck, SlidersHorizontal, Square, SquarePen, Star, StarOff, TableCellsMerge, TableCellsSplit, Tag, Trash2, Type, Unlink, Unplug, Upload,
   User, UserMinus, Users, Waypoints, X, type LucideIcon,
 } from 'lucide-react';
 import { Bot } from './glyphs';
@@ -21,8 +21,8 @@ const ICONS = {
   insertRow: Rows3, down: ArrowDown, label: Tag, left: ArrowLeft, link: Link, merge: TableCellsMerge, markRead: MailOpen, markUnread: Mail, move: FolderInput, moveOut: FolderMinus, multiHome: GitBranch,
   newChat: SquarePen, newFolder: FolderPlus, newPage: FilePlus, notebook: NotebookText, object: Box, pin: Pin, prefix: Hash,
   properties: SlidersHorizontal, rename: Pencil, reset: RotateCcw, restore: ArchiveRestore, review: ListChecks, right: ArrowRight,
-  settings: Settings2, show: Eye, slide: Presentation, split: TableCellsSplit, sortAsc: ArrowUp, sortDesc: ArrowDown, star: Star, status: CircleDot, talk: MessageSquareText,
-  try: Play, type: Shapes, unassign: UserMinus, unlink: Unlink, unpin: PinOff, unstar: StarOff, up: ArrowUp, update: RefreshCw, upload: Upload,
+  settings: Settings2, show: Eye, slide: Presentation, split: TableCellsSplit, sortAsc: ArrowUp, sortDesc: ArrowDown, star: Star, status: Contrast, talk: MessageSquareText,
+  try: Play, type: Atom, unassign: UserMinus, unlink: Unlink, unpin: PinOff, unstar: StarOff, up: ArrowUp, update: RefreshCw, upload: Upload,
 } satisfies Record<string, LucideIcon>;
 
 /** 'clay': what hands something to Clay, drawn as Clay is everywhere. */

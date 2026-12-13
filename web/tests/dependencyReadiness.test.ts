@@ -6,8 +6,6 @@
 // question differently and the list quietly lies about what can be started".
 
 import { describe, expect, it } from 'vitest';
-import type { ElementWithDetails } from '@/hooks/useSupabase';
-import { applyFilter } from '@/Function/shared/listControls/filter';
 import {
   computeBlockers,
   describeBlocker,
@@ -139,28 +137,6 @@ describe('upstreamIdsOf', () => {
 
   it('returns nothing when there are no edges', () => {
     expect(upstreamIdsOf(['a'], [])).toEqual([]);
-  });
-});
-
-describe('the Ready filter', () => {
-  const row = (id: string) => ({ id, title: id, status: 'todo', labels: null } as unknown as ElementWithDetails);
-  const rows = [row('a'), row('b'), row('c')];
-
-  it('is a no-op when off', () => {
-    const out = applyFilter(rows, { readyOnly: false }, { blockedElementIds: new Set(['a']) });
-    expect(out.map((e) => e.id)).toEqual(['a', 'b', 'c']);
-  });
-
-  it('drops the Elements that are still waiting', () => {
-    const out = applyFilter(rows, { readyOnly: true }, { blockedElementIds: new Set(['a', 'c']) });
-    expect(out.map((e) => e.id)).toEqual(['b']);
-  });
-
-  // The blocker map arrives asynchronously. If a missing set meant "blocked",
-  // every list would flash empty on first paint.
-  it('treats everything as ready when no blocker set was supplied', () => {
-    const out = applyFilter(rows, { readyOnly: true }, {});
-    expect(out.map((e) => e.id)).toEqual(['a', 'b', 'c']);
   });
 });
 
