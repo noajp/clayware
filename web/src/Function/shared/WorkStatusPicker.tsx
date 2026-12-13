@@ -8,7 +8,7 @@ import { stageOf, statusOf, statusesByStage, type Status, type StatusRow, type S
 
 /** An Object's or a Portfolio's status as a mark — the same marks an
  *  Element's status shows. `progress` fills the In Progress pie. */
-export function WorkStatusMark({ status, progress = 0, size = 14 }: { status: Status; progress?: number; size?: number }) {
+function WorkStatusMark({ status, progress = 0, size = 14 }: { status: Status; progress?: number; size?: number }) {
   return <StatusLook status={status} progress={progress} size={size} />;
 }
 
