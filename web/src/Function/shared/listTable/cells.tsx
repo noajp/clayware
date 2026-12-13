@@ -125,7 +125,7 @@ function TabStrip({ children }: { children: ReactNode }) {
  *  suggestions, and Enter picks the match or creates the name typed. Edit
  *  turns the list into removes. Each type wears the icon the Space gave it
  *  in Settings. */
-export function TypeCell({
+function TypeCell({
   value, types, onChange, onAddType, onRemoveType, kind = 'element',
 }: {
   value: string | null;
@@ -725,9 +725,8 @@ export function ObjectCell({
 }
 
 // Due date cell — the Object's due_date, editable via an inline calendar
-// popover. Exported so non-table surfaces (e.g. a Portfolio's Object-scope
-// list) can show/edit the same built-in Property without re-implementing it.
-export function DueDateCell({
+// popover.
+function DueDateCell({
   obj, onObjectUpdate,
 }: {
   obj: Pick<ClaywareObjectWithChildren, 'id' | 'due_date'>;
@@ -780,8 +779,8 @@ export function DueDateCell({
 // current lead by id (from the passed list, else read on its own, so a lead
 // outside the list still shows by name) and offers a dropdown of the passed
 // workers (+ Clear) to set it. Read-only chip when onObjectUpdate isn't
-// wired. Exported for the same cross-surface reuse as DueDateCell above.
-export function LeadCell({
+// wired.
+function LeadCell({
   obj, workers, onObjectUpdate,
 }: {
   obj: ClaywareObjectWithChildren;

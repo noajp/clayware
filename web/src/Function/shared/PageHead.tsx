@@ -55,7 +55,7 @@ const PAGE_TITLE_WEIGHT = { fontWeight: 600 } as const;
  *
  *   head      icon, title, description (PageHead; Element passes its own)
  *   actions   the quiet row under it: reactions, "…" (PageActionRow)
- *   children  the page's sections (ConceptSection, PageSection), in order
+ *   children  the page's sections (PageSection), in order
  *   rail      the concept's facts on the right (Properties, …)
  *
  * Below the `lg` breakpoint the rail drops under the document instead of

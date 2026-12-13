@@ -13,12 +13,11 @@ import { ObjectsGantt, useStrategyEmbeds } from './StrategyEmbeds';
 import { UnplacedFrameLines } from './StrategyFrameLine';
 import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
-import { DetailPage, PAGE_FRAME, PageHead, PageSection } from '@/Function/shared/PageHead';
+import { DetailPage, PageHead, PageSection } from '@/Function/shared/PageHead';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { InitiativeActionsButton } from './InitiativeMenu';
 import { usePortfolioAccess } from './usePortfolioAccess';
-import { ContentRowAction } from '@/Function/shared/ContentRow';
 import { Button } from '@/ui/button';
 import { AddMenu } from '@/Function/shared/AddMenu';
 import { QuickCreatePopup } from '@/Function/shared/QuickCreatePopup';
@@ -32,7 +31,6 @@ import {
   removeStrategyChild,
   linkObjectToStrategy,
   unlinkObjectFromStrategy,
-  updateObject,
   updateStrategy,
   toggleReaction,
   useStrategyReactions,
@@ -53,10 +51,7 @@ import { requestPlan } from './mission/plannerRequest';
 import { useQueryClient } from '@tanstack/react-query';
 import { InitiativeCodeChanges } from '@/ActivitySpace/execution/codeChanges/InitiativeCodeChanges';
 import { InitiativeMission } from './mission/InitiativeMission';
-import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { canEditObject } from '@/ActivitySpace/execution/object/objectAccess';
-import { useMyObjectMemberships } from '@/hooks/useMyMemberships';
 import { useMySpaceIds } from '@/Function/space/mySpaces';
 import { objectInSpace } from '@/Function/space/objectInSpace';
 import {
@@ -69,15 +64,13 @@ import {
   type WidgetHost,
   type Zone,
 } from '@/Function/widget';
-import { DueDateCell, LeadCell, TypeCell } from '@/Function/shared/listTable/cells';
-import { ConceptSection, SECTION_CELL, SECTION_NAME } from '@/Function/shared/ConceptSection';
 import { AddRelatedMenuItems, ArtifactsSection } from '../ArtifactsSection';
-import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
-import { completionOf } from '@/Function/shared/completion';
+import { ObjectTable } from '../lists/ActivityListViews';
+import { EmptyState } from '@/Function/shared/EmptyState';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { descendantObjects, siblingOrder } from './initiativeTree';
+import { descendantObjects } from './initiativeTree';
 import { AddPanel } from '../AddPanel';
 import { ArtifactsPill, PortfoliosPill } from '../createPills';
 import { QuickCreatePick } from '@/Function/shared/QuickCreatePick';
@@ -93,12 +86,11 @@ const BOARD_ZONES: Zone[] = ['band', 'main', 'rail'];
 
 /** A Portfolio's views: what it is, and how its work — its own and its
  *  descendants' — is going. */
-type StrategyTab = 'overview' | 'portfolios' | 'objects' | 'chain' | 'timeline';
-/** Portfolios and Objects are tabs only while the Portfolio holds some. */
+type StrategyTab = 'list' | 'overview' | 'chain' | 'timeline';
+/** List — the Objects and Portfolios inside it — opens first. */
 const STRATEGY_TABS: readonly { id: StrategyTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'portfolios', label: 'Portfolios' },
-  { id: 'objects', label: 'Objects' },
+  { id: 'list', label: 'List' },
   { id: 'chain', label: 'Board' },
   { id: 'timeline', label: 'Timeline' },
 ];
@@ -108,12 +100,12 @@ const STRATEGY_TABS: readonly { id: StrategyTab; label: string }[] = [
  *  Overview is only a first visit's default. */
 const STRATEGY_TAB_PREFIX = 'strategy:activeTab:';
 function loadStrategyTab(strategyId: string): StrategyTab {
-  if (typeof window === 'undefined') return 'overview';
+  if (typeof window === 'undefined') return 'list';
   try {
     const saved = window.localStorage.getItem(`${STRATEGY_TAB_PREFIX}${strategyId}`);
-    return STRATEGY_TABS.some((x) => x.id === saved) ? (saved as StrategyTab) : 'overview';
+    return STRATEGY_TABS.some((x) => x.id === saved) ? (saved as StrategyTab) : 'list';
   } catch {
-    return 'overview';
+    return 'list';
   }
 }
 
@@ -261,9 +253,6 @@ function StrategyDetailView({
   const canDelete = portfolioAccess.canDelete(strategy);
   const [look, changeLook] = useItemLook({ icon: strategy.icon, color: strategy.color },
     async (next) => { await updateStrategy(strategy.id, next); onSaved(); });
-  // The Object rows write to objects, which answer to Object membership — not
-  // to who owns the Portfolio.
-  const { data: myObjects } = useMyObjectMemberships(userId);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -290,7 +279,7 @@ function StrategyDetailView({
     setLiveDescription(strategy.description ?? '');
   }
 
-  const { objectTypes, addObjectType, canAdd: canAddType } = useSpaceTypes();
+  const { objectTypes } = useSpaceTypes();
   const { objects: allObjects, refetch: refetchObjects } = useAllObjects();
 
   // A Portfolio's Elements are the union of its Objects' Elements. That one
@@ -397,8 +386,6 @@ function StrategyDetailView({
     [allStrategies, strategy.id],
   );
   const childMembers = useOptimisticMembers(strategy.id, savedChildIds);
-  // In the order the Portfolio list shows them.
-  const childStrategies = allStrategies.filter((s) => childMembers.ids.includes(s.id)).sort(siblingOrder);
   // This Portfolio + everything above it in the DAG — excluded from the
   // "Add Portfolios" card so a pick can't wire an obvious cycle back up
   // the chain. (The DB only rejects a literal self-reference.)
@@ -432,7 +419,6 @@ function StrategyDetailView({
     }
     return path;
   }, [allStrategies, strategy.id, strategy.parentIds]);
-  const byUser = useWorkersByUser();
   // What the "Add Portfolios" card lists. strategy_children's INSERT policy
   // needs the caller to be able to edit the child as well as the parent, so a
   // colleague's Portfolio — readable Space-wide — is offered only to those
@@ -477,33 +463,6 @@ function StrategyDetailView({
   useEffect(() => {
     fetchAllWorkers().then(setWorkers).catch((e) => console.error('Failed to load workers', e));
   }, []);
-
-  const handleObjectUpdate = async (
-    objectId: string,
-    updates: { type?: string | null; due_date?: string | null; lead_id?: string | null },
-  ) => {
-    try {
-      await updateObject(objectId, updates);
-      setSaveError(null);
-      await refetchObjects();
-    } catch (e) {
-      console.error('Failed to update Object:', e);
-      // Nothing was written; put the row back to what the server holds and
-      // say so where the eye lands, instead of a console nobody watches.
-      await refetchObjects();
-      setSaveError(t('Could not change the Object — only its members can'));
-    }
-  };
-
-  const handleAddType = async (typeName: string) => {
-    try {
-      await addObjectType(typeName);
-      setSaveError(null);
-    } catch (e) {
-      console.error('Failed to add Object type:', e);
-      setSaveError(t("Could not add the Type — only an owner or admin can"));
-    }
-  };
 
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -585,81 +544,33 @@ function StrategyDetailView({
 
   // The Portfolios inside this one, and the Objects that carry it: each
   // a tab of its own, shown while there is something in it.
-  const portfoliosSection = (
-    <ConceptSection id="portfolio-portfolios" title={t('Portfolios')} count={childStrategies.length}
-      columns={[{ key: 'owner', label: t('Owner'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
-      addLabel={t('Add Portfolios')} onAdd={canEdit ? () => openPanel('portfolios') : undefined}
-      empty={childStrategies.length === 0}>
-      {(shows) => childStrategies.map((child) => (
-        <PortfolioRow key={child.id} portfolio={child} objects={allObjects} shows={shows}
-          owner={child.created_by ? byUser.get(child.created_by) : undefined}
-          onOpen={() => onOpenStrategy(child.id)}
-          actions={canEdit ? (
-            <ContentRowAction label={t('Remove {name} from this Portfolio', { name: child.name })} onClick={() => void toggleChild(child.id)}>
-              <X size={12} />
-            </ContentRowAction>
-          ) : undefined} />
-      ))}
-    </ConceptSection>
-  );
-  const objectsSection = (
-    <ConceptSection id="portfolio-domains-objects" title={t('Objects')} count={selectedIds.size}
-      columns={[{ key: 'type', label: t('Type'), cell: SECTION_CELL.type, inset: true }, { key: 'due', label: t('Due date'), cell: SECTION_CELL.due, inset: true }, { key: 'lead', label: t('Lead'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
-      addLabel={t('Add Objects')} onAdd={canEdit ? () => openPanel('objects') : undefined}
-      empty={selectedIds.size === 0}>
-      {(shows) => <>
-        {Array.from(selectedIds).map((id) => {
-          const obj = allObjects.find((o) => o.id === id);
-          if (!obj) return null;
-          const progress = completionOf(obj.elements ?? []).pct;
-          const editable = canEditObject(myObjects, obj.id);
-          const canTypes = editable && canAddType;
-          const why = editable ? undefined : t('Only members of this Object can change it');
-          return (
-            <div key={id}
-              onClick={() => onOpenObject?.(obj.id)}
-              // min-h locks the row against the Lead avatar's async
-              // image swap (Fallback initial -> loaded photo mounts a
-              // fraction of a px taller and visibly nudged the row).
-              // Its columns are SECTION_CELL's, shared with the header
-              // and the Portfolios above, so they line up.
-              className={`@container flex items-center gap-2 px-2 py-1 min-h-[2.375rem] rounded-md hover:bg-muted/40 transition-colors ${onOpenObject ? 'cursor-pointer' : ''}`}
-            >
-              <span className="flex w-4 shrink-0 items-center justify-center">
-                <ItemIcon icon={obj.icon} color={obj.color} size={16} className="text-muted-foreground" fallback={<ObjectIcon size={16} />} />
-              </span>
-              {onOpenObject
-                ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className={SECTION_NAME}>{obj.name}</button>
-                : <span className={SECTION_NAME}>{obj.name}</span>}
-              {/* The cells already draw read-only when handed no handler;
-                  membership decides whether they get one. */}
-              {shows('type') && <div className={SECTION_CELL.type} title={why} onClick={(e) => e.stopPropagation()}>
-                <TypeCell
-                  value={obj.type ?? null}
-                  types={objectTypes}
-                  onChange={editable ? (type) => handleObjectUpdate(obj.id, { type }) : undefined}
-                  onAddType={canTypes ? handleAddType : undefined}
-                />
-              </div>}
-              {shows('due') && <div className={SECTION_CELL.due} title={why} onClick={(e) => e.stopPropagation()}>
-                <DueDateCell obj={obj} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
-              </div>}
-              {shows('lead') && <div className={SECTION_CELL.person} title={why} onClick={(e) => e.stopPropagation()}>
-                <LeadCell obj={obj} workers={workers} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
-              </div>}
-              {shows('progress') && <div className={`${SECTION_CELL.progress} flex items-center gap-1.5`}>
-                <ProgressBelt value={progress} className="flex-1" />
-                <span className="text-[11px] text-muted-foreground w-7 text-right tabular-nums shrink-0">{progress}%</span>
-              </div>}
-            </div>
-          );
-        })}
-      </>}
-    </ConceptSection>
-  );
-  const tabs = STRATEGY_TABS.filter((x) => (x.id !== 'portfolios' || childStrategies.length > 0) && (x.id !== 'objects' || selectedIds.size > 0));
-  // A remembered tab that has emptied falls back to the Overview.
-  const shownTab: StrategyTab = tabs.some((x) => x.id === tab) ? tab : 'overview';
+  // The Portfolios inside this one — every level under it, drawn as their
+  // tree — and the Objects that carry it, in the tables a Vision's lists use.
+  const insidePortfolios = (() => {
+    const out: StrategyWithObjects[] = [];
+    const seen = new Set<string>([strategy.id]);
+    let level = [strategy.id];
+    while (level.length) {
+      const next = allStrategies.filter((s) => !seen.has(s.id) && s.parentIds.some((p) => level.includes(p)));
+      for (const s of next) seen.add(s.id);
+      out.push(...next);
+      level = next.map((s) => s.id);
+    }
+    return out;
+  })();
+  const insideObjects = allObjects.filter((o) => selectedIds.has(o.id));
+  // One list, as an Object's Elements are: the Objects that carry this
+  // Portfolio, then a band for each Portfolio inside it with its Objects.
+  const listGroups = [
+    ...(insideObjects.length ? [{ id: strategy.id, name: strategy.name, icon: <ItemIcon icon={strategy.icon} color={strategy.color} size={16} fallback={<NavStrategyIcon size={16} />} />, objects: insideObjects }] : []),
+    ...insidePortfolios.map((p) => ({
+      id: p.id, name: p.name,
+      icon: <ItemIcon icon={p.icon} color={p.color} size={16} fallback={<NavStrategyIcon size={16} />} />,
+      objects: allObjects.filter((o) => p.objectIds.includes(o.id)),
+    })),
+  ];
+  const tabs = STRATEGY_TABS;
+  const shownTab: StrategyTab = tab;
 
   return (
     <>
@@ -728,7 +639,7 @@ function StrategyDetailView({
         } />
 
 
-      <ViewTabs tabs={tabs} active={shownTab} onSelect={setTab} label={t('Portfolio views')}
+      <ViewTabs tabs={tabs} active={shownTab} onSelect={setTab} label={t('Portfolio views')} renameKey="portfolio"
         actions={shownTab === 'chain' ? (
           <BoardOrientationToggle orientation={boardOrientation} onChange={setBoardOrientation} />
         ) : undefined} />
@@ -737,10 +648,18 @@ function StrategyDetailView({
         {/* The Intent read is mounted here, above both tabs, because the
             sections that use it must share one — see InitiativeIntent. */}
         <InitiativeIntentProvider key={strategy.id} initiativeId={strategy.id} initiativeName={strategy.name} createdBy={strategy.created_by}>
-        {shownTab === 'portfolios' ? (
-          <div className={PAGE_FRAME}>{portfoliosSection}</div>
-        ) : shownTab === 'objects' ? (
-          <div className={PAGE_FRAME}>{objectsSection}</div>
+        {shownTab === 'list' ? (
+          // The Objects that carry it and those of the Portfolios inside it,
+          // in one list with a band for each Portfolio.
+          <div className="h-full overflow-auto">
+            {listGroups.length === 0 ? (
+              <EmptyState art="initiative" title="Nothing in this Portfolio yet"
+                description="Add a Portfolio or an Object from Add." />
+            ) : (
+              <ObjectTable objects={insideObjects} groups={listGroups} colStorageKey="portfolio-list"
+                onOpenObject={(id) => onOpenObject?.(id)} onChanged={async () => { await refetchObjects(); onSaved(); }} />
+            )}
+          </div>
         ) : shownTab === 'chain' ? (
           // The chain tab is a bounded column, not a scrolling page: the
           // conversation (when open) and the mission's controls take their

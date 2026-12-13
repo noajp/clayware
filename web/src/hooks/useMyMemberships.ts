@@ -1,6 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { strongestRoles } from '@/Function/strategy/initiativeAccess';
@@ -8,17 +7,6 @@ import { strongestRoles } from '@/Function/strategy/initiativeAccess';
 // The viewer's own memberships, once, through the query cache. Every
 // membership table lets a user read their own rows, so these are the reads
 // that tell the UI what the policies will say before it asks.
-
-/** The Objects the viewer is a member of and may change (not those they only
- *  look on). */
-export function useMyObjectMemberships(userId: string | null) {
-  const query = useMyObjectRoles(userId);
-  const data = useMemo(
-    (): ReadonlySet<string> | undefined => query.data && new Set([...query.data].flatMap(([id, role]) => (role === 'viewer' ? [] : [id]))),
-    [query.data],
-  );
-  return { ...query, data };
-}
 
 /** The viewer's role on each Object they are on: directly, or through the
  *  Portfolios it is in (a Portfolio's members are on its Objects). Where both
