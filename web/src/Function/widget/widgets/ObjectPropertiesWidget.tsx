@@ -11,7 +11,7 @@ import {
 } from '@/hooks/useSupabase';
 import type { Worker } from '@/types/database';
 import { ElementTypeIcon } from '@/Frame/icons';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NAV_FOLDER_SCALE, NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { RailRow } from '@/Function/shared/RailRow';
 import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { useWorkStatuses } from '@/hooks/workStatuses';
@@ -130,7 +130,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
               className="w-full text-left"
             >
               <RailRow
-                icon={<NavStrategyIcon size={12} className="text-muted-foreground" />}
+                icon={<NavStrategyIcon size={16} className={`text-muted-foreground ${NAV_FOLDER_SCALE}`} />}
                 name={t('Portfolio')}
                 label={s.name}
               />
@@ -189,7 +189,7 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
       />
 
       <RailRow
-        icon={<ElementIcon size={12} className="text-muted-foreground" />}
+        icon={<ElementIcon size={16} className="text-muted-foreground" />}
         name={t('Elements')}
         label={
           <span className="tabular-nums">
@@ -229,7 +229,7 @@ function TypePickerRow({
       <DropdownMenuTrigger asChild>
         <button type="button" className="w-full text-left">
           <RailRow
-            icon={<ElementTypeIcon size={12} />}
+            icon={<ElementTypeIcon size={16} />}
             name={t('Type')}
             label={currentType ?? t('Set type')}
             placeholder={!currentType}
@@ -284,7 +284,7 @@ function SingleDatePickerRow({
       <PopoverTrigger asChild>
         <button type="button" className="w-full text-left">
           <RailRow
-            icon={<Calendar size={12} className="text-muted-foreground" />}
+            icon={<Calendar size={16} className="text-muted-foreground" />}
             name={name}
             label={display}
             placeholder={!value}
@@ -347,7 +347,7 @@ function LeadPickerRow({
             icon={
               lead
                 ? <WorkerAvatar worker={lead} size={14} />
-                : <UserIcon size={12} className="text-muted-foreground" />
+                : <UserIcon size={16} className="text-muted-foreground" />
             }
             name="Lead"
             label={lead?.name ?? t('Assign lead')}

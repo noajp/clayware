@@ -151,7 +151,7 @@ export function TypeCell({
       disabled={!canEdit}
       className={`${CELL_TRIGGER_BASE} ${current ? '' : CELL_TRIGGER_EMPTY}`}
     >
-      {current ? <><TypeMark type={current} icons={icons} size={14} kind={kind} /><CellText>{current}</CellText></> : <EmptyCellMark />}
+      {current ? <><TypeMark type={current} icons={icons} size={16} kind={kind} /><CellText>{current}</CellText></> : <EmptyCellMark />}
     </button>
   );
   // Read-only (no editor) when there's nothing to pick and no way to add.
