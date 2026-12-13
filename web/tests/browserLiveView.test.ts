@@ -38,3 +38,23 @@ describe('browser live view', () => {
     expect(ui).toContain('set_browser_live_control');
   });
 });
+
+describe('browser computer use', () => {
+  it('sees, acts by coordinate, and sees again', () => {
+    const tools = read('supabase/functions/clay/runnerTools.ts');
+    const runner = read('sdk/node/runner/clayware-runner.mjs');
+    const execute = read('supabase/functions/clay/engine/execute.ts');
+    expect(tools).toContain('name: "pc_computer"');
+    expect(runner).toContain('screenshot_jpeg');
+    expect(runner).toContain("input.action === 'drag'");
+    expect(execute).toContain('images: [{ mimeType: "image/jpeg", data: shot }]');
+  });
+
+  it('splits the cursor for independent fields', () => {
+    const runner = read('sdk/node/runner/clayware-runner.mjs');
+    expect(runner).toContain('parallelType');
+    expect(runner).toContain('clayCursors');
+    expect(runner).toContain('interleaved DOM input');
+    expect(runner).toContain(".slice(0, 12)");
+  });
+});

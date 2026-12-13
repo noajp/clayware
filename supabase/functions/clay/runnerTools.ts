@@ -51,6 +51,25 @@ export const RUNNER_TOOLS: ToolDef[] = [
     input_schema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
+    name: "pc_computer",
+    description: "ブラウザComputer Use。画面写真を見て座標で操作し、操作後の画面写真で確認する。文字で取れるページは pc_read / pc_click を先に使い、図・アイコン・canvas・配置が意味を持つ画面や文字で見つからないときに使う。まず action=screenshot で見る。座標は返る画面の width×height（通常1280×900）のピクセル。click / double_click / type / key / scroll / drag / wait の後にも新しい画面が返る。parallel_type はカーソルを分解し、items の複数入力欄へ同時に文字を入れる（同じフォームの独立した項目用。順序依存や送信は分ける）。ログイン画面は写真を返さないので pc_sign_in を使う。",
+    input_schema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["screenshot", "click", "double_click", "type", "key", "scroll", "drag", "wait", "parallel_type"] },
+        x: { type: "number" }, y: { type: "number" },
+        to_x: { type: "number" }, to_y: { type: "number" },
+        text: { type: "string" }, key: { type: "string" },
+        delta_y: { type: "number" }, seconds: { type: "number" },
+        items: {
+          type: "array", maxItems: 12,
+          items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, text: { type: "string" } }, required: ["x", "y", "text"], additionalProperties: false },
+        },
+      },
+      required: ["action"], additionalProperties: false,
+    },
+  },
+  {
     name: "pc_sign_in",
     description: "PC のブラウザで開いているページがログイン画面で止まっているときに使う。この Space に保存されたそのサイトのサインイン情報があれば、サーバーがブラウザに入力してログインを試みる。パスワードを引数に取ることは決してない（自分でパスワードを打ったり、チャットで聞いたりしない）。origin は、今いると思うサイトのアドレス（https://example.com の形、任意）。保存された情報がそのページのサイトと一致しない場合は何も入力されない。",
     input_schema: {
@@ -150,6 +169,7 @@ export function runnerStep(name: string, input: Record<string, unknown>, maskTyp
       ? `PC: 入力「${String(input.field ?? "")}」← ••••••（パスワード欄のため表示しません）`
       : `PC: 入力「${String(input.field ?? "")}」← ${String(input.text ?? "")}`;
     case "pc_back": return "PC: 戻る";
+    case "pc_computer": return `PC: Computer Use ${String(input.action ?? "")}${input.action === "parallel_type" && Array.isArray(input.items) ? `（${input.items.length}カーソル）` : ""}`;
     case "pc_sign_in": return `PC: サインイン ${String(input.origin ?? "")}`.trim();
     case "vm_shell": return `VM: $ ${String(input.command ?? "").slice(0, 200)}`;
     case "vm_write_file": return `VM: 書く ${String(input.path ?? "")}`;
