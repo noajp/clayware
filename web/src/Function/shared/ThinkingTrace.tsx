@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { AlertCircle, Bot, Check, ChevronDown, ClayMark, Search } from '@/ui/icons';
+import { AlertCircle, Check, ChevronDown, ClayMark, Search } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
@@ -121,7 +121,7 @@ function Step({ step, arriving, open, onToggle }: {
   );
 }
 
-/** Under the steps: Clay and "Thinking…" with light sweeping across it, then
+/** Under the steps: Clay's mark at work and "Thinking…" with light sweeping across it, then
  *  a check and how long it took. The ticking time is not announced. */
 function WorkingLine({ working, seconds, progress }: { working: boolean; seconds: number | null; progress?: string | null }) {
   const { t } = useI18n();
@@ -129,7 +129,7 @@ function WorkingLine({ working, seconds, progress }: { working: boolean; seconds
   return (
     <div className="flex min-h-6 items-center gap-2 text-muted-foreground">
       <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
-        {working ? <Bot size={16} className="cot-beat" /> : <Check size={14} strokeWidth={2.5} className="animate-scale-in" />}
+        {working ? <ClayMark size={16} working className="text-[var(--accent-default)]" /> : <Check size={14} strokeWidth={2.5} className="animate-scale-in" />}
       </span>
       <span role="status" className="min-w-0 truncate">
         {working ? <span className="animate-shimmer">{progress || t('Thinking…')}</span> : t('Thought for {n}s', { n: seconds! })}

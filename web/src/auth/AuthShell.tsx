@@ -1,15 +1,14 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ClayAvatar } from '@/AIP/ai/ClayAvatar';
 import { LanguageSelect } from '@/Function/i18n/LanguageSelect';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ThinkingTrace } from '@/Function/shared/ThinkingTrace';
 import { FileText, Globe, Plus } from '@/ui/icons';
 
 /** The frame of the sign-in pages: the form at the left, and at the right —
- *  where there is room for it — Clay and a conversation with her, drawn with
- *  the app's own parts. */
+ *  where there is room for it — a conversation with Clay, drawn with the
+ *  app's own parts. */
 export function AuthShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   return (
@@ -21,7 +20,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
         </header>
         <main className="flex flex-1 items-center justify-center py-12">
           <div className="w-full max-w-[360px]">
-            <div className="mb-6 lg:hidden"><ClayAvatar size="md" /></div>
             {children}
           </div>
         </main>
@@ -29,8 +27,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <aside aria-label={t('What Clay does')} className="hidden min-w-0 p-3 pl-0 lg:block">
         <div className="flex h-full flex-col items-center justify-center overflow-hidden rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface-rail)] px-10 py-12">
           <div className="w-full max-w-[460px]">
-            <div className="-ml-5 size-[148px]"><ClayAvatar size="stage" /></div>
-            <h2 className="mt-3 text-[24px] font-semibold leading-8 text-foreground">{t('Ask Clay to do the work.')}</h2>
+            <h2 className="text-[24px] font-semibold leading-8 text-foreground">{t('Ask Clay to do the work.')}</h2>
             <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t('Clay plans it and does it. Your team judges and approves.')}</p>
             <Conversation />
           </div>
@@ -47,9 +44,6 @@ function Conversation() {
     <div aria-hidden="true" inert className="mt-7 space-y-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-5 text-[13px] leading-[1.6] shadow-[var(--shadow-overlay)]">
       <div className="flex justify-end">
         <p className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[var(--surface-muted)] px-4 py-2 text-foreground">{t('What is holding up the store opening?')}</p>
-      </div>
-      <div className="flex items-center gap-2 text-[12px] font-medium text-foreground/85">
-        <ClayAvatar size="xs" /><span>{t('Clay')}</span>
       </div>
       <ThinkingTrace working={false} defaultOpen seconds={6} steps={[
         { key: 'read', primary: t('Read the Elements'), secondary: t('Store opening'), count: t('{n} rows', { n: 24 }), icon: <FileText strokeWidth={1.6} />, status: 'success' },
