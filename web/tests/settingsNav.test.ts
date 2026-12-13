@@ -71,12 +71,13 @@ describe('nav model', () => {
     for (const gone of ['phase', 'workload', 'calendar', 'connected']) expect(SETTINGS_ITEMS[gone]).toBeUndefined();
   });
 
-  it('Portfolio is one page under its own name, so its row stands without a section label', () => {
-    const strategy = SETTINGS_NAV.find((g) => g.title === 'Portfolio')!;
-    expect(strategy.items.map((i) => i.id)).toEqual(['strategy']);
-    expect(isLonePage('Portfolio')).toBe(true);
-    // A section of several pages, and one whose single page has another name, keep their label.
-    expect(isLonePage('Elements')).toBe(false);
-    expect(isLonePage('Objects')).toBe(false);
+  it('follows the Space: Personal, Action, Work, then Administration', () => {
+    expect(SETTINGS_NAV.map((g) => g.title)).toEqual(['Personal', 'Action', 'Work', 'Administration']);
+    expect(SETTINGS_NAV.find((g) => g.title === 'Action')!.items.map((i) => i.id)).toEqual(['clay', 'harnesses', 'connectors', 'automation']);
+    expect(SETTINGS_NAV.find((g) => g.title === 'Work')!.items.map((i) => i.id))
+      .toEqual(['strategy', 'objects', 'work-statuses', 'element-types', 'element-statuses', 'element-labels', 'element-templates']);
+    // A section of several pages keeps its label.
+    expect(isLonePage('Action')).toBe(false);
+    expect(isLonePage('Work')).toBe(false);
   });
 });

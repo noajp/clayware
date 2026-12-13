@@ -11,11 +11,8 @@ import { useAuthContext } from '@/providers/AuthProvider';
 import { getActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { countSpaceObjects } from '@/Function/space/data';
 import { SettingsIsland, SettingRow } from './SettingsControls';
-import { HeartbeatSettings } from './HeartbeatSettings';
 import { AiUsageSettings } from './AiUsageSettings';
 import { SpaceNounSettings } from './SpaceNounSettings';
-import { SpaceMemorySettings } from './MemorySettings';
-import { ApprovalModeSection } from '@/AIP/connectors/ApprovalModeSection';
 import { InviteUserDialog } from './InviteUserDialog';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { useScopeInvitations, useWhenInvitationsSettle } from '@/Function/membership/invitations';
@@ -288,12 +285,6 @@ export function ActivitySpaceSettings() {
       <SpaceNounSettings spaceId={active.id} nouns={active.nouns} isOwner={isOwner} onSaved={refetch} />
 
       <AiUsageSettings spaceId={active.id} isOwner={isOwner} />
-
-      <HeartbeatSettings spaceId={active.id} isOwner={isOwner} />
-
-      <SpaceMemorySettings spaceId={active.id} isOwner={isOwner} userId={user?.id ?? null} />
-
-      <ApprovalModeSection spaceId={active.id} isOwner={isOwner} />
 
       <div>
         <div className="mb-2 flex items-end justify-between">

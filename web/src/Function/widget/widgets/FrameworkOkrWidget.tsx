@@ -4,15 +4,15 @@ import { InitiativeMeasureEditor } from './InitiativeMeasureEditor';
 import { useMemo } from 'react';
 import { useStrategies } from '@/hooks/useSupabase';
 import { useInitiativeMeasures } from '@/hooks/useInitiativeMeasures';
-import { useInitiativeIntentContext } from '@/ActivitySpace/strategy/initiative/InitiativeIntent';
-import { isMeasure } from '@/ActivitySpace/strategy/initiative/initiativeMeasureModel';
+import { useInitiativeIntentContext } from '@/ActivitySpace/work/strategy/initiative/InitiativeIntent';
+import { isMeasure } from '@/ActivitySpace/work/strategy/initiative/initiativeMeasureModel';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import {
   measureStateLabel,
   targetLabel,
   formatMeasureValue,
   type Measure,
-} from '@/ActivitySpace/strategy/initiative/initiativeMeasureModel';
+} from '@/ActivitySpace/work/strategy/initiative/initiativeMeasureModel';
 import { useWidgetEmpty, useWidgetMeta } from '../WidgetFrame';
 import { objectiveTree, toMeasureInput, type Objective } from './strategyFrameworkModel';
 import type { WidgetHost } from '../types';

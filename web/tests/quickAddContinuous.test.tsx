@@ -11,7 +11,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { QuickAddElementPopup } from '@/ActivitySpace/execution/element/QuickAddElementPopup';
+import { QuickAddElementPopup } from '@/ActivitySpace/work/execution/element/QuickAddElementPopup';
 import { clearToasts, getToasts } from '@/Function/shared/toastStore';
 
 // The created toast — the only evidence a create landed, now that the popup

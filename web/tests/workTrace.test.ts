@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   splitStepTitle, traceFromRunSteps, traceHeadline, type TraceRunFacts,
 } from '@/Function/shared/workTrace';
-import { traceStepFromWorkItem } from '@/ActivitySpace/strategy/initiative/conversationModel';
+import { traceStepFromWorkItem } from '@/ActivitySpace/work/strategy/initiative/conversationModel';
 import type { AgentRunStep } from '@/types/database';
 
 const step = (partial: Partial<AgentRunStep>): AgentRunStep => ({

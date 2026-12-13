@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { descendantObjects } from '@/ActivitySpace/strategy/initiative/initiativeTree';
+import { descendantObjects } from '@/ActivitySpace/work/strategy/initiative/initiativeTree';
 
 const s = (id: string, parentIds: string[], objectIds: string[]) => ({ id, name: id.toUpperCase(), parentIds, objectIds });
 

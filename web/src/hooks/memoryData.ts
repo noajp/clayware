@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { fingerprintOf, memoryOf, topicKeyOf, type Memory } from '@/Function/settings/memoryModel';
+import { fingerprintOf, memoryOf, topicKeyOf, type Memory } from '@/Function/settings/action/memoryModel';
 
 // Memory, as the settings screens hold it: a Space's memories (read by
 // its members — RLS decides; corrected by its owner and by each

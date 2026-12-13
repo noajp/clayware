@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { statusAfterDecision } from '@/ActivitySpace/execution/element/approvalDecision';
+import { statusAfterDecision } from '@/ActivitySpace/work/execution/element/approvalDecision';
 
 describe('statusAfterDecision', () => {
   it('moves an Element in review on by the decision', () => {

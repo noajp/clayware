@@ -14,7 +14,7 @@ import {
   type PlanElement,
   type PlanWorker,
   type Proposal,
-} from '@/ActivitySpace/people/workload/workloadRebalance';
+} from '@/ActivitySpace/work/people/workload/workloadRebalance';
 
 const TODAY = '2026-10-05'; // a Monday
 

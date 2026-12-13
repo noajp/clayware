@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { DEFAULT_DECK_NAMES } from '@/ActivitySpace/artifacts/slides/kata/model/defaultName';
+import { DEFAULT_DECK_NAMES } from '@/ActivitySpace/work/artifacts/slides/kata/model/defaultName';
 import { SURFACE_TRANSLATIONS } from '@/Function/i18n/surfaceMessages';
 
 // The names are written out so the Slides store does not load every language's

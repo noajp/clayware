@@ -15,7 +15,7 @@ import {
   renameTouchedColorKeys,
   restoreColorKeys,
   type LabelUsageRow,
-} from '@/Function/settings/labelCatalog';
+} from '@/Function/settings/work/labelCatalog';
 
 // A label is not a row anywhere — it is a string inside `elements.labels`
 // plus, maybe, a key in `space_settings.label_colors`. Settings › Labels joins the

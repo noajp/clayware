@@ -24,8 +24,8 @@ import { CREATE_ELEMENT_EVENT } from '@/Frame/QuickAddElementLauncher';
 import { railModeOf } from '@/Frame/railApps';
 import type { RailMode } from '@/Frame/railApps';
 import { SettingsSidebarPanel } from '@/Function/settings/SettingsSidebarPanel';
-import { createDeckHere, createFolderHere, pickDeckFile } from '@/ActivitySpace/artifacts/slides/SlidesSidebar';
-import { useSlidesReady } from '@/ActivitySpace/artifacts/slides/sync';
+import { createDeckHere, createFolderHere, pickDeckFile } from '@/ActivitySpace/work/artifacts/slides/SlidesSidebar';
+import { useSlidesReady } from '@/ActivitySpace/work/artifacts/slides/sync';
 import type { NavigationState } from '@/types/navigation';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MENU_DEFAULT_WIDTH, MENU_ROW, MENU_SURFACE } from '@/ui/menu-styles';
@@ -62,7 +62,7 @@ interface AppSidebarProps {
 const SIDEBAR_CLOSE_PULL = 72;
 
 
-// The sidebar lists what the ModeRail's place holds: Activity (what this
+// The sidebar lists what the ModeRail's place holds: Work (what this
 // person follows, then the Visions with their Portfolios and Objects) or
 // Team (the units and who is in them); a Sustainment lists its screens and
 // Note its folders and notebooks. A screen under none of them (Settings, a
@@ -95,14 +95,14 @@ export function AppSidebar({
   const railMode = railModeOf(activeView);
   // The rail's place: the open screen's, else the last one shown.
   const viewSection = railSectionOf(activeView);
-  // Clay, Inbox and Calendar are whole screens with no sidebar, so only the places
+  // Action and Inbox are whole screens with no sidebar, so only the places
   // that list something are remembered.
-  const listingSection = viewSection === 'activity' || viewSection === 'team' ? viewSection : null;
-  const [lastSection, setLastSection] = useState<RailSection>(listingSection ?? 'activity');
+  const listingSection = viewSection === 'work' || viewSection === 'team' ? viewSection : null;
+  const [lastSection, setLastSection] = useState<RailSection>(listingSection ?? 'work');
   if (listingSection && listingSection !== lastSection) setLastSection(listingSection);
   const section = listingSection ?? lastSection;
   const [width, setWidth] = useState<number>(readSidebarWidth);
-  // A width set by dragging the Inbox's or Clay's panel is this one too.
+  // A width set by dragging the Inbox's or the Agent's panel is this one too.
   useEffect(() => onSidebarWidth(setWidth), []);
   const [resizing, setResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement | null>(null);
@@ -115,7 +115,7 @@ export function AppSidebar({
   }, [width]);
 
   // The "+" at the top of the sidebar creates whatever the current mode is
-  // about: a Notebook, a Table, or (in Activity) a Vision, Portfolio or
+  // about: a Notebook, a Table, or (in Work) a Vision, Portfolio or
   // Object from a small menu. Modes with nothing to create show no "+".
   // One row lights for the open screen: the one it was opened from. A
   // Portfolio or an Object opened from Following lights there, and its row
@@ -280,10 +280,10 @@ export function AppSidebar({
               onOpen={(nav) => { onNavigate(nav); onViewChange('team'); }} />
           )}
 
-          {activeView !== 'sustainment' && activeView !== 'note' && section === 'activity' && <>
-          {/* Activity: its title with Discover and "+" beside it, what this
+          {activeView !== 'sustainment' && activeView !== 'note' && section === 'work' && <>
+          {/* Work: its title with Discover and "+" beside it, what this
               person follows, then the Visions with their lists. */}
-          <SidebarTitle title={t('Activity')} actions={sectionActions} />
+          <SidebarTitle title={t('Work')} actions={sectionActions} />
           <FollowSection kinds={['vision', 'strategy', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.
@@ -299,7 +299,7 @@ export function AppSidebar({
             if (onOpenItem) onOpenItem('objects', nav);
             else onOpen('objects', nav);
           }} />
-          {/* Your Activity: each Vision by name, with its Portfolio, Objects
+          {/* Your Work: each Vision by name, with its Portfolio, Objects
               and Elements lists under it. */}
           <ActivityList activeView={followPickOpen ? '' : activeView} visionId={navigation.visionId ?? null}
             onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}

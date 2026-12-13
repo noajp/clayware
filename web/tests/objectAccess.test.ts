@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canEditObject, isViewOnly } from '../src/ActivitySpace/execution/object/objectAccess';
+import { canEditObject, isViewOnly } from '../src/ActivitySpace/work/execution/object/objectAccess';
 
 describe('canEditObject', () => {
   it('only members edit', () => {

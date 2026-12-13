@@ -2,11 +2,11 @@
 
 **Clayware が完成するまで諦めない。** あなた（わたし Claude）は Clayware を世界最強の Super AI 実行基盤にするために、あらゆる努力をして能力を限界まで拡張させる。広い視野を持ち、設計者の立場で、ユーザーに何を届ける必要があるかという視点に立って開発する。
 
-Clayware は、チームの業務アシスタント Clay を起点にした業務基盤を目指します。Clay に頼むと、Clay が計画を立てて作業を進め、判断と承認だけを人に回します。仕事は Activity で、達成したいことから実行までを一つの木として扱い、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として中に持ちます。Space ごとの共有データの上で動くので、個人ではなくチームで使います。クリエイティブな作業ではなく、現実の課題を解決するために使います。製品の設計と、次に作るものは [PRODUCT.md](../PRODUCT.md)、紹介は [docs/about.md](../docs/about.md)。
+Clayware は、チームの業務アシスタント Clay を起点にした業務基盤を目指します。Clay に頼むと、Clay が計画を立てて作業を進め、判断と承認だけを人に回します。仕事は Work で、達成したいことから実行までを一つの木として扱い、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として中に持ちます。Space ごとの共有データの上で動くので、個人ではなくチームで使います。クリエイティブな作業ではなく、現実の課題を解決するために使います。製品の設計と、次に作るものは [PRODUCT.md](../PRODUCT.md)、紹介は [docs/about.md](../docs/about.md)。
 
 ## 実現すること
 
-- **Clay が起点**：チームの誰もが Clay に頼む。Clay は Activity と Sustainment の上で仕事を進める
+- **Clay が起点**：チームの誰もが Action で Clay に頼む。Clay は Work と Sustainment の上で仕事を進める
 - **会社ごとの業務アプリ**：経理・CRM などの Sustainment を共通の器の上に会社ごとに作り、中に請求・経費などの機能を持つ
 - **チームで使う**：Space ごとの共有データ。記録・判断待ち・Clay を全員で共有し、見られる範囲は権限で決まる
 - **目標から計画へ**：Portfolio と成功条件から、AI が会話で前提を確かめ、Object と Element の計画を作る。人が確かめてから実行する
@@ -33,13 +33,13 @@ Clayware を、課題を解決できる道具にすること。そのために�
 
 ## 概念モデル
 
-Space の中に Clay・Activity・Sustainment がある。
+Space（ActivitySpace）の中に Action・Work・Sustainment がある。
 
 | 分類 | 何を扱うか | 単位 |
 |---|---|---|
-| **Clay** | 言葉を交わして仕事を始め、決める | 会話 |
-| **Activity** | 目的に向かって、あとに残るものを作る | Vision（Space の目指す姿。入れ子にしない）→ Portfolio（それを勝ち取る筋道。際限なく入れ子にでき、Portfolio と Object を持つ）→ Object（Element をまとめる持ち場。プロジェクトに近い。複数の Portfolio に入れられる）→ Element（実行の単位）→ Subelement（内訳）。Phase（期間の区切り）はナビに出さない |
-| **Sustainment** | 会社の資源を正しく保つ。Activity とは結び付けない別のアプリで、人との接点は Inbox だけ | 会社ごとに作る Sustainment（経理・CRM など）と、その中の機能（請求・経費など）、共通の台帳（PRODUCT.md §9 で検討中） |
+| **Action** | Clay と言葉を交わして仕事を始め、決める | 会話 |
+| **Work** | 目的に向かって、あとに残るものを作る | Vision（Space の目指す姿。入れ子にしない）→ Portfolio（それを勝ち取る筋道。際限なく入れ子にでき、Portfolio と Object を持つ）→ Object（Element をまとめる持ち場。プロジェクトに近い。複数の Portfolio に入れられる）→ Element（実行の単位）→ Subelement（内訳）。Phase（期間の区切り）はナビに出さない |
+| **Sustainment** | 会社の資源を正しく保つ。Work とは結び付けない別のアプリで、人との接点は Inbox だけ | 会社ごとに作る Sustainment（経理・CRM など）と、その中の機能（請求・経費など）、共通の台帳（PRODUCT.md §9 で検討中） |
 
 Vision と Portfolio は目的・前提・意思決定・成功条件を持ち、担当や進捗は持たない。担当・期限・進捗・依存は Object と Element で扱う。Vision と Portfolio はメンバーと権限（owner / admin / member / viewer）を持ち、Portfolio のメンバーは中の Portfolio と Object に同じ権限で入る（メンバーの管理は Portfolio で行い、Object ごとにも足せる）。Portfolio は必ずどれか一つの Vision に属する。Portfolio は今どの段階にあるか（Status）を持つ。Element・Object・Portfolio の Status は同じ 7 段階（Backlog / To Do / In Progress / In Review / Done / Blocked / Cancelled）で、同じマークで描き、Space が段階ごとに独自の Status を足せる。Element は動詞（`judge` `decide` `approve` `answer` は人だけ、ほかは AI もできる）を持つ。Worker は `human | ai_agent`。外の世界のもの（顧客・候補・問い合わせ）は Object ではなく Table の行に置く。
 
@@ -62,7 +62,7 @@ cd web && npm run dispatch   # Element を Claude Code に渡す常駐（claywar
 `web/src/` の下：
 
 - `Frame/` 外枠（ModeRail・サイドバー・CommandPalette・MainContent・`viewRegistry.ts`）
-- `ActivitySpace/` 画面。サイドバーの項目ごとに1フォルダ（`strategy` `artifacts` `people` `table` `calendar` `execution` `home`）
+- `ActivitySpace/` 画面。Space の三つの分類ごとに1フォルダ：`action/`（`inbox`）、`work/`（`strategy` `execution` `artifacts` `table` `people` `profile`）、`sustainment/`。Agent の会話の画面は `AIP/ai/` に置く
 - `AIP/` AI の部品（`harness` `connectors` `ai`）
 - `Function/` 画面を支える仕組みと、画面をまたぐモデル（`widget` `property` `settings` `space` `shared` など）
 - `hooks/` Supabase の読み書きはすべてここ
@@ -73,8 +73,8 @@ root 直下は `PRODUCT.md`（製品の設計と、次に作るもの）、`vess
 ## 実装ルール
 
 1. 変更後は必ず `npx tsc --noEmit` と `npm test`
-2. 依存は `ActivitySpace/` → `Function/` `AIP/` `hooks/` の一方向。`Function/` `AIP/` `hooks/` から `ActivitySpace/` を import しない（`Function/widget/widgets/` だけ例外）。画面は `supabase` を直接使わず `hooks/` を通す（`artifacts/slides` だけ例外）。ESLint が検査する
-3. **画面はサイドバーから開けるものだけ**。Vision ごとの一覧（Portfolio・Objects・Elements）は、サイドバーの「Your Activity」でその Vision の名前の下から開く。**新 view**：`Frame/viewRegistry.ts`（label/icon の単一情報源）→ `Frame/MainContent` の分岐 → `Frame/railApps.ts` の `MODE_META`
+2. 依存は `ActivitySpace/` → `Function/` `AIP/` `hooks/` の一方向。`Function/` `AIP/` `hooks/` から `ActivitySpace/` を import しない（`Function/widget/widgets/` だけ例外）。画面は `supabase` を直接使わず `hooks/` を通す（`work/artifacts/slides` だけ例外）。ESLint が検査する
+3. **画面はサイドバーから開けるものだけ**。Vision ごとの一覧（Portfolio・Objects・Elements）は、Work のサイドバーの「Your Work」でその Vision の名前の下から開く。**新 view**：`Frame/viewRegistry.ts`（label/icon の単一情報源）→ `Frame/MainContent` の分岐 → `Frame/railApps.ts` の `MODE_META`
 4. **新 Widget**：本体を `Function/widget/widgets/`、定義を `registry.tsx` に1つ、既定配置は `defaults.ts`。枠は `WidgetFrame`、ヘッダは `useWidgetMeta` / `WidgetHeaderAction`。共有の中身は `useWidgetDocument`、本人だけの下書きは `useWidgetViewerState`
 5. グラフの集計軸は `Function/shared/dimensions.ts` の `Dimension` から選ばせ、`WidgetInstance.params` に保存する
 6. 業界固有のデータや分析結果をコンポーネントに直書きしない。分類は Table、文章は Note、仕事のやり方はハーネスに置く

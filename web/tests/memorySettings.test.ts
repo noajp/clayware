@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { fingerprintOf as webFingerprintOf } from '@/Function/settings/memoryModel';
+import { fingerprintOf as webFingerprintOf } from '@/Function/settings/action/memoryModel';
 
 // The settings side of Memory (PR4): the web twin's fingerprint must
 // agree with the engine's — a memory shared into a Space is

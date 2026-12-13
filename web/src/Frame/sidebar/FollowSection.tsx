@@ -9,7 +9,7 @@ import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { useFollows, type FollowKind, type Followed } from '@/hooks/followData';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 
-/** "Following ▾", in Activity's sidebar: what this person follows (the
+/** "Following ▾", in Work's sidebar: what this person follows (the
  *  check beside a page's "…"), of the kinds given; each opens where it lives.
  *  Absent until they follow something. */
 export function FollowSection({ kinds, activeId, onOpen }: {

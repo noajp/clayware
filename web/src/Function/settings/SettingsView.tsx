@@ -7,8 +7,8 @@ import { Check } from '@/ui/icons';
 import { ProfileSettings } from './ProfileSettings';
 import { AccountSettings } from './AccountSettings';
 import { CHART_PALETTES } from '@/Function/shared/chartPalette';
-import { TypeSettings } from './TypeSettings';
-import { StatusSettings } from './StatusSettings';
+import { TypeSettings } from './work/TypeSettings';
+import { StatusSettings } from './work/StatusSettings';
 import { getCachedChartPalette, getCachedMilestoneColor, setCachedChartPalette, setCachedMilestoneColor, usePreference } from './preferencesStore';
 import { MILESTONE_COLORS } from '@/Function/shared/milestoneColor';
 import { ProgressDiamond } from '@/Function/shared/MilestoneDiamond';
@@ -19,12 +19,13 @@ import { TeamSettings } from './TeamSettings';
 import { ActivitySpaceSettings } from './ActivitySpaceSettings';
 import { MemberSettings } from './MemberSettings';
 import { NotificationSettings } from './NotificationSettings';
-import { LabelSettings } from './LabelSettings';
-import { ElementTemplateSettings } from './ElementTemplateSettings';
+import { LabelSettings } from './work/LabelSettings';
+import { ElementTemplateSettings } from './work/ElementTemplateSettings';
 import { ConnectorsSettings } from '@/AIP/connectors/IntegrationsSettings';
 import { ClaywareConnectPanel } from '@/AIP/connectors/ClaywareConnectPanel';
 import { AssetRelayPanel } from '@/AIP/connectors/AssetRelayPanel';
 import { HarnessesPanel } from '@/AIP/harness/HarnessesPanel';
+import { ClaySettings } from './action/ClaySettings';
 import {
   SETTINGS_NAV, SETTINGS_ITEMS,
   useActiveSettingsSection, useSettingsRevealNonce,
@@ -35,7 +36,7 @@ import { useUserPreferences, type UserPreferences } from './useUserPreferences';
 import { LanguageSelect } from '@/Function/i18n/LanguageSelect';
 import { SettingsIsland, SettingRow, SelectRow, SegmentedRow, SegmentedControl, ToggleRow } from './SettingsControls';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { StrategySettings } from './StrategySettings';
+import { StrategySettings } from './work/StrategySettings';
 import { PlanSettings } from './PlanSettings';
 
 // =============================================================
@@ -54,6 +55,7 @@ import { PlanSettings } from './PlanSettings';
  *  of their own. */
 const AREA_DESCRIPTIONS: Record<string, string> = {
   preferences: 'Language, appearance, and defaults for how Clayware works for you.',
+  clay: 'How Clay works in this Space: when it wakes by itself, what it remembers, and which of its moves wait for a person.',
   harnesses: 'How AI carries out a kind of work: the goal, the steps, where it stops and asks, the shape of the result and the connectors it uses.',
   connectors: 'The outside services AI can use when it works in this Space.',
   automation: 'The work that runs by itself — open one to see and change its flow.',
@@ -85,6 +87,7 @@ export function SettingsView() {
       case 'objects': return <TypeSettings kind="object" />;
       case 'work-statuses': return <StatusSettings scope="work" />;
       case 'element-statuses': return <StatusSettings scope="element" />;
+      case 'clay': return <ClaySettings />;
       case 'harnesses': return <HarnessesPanel />;
       case 'connectors': return <ConnectorsSettings />;
       case 'automation': return <AutomationSettings />;

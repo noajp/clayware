@@ -1,9 +1,9 @@
-// The Activity sidebar's tree, kept pure so its rules are testable: the
+// The Work sidebar's tree, kept pure so its rules are testable: the
 // Space's Visions, each with its Portfolios (nested, as the Portfolio screen
 // nests them), each with the Objects it holds — and then every Object no
 // Portfolio holds. An Object may sit in several Portfolios and shows in each.
 
-import { buildInitiativeTree, type InitiativeMember, type InitiativeNode } from '@/ActivitySpace/strategy/initiative/initiativeTree';
+import { buildInitiativeTree, type InitiativeMember, type InitiativeNode } from '@/ActivitySpace/work/strategy/initiative/initiativeTree';
 
 export interface TreeObject { id: string; name: string; activity_space_id?: string | null; order_index?: number | null }
 export interface TreePortfolio extends InitiativeMember { vision_id?: string | null }

@@ -3,9 +3,9 @@
 import { railModeOf } from '@/Frame/railApps';
 import { PanelBody } from '@/Function/shared/PanelLayout';
 import { AiSidebar } from '@/AIP/ai/AiSidebar';
-import { SlidesSidebar } from '@/ActivitySpace/artifacts/slides/SlidesSidebar';
-import { InboxList } from '@/ActivitySpace/home/InboxList';
-import { useInbox } from '@/ActivitySpace/home/useInbox';
+import { SlidesSidebar } from '@/ActivitySpace/work/artifacts/slides/SlidesSidebar';
+import { InboxList } from '@/ActivitySpace/action/inbox/InboxList';
+import { useInbox } from '@/ActivitySpace/action/inbox/useInbox';
 import type { NavigationState } from '@/types/navigation';
 import { ButtonAppearanceProvider } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { linkObjectToStrategy, useStrategies, useStrategiesInSpace } from '@/hooks/useSupabase';
-import { StrategyIntentBody } from '@/ActivitySpace/execution/object/overview/StrategyIntentBody';
+import { StrategyIntentBody } from '@/ActivitySpace/work/execution/object/overview/StrategyIntentBody';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { formatError } from '@/Function/shared/formatError';
 import type { WidgetHost } from '../types';

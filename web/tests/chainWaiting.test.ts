@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { waitingReason, waitingReasonsByElement } from '@/ActivitySpace/execution/chain/waiting';
-import { buildFleet, type ActionState, type MissionRunRow } from '@/ActivitySpace/strategy/initiative/mission/missionModel';
+import { waitingReason, waitingReasonsByElement } from '@/ActivitySpace/work/execution/chain/waiting';
+import { buildFleet, type ActionState, type MissionRunRow } from '@/ActivitySpace/work/strategy/initiative/mission/missionModel';
 import type { ElementAction } from '@/Function/shared/elementActionKinds';
 import type { ProposedReading } from '@/Function/audit/auditModel';
 

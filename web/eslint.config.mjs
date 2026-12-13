@@ -27,7 +27,7 @@ const eslintConfig = defineConfig([
   // one's options, so Function/'s UI states both of its restrictions at once.
   {
     files: ["src/ActivitySpace/**/*.{ts,tsx}", "src/Frame/**/*.tsx", "src/Function/widget/widgets/**/*.tsx"],
-    ignores: ["src/ActivitySpace/artifacts/slides/**"],
+    ignores: ["src/ActivitySpace/work/artifacts/slides/**"],
     rules: {
       "no-restricted-imports": ["error", { patterns: [NO_DIRECT_QUERY] }],
     },

@@ -15,7 +15,7 @@ import { SpaceSwitcher } from '@/Function/space/SpaceSwitcher';
 
 
 // The Settings navigation rendered INSIDE the AppSidebar (it replaces the
-// Activity Space tree while Settings mode is active). One row is one page;
+// place's own list while Settings mode is active). One row is one page;
 // a section that is a single page under its own name shows the row alone.
 export function SettingsSidebarPanel() {
   const { t } = useI18n();

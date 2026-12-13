@@ -22,13 +22,13 @@ import { isItemScreen, newTab, openScreen } from '@/Frame/tabState';
 import { navigationAfterSpaceChange, navigationForView } from '@/Frame/navigationState';
 import type { NavigationState } from '@/types/navigation';
 import { createObject, createActivitySpace, useActivitySpaces, fetchAllWorkers, type Worker } from '@/hooks/useSupabase';
-import { QuickAddObjectPopup } from '@/ActivitySpace/execution/object/QuickAddObjectPopup';
+import { QuickAddObjectPopup } from '@/ActivitySpace/work/execution/object/QuickAddObjectPopup';
 import { addToNew, placeNewObject } from '@/hooks/newWork';
 import { placeArtifacts } from '@/hooks/artifactLinkData';
-import { QuickAddNotebookPopup } from '@/ActivitySpace/artifacts/notebook/QuickAddNotebookPopup';
-import { QuickAddVisionPopup } from '@/ActivitySpace/strategy/vision/QuickAddVisionPopup';
+import { QuickAddNotebookPopup } from '@/ActivitySpace/work/artifacts/notebook/QuickAddNotebookPopup';
+import { QuickAddVisionPopup } from '@/ActivitySpace/work/strategy/vision/QuickAddVisionPopup';
 import { createVision } from '@/hooks/visionData';
-import { placeNewNotebook, seedNotebook, setNextNotebookFolder } from '@/ActivitySpace/artifacts/notebook/notebookActions';
+import { placeNewNotebook, seedNotebook, setNextNotebookFolder } from '@/ActivitySpace/work/artifacts/notebook/notebookActions';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useActiveSpaceId, setActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -481,12 +481,12 @@ function WorkspaceContent({
     updateTab(tab.id, { activeView: view, navigation: { ...tab.navigation, ...nav } });
   };
 
-  // Where this person last was in Activity, for the rail to come back to:
-  // only what Activity's own screens show, in this Space.
+  // Where this person last was in Work, for the rail to come back to:
+  // only what Work's own screens show, in this Space.
   const { data: visions } = useVisions();
   const lastActivityScreen = useRef<{ spaceId: string | null; view: string; navigation: Partial<NavigationState> } | null>(null);
   useEffect(() => {
-    if (railSectionOf(activeTab.activeView) !== 'activity') return;
+    if (railSectionOf(activeTab.activeView) !== 'work') return;
     const { visionId, strategyId, objectId, elementId } = activeTab.navigation;
     lastActivityScreen.current = {
       spaceId: activeSpaceId, view: activeTab.activeView,
@@ -497,19 +497,19 @@ function WorkspaceContent({
   // The ModeRail: a place opens on its first screen; the place already open
   // keeps whatever is open in it. Unlike a sidebar row it leaves the phone's
   // drawer open, so the place's list can be chosen from next.
-  // Clay (the Agent's chat) and Inbox are whole screens: their own list
+  // Action (the Agent's chat) and Inbox are whole screens: their own list
   // stands where the sidebar would. My profile lists nothing to pick
   // from, so it takes the whole width too.
   // The Sustainment console lists the vessel's parts on its own left.
   const sidebarless = SIDEBARLESS_VIEWS.has(activeTab.activeView);
   const handleRailSelect = (section: RailSection) => {
-    // Clay opens the Agent's chat in one press, even from its own place
+    // Action opens the Agent's chat in one press, even from its own place
     // (Inbox, My profile).
-    if (section === 'assistant') { if (activeTab.activeView !== 'ai') setActiveView('ai'); return; }
+    if (section === 'action') { if (activeTab.activeView !== 'ai') setActiveView('ai'); return; }
     if (section === 'inbox') { if (activeTab.activeView !== 'inbox') setActiveView('inbox'); return; }
     if (section === 'note') { if (activeTab.activeView !== 'note') setActiveView('note'); return; }
     if (railSectionOf(activeTab.activeView) === section) return;
-    if (section === 'activity') {
+    if (section === 'work') {
       // The first time: the first Vision.
       const last = lastActivityScreen.current;
       if (last && last.spaceId === activeSpaceId) openInTab(last.view, last.navigation);

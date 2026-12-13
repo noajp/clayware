@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { topicKeyOf as webTopicKeyOf } from '@/Function/settings/memoryModel';
+import { topicKeyOf as webTopicKeyOf } from '@/Function/settings/action/memoryModel';
 
 // Memory's store discipline (_shared/memoryStore.ts): the topic key
 // that makes one fact one memory, the fingerprint that makes a
