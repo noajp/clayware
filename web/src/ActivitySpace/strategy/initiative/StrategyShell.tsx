@@ -16,7 +16,7 @@ import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
-import { DetailPage, PageHead, PageSection } from '@/Function/shared/PageHead';
+import { DetailPage, PAGE_FRAME, PageHead, PageSection } from '@/Function/shared/PageHead';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { InitiativeActionsButton } from './InitiativeMenu';
@@ -101,9 +101,12 @@ const BOARD_ZONES: Zone[] = ['band', 'main', 'rail'];
 
 /** A Portfolio's views: what it is, and how its work — its own and its
  *  descendants' — is going. */
-type StrategyTab = 'overview' | 'chain' | 'timeline';
+type StrategyTab = 'overview' | 'portfolios' | 'objects' | 'chain' | 'timeline';
+/** Portfolios and Objects are tabs only while the Portfolio holds some. */
 const STRATEGY_TABS: readonly { id: StrategyTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'portfolios', label: 'Portfolios' },
+  { id: 'objects', label: 'Objects' },
   { id: 'chain', label: 'Board' },
   { id: 'timeline', label: 'Timeline' },
 ];
@@ -140,9 +143,10 @@ function InitiativeBoard({ surface, defaults, subjectId, host, zones, children }
 
 // =============================================================
 // StrategyShell — a Portfolio's page (code keeps the `strategy` naming —
-// table, hooks, view id), in three tabs: Overview (title, description, files,
-// Objects, sub Portfolios, what the work produced, the discussion, and the
-// Properties island), Board (the work of this Portfolio and every Portfolio
+// table, hooks, view id), in tabs: Overview (title, description, files, what
+// the work produced, the discussion, and the Properties island), Portfolios
+// and Objects (the ones inside it — each a tab only while there are some),
+// Board (the work of this Portfolio and every Portfolio
 // under it, in columns by where it stands, each card naming the Portfolio it
 // came by, and the Planner's draft in the first), and Timeline (its Objects as
 // bars over time). The sidebar lists the Portfolios; there is no list screen.
@@ -441,8 +445,6 @@ function StrategyDetailView({
   // The page "…" lists the sections, to show one hidden from its own "…".
   const sectionItems = useSectionItems('portfolio', [
     { id: 'portfolio-artifacts', label: t('Artifacts') },
-    { id: 'portfolio-portfolios', label: t('Portfolios') },
-    { id: 'portfolio-domains-objects', label: t('Objects') },
   ]);
   // What the "Add Portfolios" card lists. strategy_children's INSERT policy
   // needs the caller to be able to edit the child as well as the parent, so a
@@ -594,6 +596,84 @@ function StrategyDetailView({
     onSaved();
   };
 
+  // The Portfolios inside this one, and the Objects that carry it: each
+  // a tab of its own, shown while there is something in it.
+  const portfoliosSection = (
+    <ConceptSection page="portfolio" id="portfolio-portfolios" hideable={false} title={t('Portfolios')} count={childStrategies.length}
+      columns={[{ key: 'owner', label: t('Owner'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
+      addLabel={t('Add Portfolios')} onAdd={canEdit ? () => openPanel('portfolios') : undefined}
+      empty={childStrategies.length === 0}>
+      {(shows) => childStrategies.map((child) => (
+        <PortfolioRow key={child.id} portfolio={child} objects={allObjects} shows={shows}
+          owner={child.created_by ? byUser.get(child.created_by) : undefined}
+          onOpen={() => onOpenStrategy(child.id)}
+          actions={canEdit ? (
+            <ContentRowAction label={t('Remove {name} from this Portfolio', { name: child.name })} onClick={() => void toggleChild(child.id)}>
+              <X size={12} />
+            </ContentRowAction>
+          ) : undefined} />
+      ))}
+    </ConceptSection>
+  );
+  const objectsSection = (
+    <ConceptSection page="portfolio" id="portfolio-domains-objects" hideable={false} title={t('Objects')} count={selectedIds.size}
+      columns={[{ key: 'type', label: t('Type'), cell: SECTION_CELL.type, inset: true }, { key: 'due', label: t('Due date'), cell: SECTION_CELL.due, inset: true }, { key: 'lead', label: t('Lead'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
+      addLabel={t('Add Objects')} onAdd={canEdit ? () => openPanel('objects') : undefined}
+      empty={selectedIds.size === 0}>
+      {(shows) => <>
+        {Array.from(selectedIds).map((id) => {
+          const obj = allObjects.find((o) => o.id === id);
+          if (!obj) return null;
+          const progress = completionOf(obj.elements ?? []).pct;
+          const editable = canEditObject(myObjects, obj.id);
+          const canTypes = editable && canAddType;
+          const why = editable ? undefined : t('Only members of this Object can change it');
+          return (
+            <div key={id}
+              onClick={() => onOpenObject?.(obj.id)}
+              // min-h locks the row against the Lead avatar's async
+              // image swap (Fallback initial -> loaded photo mounts a
+              // fraction of a px taller and visibly nudged the row).
+              // Its columns are SECTION_CELL's, shared with the header
+              // and the Portfolios above, so they line up.
+              className={`@container flex items-center gap-2 px-2 py-1 min-h-[2.375rem] rounded-md hover:bg-muted/40 transition-colors ${onOpenObject ? 'cursor-pointer' : ''}`}
+            >
+              <span className="flex w-4 shrink-0 items-center justify-center">
+                <ItemIcon icon={obj.icon} color={obj.color} size={16} className="text-muted-foreground" fallback={<ObjectIcon size={16} />} />
+              </span>
+              {onOpenObject
+                ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className={SECTION_NAME}>{obj.name}</button>
+                : <span className={SECTION_NAME}>{obj.name}</span>}
+              {/* The cells already draw read-only when handed no handler;
+                  membership decides whether they get one. */}
+              {shows('type') && <div className={SECTION_CELL.type} title={why} onClick={(e) => e.stopPropagation()}>
+                <TypeCell
+                  value={obj.type ?? null}
+                  types={objectTypes}
+                  onChange={editable ? (type) => handleObjectUpdate(obj.id, { type }) : undefined}
+                  onAddType={canTypes ? handleAddType : undefined}
+                />
+              </div>}
+              {shows('due') && <div className={SECTION_CELL.due} title={why} onClick={(e) => e.stopPropagation()}>
+                <DueDateCell obj={obj} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
+              </div>}
+              {shows('lead') && <div className={SECTION_CELL.person} title={why} onClick={(e) => e.stopPropagation()}>
+                <LeadCell obj={obj} workers={workers} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
+              </div>}
+              {shows('progress') && <div className={`${SECTION_CELL.progress} flex items-center gap-1.5`}>
+                <ProgressBelt value={progress} className="flex-1" />
+                <span className="text-[11px] text-muted-foreground w-7 text-right tabular-nums shrink-0">{progress}%</span>
+              </div>}
+            </div>
+          );
+        })}
+      </>}
+    </ConceptSection>
+  );
+  const tabs = STRATEGY_TABS.filter((x) => (x.id !== 'portfolios' || childStrategies.length > 0) && (x.id !== 'objects' || selectedIds.size > 0));
+  // A remembered tab that has emptied falls back to the Overview.
+  const shownTab: StrategyTab = tabs.some((x) => x.id === tab) ? tab : 'overview';
+
   return (
     <>
     {panel === 'objects' && (
@@ -661,8 +741,8 @@ function StrategyDetailView({
         } />
 
 
-      <ViewTabs tabs={STRATEGY_TABS} active={tab} onSelect={setTab} label={t('Portfolio views')}
-        actions={tab === 'chain' ? (
+      <ViewTabs tabs={tabs} active={shownTab} onSelect={setTab} label={t('Portfolio views')}
+        actions={shownTab === 'chain' ? (
           <BoardOrientationToggle orientation={boardOrientation} onChange={setBoardOrientation} />
         ) : undefined} />
 
@@ -670,7 +750,11 @@ function StrategyDetailView({
         {/* The Intent read is mounted here, above both tabs, because the
             sections that use it must share one — see InitiativeIntent. */}
         <InitiativeIntentProvider key={strategy.id} initiativeId={strategy.id} initiativeName={strategy.name} createdBy={strategy.created_by}>
-        {tab === 'chain' ? (
+        {shownTab === 'portfolios' ? (
+          <div className={PAGE_FRAME}>{portfoliosSection}</div>
+        ) : shownTab === 'objects' ? (
+          <div className={PAGE_FRAME}>{objectsSection}</div>
+        ) : shownTab === 'chain' ? (
           // The chain tab is a bounded column, not a scrolling page: the
           // conversation (when open) and the mission's controls take their
           // height, and the board fills the rest, scrolling inside its
@@ -692,7 +776,7 @@ function StrategyDetailView({
             )}
             <InitiativeMission {...missionProps} objects={boardObjects} via={descendantHolders} />
           </div>
-        ) : tab === 'timeline' ? (
+        ) : shownTab === 'timeline' ? (
           // Its Objects — its own and those of the Portfolios under it, as
           // on the Board — as bars over time, their dependencies drawn
           // between them; the timeline fills the tab, opens by week so each
@@ -764,84 +848,14 @@ function StrategyDetailView({
             </div>
           )}
 
-          {/* The document, read top to bottom: its Sub Portfolios, the Objects
-              that carry it, what the work produced, then the discussion.
-              The work as it runs is on the Execution Chain. */}
+          {/* The document, read top to bottom: what the work produced, then
+              the discussion. Its Portfolios and Objects have tabs of their own;
+              the work as it runs is on the Board. */}
 
               {/* What the work under these Objects has shipped as code, read
                   against this Portfolio's intent. */}
               <InitiativeCodeChanges objects={allObjects.filter((o) => selectedIds.has(o.id))} />
               <ArtifactsSection subject={{ kind: 'strategy', id: strategy.id }} canAdd={canEdit} />
-              {/* The Portfolios inside this one: each row opens its own page. */}
-              <ConceptSection page="portfolio" id="portfolio-portfolios" title={t('Portfolios')} count={childStrategies.length}
-                columns={[{ key: 'owner', label: t('Owner'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
-                addLabel={t('Add Portfolios')} onAdd={canEdit ? () => openPanel('portfolios') : undefined}
-                empty={childStrategies.length === 0}>
-                {(shows) => childStrategies.map((child) => (
-                  <PortfolioRow key={child.id} portfolio={child} objects={allObjects} shows={shows}
-                    owner={child.created_by ? byUser.get(child.created_by) : undefined}
-                    onOpen={() => onOpenStrategy(child.id)}
-                    actions={canEdit ? (
-                      <ContentRowAction label={t('Remove {name} from this Portfolio', { name: child.name })} onClick={() => void toggleChild(child.id)}>
-                        <X size={12} />
-                      </ContentRowAction>
-                    ) : undefined} />
-                ))}
-              </ConceptSection>
-              {/* The Objects that carry it; each opens its own page, "+" adds one. */}
-              <ConceptSection page="portfolio" id="portfolio-domains-objects" title={t('Objects')} count={selectedIds.size}
-                columns={[{ key: 'type', label: t('Type'), cell: SECTION_CELL.type, inset: true }, { key: 'due', label: t('Due date'), cell: SECTION_CELL.due, inset: true }, { key: 'lead', label: t('Lead'), cell: SECTION_CELL.person, inset: true }, { key: 'progress', label: t('Progress'), cell: SECTION_CELL.progress }]}
-                addLabel={t('Add Objects')} onAdd={canEdit ? () => openPanel('objects') : undefined}
-                empty={selectedIds.size === 0}>
-                {(shows) => <>
-                  {Array.from(selectedIds).map((id) => {
-                    const obj = allObjects.find((o) => o.id === id);
-                    if (!obj) return null;
-                    const progress = completionOf(obj.elements ?? []).pct;
-                    const editable = canEditObject(myObjects, obj.id);
-                    const canTypes = editable && canAddType;
-                    const why = editable ? undefined : t('Only members of this Object can change it');
-                    return (
-                      <div key={id}
-                        onClick={() => onOpenObject?.(obj.id)}
-                        // min-h locks the row against the Lead avatar's async
-                        // image swap (Fallback initial -> loaded photo mounts a
-                        // fraction of a px taller and visibly nudged the row).
-                        // Its columns are SECTION_CELL's, shared with the header
-                        // and the Portfolios above, so they line up.
-                        className={`@container flex items-center gap-2 px-2 py-1 min-h-[2.375rem] rounded-md hover:bg-muted/40 transition-colors ${onOpenObject ? 'cursor-pointer' : ''}`}
-                      >
-                        <span className="flex w-4 shrink-0 items-center justify-center">
-                          <ItemIcon icon={obj.icon} color={obj.color} size={16} className="text-muted-foreground" fallback={<ObjectIcon size={16} />} />
-                        </span>
-                        {onOpenObject
-                          ? <button type="button" onClick={(e) => { e.stopPropagation(); onOpenObject(obj.id); }} className={SECTION_NAME}>{obj.name}</button>
-                          : <span className={SECTION_NAME}>{obj.name}</span>}
-                        {/* The cells already draw read-only when handed no handler;
-                            membership decides whether they get one. */}
-                        {shows('type') && <div className={SECTION_CELL.type} title={why} onClick={(e) => e.stopPropagation()}>
-                          <TypeCell
-                            value={obj.type ?? null}
-                            types={objectTypes}
-                            onChange={editable ? (type) => handleObjectUpdate(obj.id, { type }) : undefined}
-                            onAddType={canTypes ? handleAddType : undefined}
-                          />
-                        </div>}
-                        {shows('due') && <div className={SECTION_CELL.due} title={why} onClick={(e) => e.stopPropagation()}>
-                          <DueDateCell obj={obj} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
-                        </div>}
-                        {shows('lead') && <div className={SECTION_CELL.person} title={why} onClick={(e) => e.stopPropagation()}>
-                          <LeadCell obj={obj} workers={workers} onObjectUpdate={editable ? handleObjectUpdate : undefined} />
-                        </div>}
-                        {shows('progress') && <div className={`${SECTION_CELL.progress} flex items-center gap-1.5`}>
-                          <ProgressBelt value={progress} className="flex-1" />
-                          <span className="text-[11px] text-muted-foreground w-7 text-right tabular-nums shrink-0">{progress}%</span>
-                        </div>}
-                      </div>
-                    );
-                  })}
-                </>}
-              </ConceptSection>
               <WidgetZone zone="main" columns={1} />
               {/* The discussion — last, because it grows. */}
               <PageSection title={t('Updates')}>

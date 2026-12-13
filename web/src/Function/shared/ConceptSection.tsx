@@ -63,7 +63,7 @@ function readHidden(id: string, fallback: readonly string[]): Set<string> {
 }
 
 export function ConceptSection({
-  page, id, title, count, columns = [], defaultHidden = [], addLabel, onAdd, addMenu, addAnchor, empty, children,
+  page, id, title, count, columns = [], defaultHidden = [], addLabel, onAdd, addMenu, addAnchor, empty, hideable = true, children,
 }: {
   /** The kind of page it is on ("vision", "portfolio"): hiding a section
    *  hides it on every page of that kind. */
@@ -85,6 +85,9 @@ export function ConceptSection({
   addAnchor?: ReactNode;
   /** Nothing is in it yet: no rows, and no "Display". */
   empty: boolean;
+  /** False where the section is the whole of a tab: it cannot be hidden
+   *  (the tab would be left blank), so it has no "…". */
+  hideable?: boolean;
   /** The rows, told which columns to show. */
   children: (shows: (column: string) => boolean) => ReactNode;
 }) {
@@ -99,7 +102,7 @@ export function ConceptSection({
   });
   const canAdd = !!onAdd || !!addMenu;
   const visibility = useHiddenSections(page);
-  if (visibility.isHidden(id)) return null;
+  if (hideable && visibility.isHidden(id)) return null;
 
   const addTrigger = (button: ReactNode) => addMenu ? (
     <DropdownMenu>
@@ -141,19 +144,21 @@ export function ConceptSection({
               <Plus size={14} />
             </button>,
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={t('{name} actions', { name: title })} title={t('More')} className={MORE_BUTTON}>
-                <MoreHorizontal size={14} />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => visibility.toggle(id)}>
-                <MenuIcon name="hide" />
-                {t('Hide section')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {hideable && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label={t('{name} actions', { name: title })} title={t('More')} className={MORE_BUTTON}>
+                  <MoreHorizontal size={14} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => visibility.toggle(id)}>
+                  <MenuIcon name="hide" />
+                  {t('Hide section')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
       {addAnchor}
