@@ -98,8 +98,6 @@ const SHARED_MESSAGES: Record<string, Row> = {
   'Display options': ['表示オプション', '표시 옵션', 'Options d’affichage', 'Opciones de visualización'],
   'Search title…': ['タイトルを検索…', '제목 검색…', 'Rechercher un titre…', 'Buscar título…'],
   'Search title': ['タイトルを検索', '제목 검색', 'Rechercher un titre', 'Buscar título'],
-  'Hide Elements still waiting on an unfinished dependency': ['未完了の依存先を待っている Element を隠します', '완료되지 않은 의존 항목을 기다리는 Element를 숨깁니다', 'Masquer les Elements qui attendent encore une dépendance inachevée', 'Ocultar los Elements que aún esperan una dependencia sin terminar'],
-  'Ready to start': ['着手可能', '시작 가능', 'Prêt à démarrer', 'Listo para empezar'],
   'Owned by me only': ['自分が所有するものだけ', '내 소유만', 'Seulement les miens', 'Solo los míos'],
   'Clear filters': ['絞り込みを解除', '필터 지우기', 'Effacer les filtres', 'Quitar filtros'],
   'Reset to defaults': ['既定に戻す', '기본값으로 재설정', 'Rétablir les valeurs par défaut', 'Restablecer valores predeterminados'],

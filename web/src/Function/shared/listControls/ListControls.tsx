@@ -440,17 +440,6 @@ function FilterPanel({
       />
       </Submenu>
 
-      <button
-        type="button"
-        onClick={() => setFilter({ readyOnly: !filter.readyOnly })}
-        aria-pressed={Boolean(filter.readyOnly)}
-        className={`${MENU_ROW} justify-between`}
-        title={t('Hide Elements still waiting on an unfinished dependency')}
-      >
-        <MenuIcon name="try" /><span className="flex-1">{t('Ready to start')}</span>
-        {filter.readyOnly && <MenuCheck />}
-      </button>
-
       {showOwnerFilter && (
         <button
           type="button"

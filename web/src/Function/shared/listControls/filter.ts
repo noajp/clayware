@@ -42,13 +42,11 @@ export function applyFilter(
   filter: ListFilter,
   options?: {
     currentUserId?: string | null;
-    blockedElementIds?: ReadonlySet<string>;
     /** The Display's "Completed Elements" window. Absent → no constraint. */
     closedWindow?: ClosedWindowContext;
   },
 ): ElementWithDetails[] {
   const me = options?.currentUserId ?? null;
-  const blocked = options?.blockedElementIds;
   const closedWindow = options?.closedWindow;
   const q = filter.query?.trim().toLowerCase() ?? '';
 
@@ -71,11 +69,6 @@ export function applyFilter(
       if (!me) return false;
       if (e.owner_id !== me) return false;
     }
-
-    // Ready = nothing upstream is holding this Element up. An Element the
-    // caller has no blocker data for is ready — no edges is the common case,
-    // and a missing set must not empty the list.
-    if (filter.readyOnly && blocked?.has(e.id)) return false;
 
     if (filter.objectIds && filter.objectIds.length > 0) {
       if (!e.object_id || !filter.objectIds.includes(e.object_id)) return false;
