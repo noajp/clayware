@@ -2,10 +2,7 @@
 
 import { ActionsButton } from '@/Function/shared/ActionMenus';
 import { useVisionActions } from './visionActions';
-import { DropdownMenuItem } from '@/ui/dropdown-menu';
 import { PageActionRow } from '@/Function/shared/PageActionRow';
-import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
-import { openInApp } from '@/Function/shared/appNavigation';
 import { toggleReaction, useVisionReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
@@ -15,12 +12,11 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { DetailPage, PageHead } from '@/Function/shared/PageHead';
-import { ArtifactsSection } from '../ArtifactsSection';
+import { AddRelatedMenuItems, ArtifactsSection } from '../ArtifactsSection';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
 import { EmptyState } from '@/Function/shared/EmptyState';
 import { updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** A Vision's own page: its name and what it aims for, and its Artifacts.
  *  Its Portfolios are listed under its name in the sidebar. */
@@ -77,12 +73,7 @@ export function VisionView({ visionId }: {
             onSaveDescription={(description) => void save({ description: description || null })} />
         } actions={
           <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)} filesOf={null}
-            moreItems={
-              <DropdownMenuItem onSelect={() => { requestNewDeck(vision.name); openInApp('slides'); }}>
-                <MenuIcon name="slide" />
-                {t('Slide')}
-              </DropdownMenuItem>
-            } />
+            moreItems={canWork ? <AddRelatedMenuItems subject={{ kind: 'vision', id: vision.id }} /> : undefined} />
         }>
           <ArtifactsSection subject={{ kind: 'vision', id: vision.id }} canAdd={canWork} />
         </DetailPage>

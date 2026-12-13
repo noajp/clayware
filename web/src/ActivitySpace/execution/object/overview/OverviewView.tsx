@@ -11,17 +11,13 @@ import { toggleReaction, updateObject, useWorkers } from '@/hooks/useSupabase';
 import { useObjectReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { Plus } from '@/ui/icons';
-import { DropdownMenuItem } from '@/ui/dropdown-menu';
 import { PageActionRow } from '@/Function/shared/PageActionRow';
-import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
-import { openInApp } from '@/Function/shared/appNavigation';
-import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { MilestoneList } from '@/Function/widget/widgets/MilestonesWidget';
 import { ObjectCommentsPanel } from '../ObjectCommentsPanel';
 import { ObjectIcon } from '@/Frame/icons';
 import { DetailPage, PageHead, PageSection, SectionButton } from '@/Function/shared/PageHead';
-import { ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
+import { AddRelatedMenuItems, ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import {
@@ -32,7 +28,6 @@ import {
   type WidgetHost,
   type Zone,
 } from '@/Function/widget';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The rail beside; the document column is fixed, as on an Element's page.
  *  Nothing sits under the name, so there is no band. */
@@ -113,7 +108,6 @@ export function OverviewView({
     [object, elements, explorerData, onRefresh, onNavigate, onViewChange],
   );
 
-  const [notePickerOpen, setNotePickerOpen] = useState(false);
   const linkNote = async (noteId: string | null) => {
     try { await updateObject(object.id, { note_id: noteId }); onRefresh?.(); }
     catch (e) { await appDialog.alert(formatError(e)); }
@@ -131,22 +125,8 @@ export function OverviewView({
                 onSaveTitle={handleTitleSave} onSaveDescription={handleDescriptionSave} />
         } actions={
               <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
-                filesOf={{ kind: 'object', id: object.id }}
-                moreItems={<>
-                  {!object.note_id && (
-                    <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)}>
-                      <MenuIcon name="document" />
-                      {t('Document')}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem onSelect={() => { requestNewDeck(object.name); openInApp('slides'); }}>
-                    <MenuIcon name="slide" />
-                    {t('Slide')}
-                  </DropdownMenuItem>
-                </>}
-                moreAnchor={<NotePicker open={notePickerOpen} onClose={() => setNotePickerOpen(false)}
-                  onPick={(noteId) => { setNotePickerOpen(false); void linkNote(noteId); }}
-                  anchorClassName="absolute top-full left-0 mt-1" />} />
+                filesOf={null}
+                moreItems={<AddRelatedMenuItems subject={{ kind: 'object', id: object.id }} />} />
         }>
           <ArtifactsSection subject={{ kind: 'object', id: object.id }} canAdd />
               {/* The Note pinned to this Object, shown in place. */}

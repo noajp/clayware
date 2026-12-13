@@ -17,7 +17,6 @@ import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } fro
 import { Calendar, User, Link2, Plus, Tag, ChevronLeft, Check } from '@/ui/icons';
 import {
   DropdownMenu,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   MenuCheck,
 } from '@/ui/dropdown-menu';
@@ -84,7 +83,7 @@ const ELEMENT_ZONES: Zone[] = ['rail'];
 import { RailRow } from '@/Function/shared/RailRow';
 import { ObjectIcon } from '@/Frame/icons';
 import { DetailPage, PageSection, PageTitleField } from '@/Function/shared/PageHead';
-import { ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
+import { AddRelatedMenuItems, ArtifactsSection } from '@/ActivitySpace/strategy/ArtifactsSection';
 import { DescriptionEditor } from '@/Function/shared/DescriptionEditor';
 import { useObjects } from '@/hooks/useSupabase';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
@@ -99,17 +98,13 @@ import { ElementActionsMenu } from './ElementActionsMenu';
 import { ACTION_LABEL, ActionIcon, ActionPicker } from '@/Function/shared/elementAction';
 import { isElementAction, type ElementAction } from '@/Function/shared/elementActionKinds';
 import { FileImportActions, canImport } from './FileImportActions';
-import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
-import { openInApp } from '@/Function/shared/appNavigation';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
-import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { ActivityFeed } from './ActivityFeed';
 import { logActivity, useElementActivityLog, invalidateElementActivity, mergeActivity, type ActivityKind } from '@/hooks/elementActivity';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { formatElementDate, parseDateOnly, toDateOnlyString } from '@/Function/shared/dateUtils';
 import { TypeMark, useTypeIcons } from '@/Function/shared/elementTypeIcon';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 interface ElementDetailViewProps {
   /** A notification reader stacks supplementary properties below the activity. */
@@ -559,27 +554,11 @@ function ElementDetailBody({
     } catch (e) { noticeAssignmentFailed(e); }
   };
 
-  // Note linking — pin one Note to this Element. The picker offers
-  // existing files or spins up a fresh one. Embed renders below the
-  // description; × in the embed header clears element.note_id.
-  const [notePickerOpen, setNotePickerOpen] = useState(false);
+  // A Note pinned to this Element before (element.note_id) shows below the
+  // description; × in its header clears it.
   // The "…" menu opens these on the page: each bump opens its editor/picker.
   const [dependencySignal, setDependencySignal] = useState(0);
   const [approvalSignal, setApprovalSignal] = useState(0);
-  // Files attached from this computer.
-  const handlePickNote = async (
-    noteId: string,
-    opts: { isNew: boolean; name: string },
-  ) => {
-    setNotePickerOpen(false);
-    try {
-      await updateElement(element.id, { note_id: noteId });
-      log('note', opts.isNew ? `Linked new Note “${opts.name}”` : `Linked Note “${opts.name}”`);
-      onRefresh?.();
-    } catch (e) {
-      noticeElementSaveFailed(e);
-    }
-  };
   const handleUnlinkNote = async () => {
     try {
       await updateElement(element.id, { note_id: null });
@@ -953,20 +932,7 @@ function ElementDetailBody({
           <PageActionRow reactions={reactions} userId={user?.id ?? null} onReact={(e) => void handleEmojiPick(e)}
             filesOf={{ kind: 'element', id: element.id }}
             attachmentActions={(f) => (canImport(f.name) ? <FileImportActions file={f} /> : undefined)}
-            moreItems={<>
-              {!element.note_id && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)}>
-                  <MenuIcon name="document" />
-                  {t('Document')}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onSelect={() => { requestNewDeck(element.title); openInApp('slides'); }}>
-                <MenuIcon name="slide" />
-                {t('Slide')}
-              </DropdownMenuItem>
-            </>}
-            moreAnchor={<NotePicker open={notePickerOpen} onClose={() => setNotePickerOpen(false)} onPick={handlePickNote}
-              anchorClassName="absolute top-full left-0 mt-1" />}
+            moreItems={<AddRelatedMenuItems subject={{ kind: 'element', id: element.id }} />}
             // Approval — turned on from the "…" menu; once on, its state
             // icon here opens the panel to record a decision.
             trailing={<ElementApprovalMenu element={element} onRefresh={onRefresh} openSignal={approvalSignal} />}>
@@ -974,7 +940,7 @@ function ElementDetailBody({
             <SubElementsSection element={element} onOpen={(id) => onOpenElement?.(id)} onAdded={(title) => log('subelement', `Added sub-element “${title}”`)} />
           </PageActionRow>
         </>}>
-          <ArtifactsSection subject={{ kind: 'element', id: element.id }} canAdd />
+          <ArtifactsSection subject={{ kind: 'element', id: element.id }} canAdd withFiles={false} />
 
           <CodeChangesSection elementId={element.id} />
 

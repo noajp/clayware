@@ -7,14 +7,11 @@ import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from '@/ui/icons';
-import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
 import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
 import { ObjectsGantt, useStrategyEmbeds } from './StrategyEmbeds';
 import { UnplacedFrameLines } from './StrategyFrameLine';
 import { PageActionRow } from '@/Function/shared/PageActionRow';
-import { requestNewDeck } from '@/ActivitySpace/artifacts/slides/newDeckRequest';
-import { openInApp } from '@/Function/shared/appNavigation';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { DetailPage, PAGE_FRAME, PageHead, PageSection } from '@/Function/shared/PageHead';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
@@ -73,11 +70,8 @@ import {
   type Zone,
 } from '@/Function/widget';
 import { DueDateCell, LeadCell, TypeCell } from '@/Function/shared/listTable/cells';
-import {
-  DropdownMenuItem,
-} from '@/ui/dropdown-menu';
 import { ConceptSection, SECTION_CELL, SECTION_NAME } from '@/Function/shared/ConceptSection';
-import { ArtifactsSection } from '../ArtifactsSection';
+import { AddRelatedMenuItems, ArtifactsSection } from '../ArtifactsSection';
 import { PortfolioRow, useWorkersByUser } from '../PortfolioRow';
 import { completionOf } from '@/Function/shared/completion';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
@@ -92,7 +86,6 @@ import { placeArtifacts } from '@/hooks/artifactLinkData';
 import { useOptimisticMembers } from './optimisticMembers';
 import { QuickAddObjectPopup, type NewObjectInput } from '@/ActivitySpace/execution/object/QuickAddObjectPopup';
 import { useModelKeyCheck } from '@/Function/team/useModelKeyCheck';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 /** The Overview's board: a band under the name, the document column, and
  *  the island beside it. */
@@ -323,7 +316,6 @@ function StrategyDetailView({
   // on its Overview.
   const [talking, setTalking] = useState(false);
   // The Note pinned to this Portfolio (its Document), as on an Element.
-  const [notePickerOpen, setNotePickerOpen] = useState(false);
   const linkNote = async (noteId: string | null) => { await updateStrategy(strategy.id, { note_id: noteId }); onSaved(); };
   const [tab, setTab] = useState<StrategyTab>(() => loadStrategyTab(strategy.id));
   // The boards' orientation — the one preference every board shares,
@@ -798,32 +790,8 @@ function StrategyDetailView({
           <UnplacedFrameLines description={liveDescription} />
         </>} actions={
           <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
-            filesOf={{ kind: 'strategy', id: strategy.id }}
-            moreItems={<>
-              <DropdownMenuItem onSelect={() => setTalking(true)}>
-                <MenuIcon name="talk" />
-                {t('Talk it through')}
-              </DropdownMenuItem>
-              {canEdit && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => openPanel('portfolios'), 0)}>
-                  <MenuIcon name="addExisting" />
-                  {t('Add Portfolios')}
-                </DropdownMenuItem>
-              )}
-              {canEdit && !strategy.note_id && (
-                <DropdownMenuItem onSelect={() => setTimeout(() => setNotePickerOpen(true), 0)}>
-                  <MenuIcon name="document" />
-                  {t('Document')}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onSelect={() => { requestNewDeck(strategy.name); openInApp('slides'); }}>
-                <MenuIcon name="slide" />
-                {t('Slide')}
-              </DropdownMenuItem>
-            </>}
-            moreAnchor={<NotePicker open={notePickerOpen} onClose={() => setNotePickerOpen(false)}
-              onPick={(noteId) => { setNotePickerOpen(false); void linkNote(noteId); }}
-              anchorClassName="absolute top-full left-0 mt-1" />} />
+            filesOf={null}
+            moreItems={canEdit ? <AddRelatedMenuItems subject={{ kind: 'strategy', id: strategy.id }} /> : undefined} />
         }>
           {strategy.note_id && <LinkedNoteEmbed noteId={strategy.note_id} onUnlink={canEdit ? () => void linkNote(null) : undefined} />}
 
