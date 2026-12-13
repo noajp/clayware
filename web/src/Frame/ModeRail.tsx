@@ -16,8 +16,8 @@ import { RailPlus } from '@/ui/icons';
 import { RailTip } from '@/Frame/RailTip';
 import type { Sustainment } from '@/types/database';
 
-// The thin column at the far left. At the top, the places — Clay, Activity,
-// Inbox — and the Space's Sustainments, one button each, in the
+// The thin column at the far left. At the top, the places — Inbox, Action,
+// Work, Notebook — and the Space's Sustainments, one button each, in the
 // order the person drags them into (kept in this browser), with "+" under
 // them to open the Sustainment console.
 // It is sunk into the window's ground, with no frame of its own, beside the
@@ -114,7 +114,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
         <RailItem key={key} id={key} name={name} on={on} onClick={() => onSelect(id)}>
           <Icon size={ICON} />
           {unread && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
-          {id === 'assistant' && clayWorking && (
+          {id === 'action' && clayWorking && (
             <span aria-hidden className="absolute right-2 top-2 size-2 animate-pulse rounded-full bg-primary" />
           )}
         </RailItem>

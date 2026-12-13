@@ -428,7 +428,7 @@ function AttentionRow({ name, icon, reason, detail, tone, onOpen, onDismiss }: {
   );
 }
 
-/** The approval mode itself lives in the Space settings page, with the
+/** The approval mode itself lives on Clay's settings page, with the
  *  Space's other AI behaviours; this quiet row keeps the move
  *  discoverable from here — the current mode, read-only, and the way
  *  there. */
@@ -439,9 +439,9 @@ function ApprovalModePointerRow({ spaceId }: { spaceId: string }) {
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground">
       <span className="font-medium text-foreground">{t('Approval mode')}</span>
       {mode && <span>{t(APPROVAL_MODE_LABELS[mode])}</span>}
-      <button type="button" onClick={() => setActiveSettingsSection('workspace')}
+      <button type="button" onClick={() => setActiveSettingsSection('clay')}
         className="underline underline-offset-2 transition-colors hover:text-foreground">
-        {t('Change in Space settings')}
+        {t('Change in Clay settings')}
       </button>
     </div>
   );

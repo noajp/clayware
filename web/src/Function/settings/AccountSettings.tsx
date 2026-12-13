@@ -5,7 +5,7 @@ import { Check, Copy, LogOut } from '@/ui/icons';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { SettingRow, SettingsIsland } from './SettingsControls';
-import { PersonalMemorySettings } from './MemorySettings';
+import { PersonalMemorySettings } from './action/MemorySettings';
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 

@@ -28,8 +28,8 @@ export interface ModeMeta {
 export const MODE_META: Record<RailMode, ModeMeta> = {
   personal:  { label: 'My profile', icon: NavPersonalIcon, defaultView: 'profile', views: ['profile'] },
   inbox:     { label: 'Inbox',     icon: NavInboxIcon, defaultView: 'inbox', views: ['inbox'] },
-  // Activity: the Visions, their Portfolios, the Objects and the Elements.
-  workspace: { label: 'Activity', icon: NavActivityIcon, defaultView: 'vision',
+  // Work: the Visions, their Portfolios, the Objects and the Elements.
+  workspace: { label: 'Work', icon: NavActivityIcon, defaultView: 'vision',
     views: ['vision', 'strategy', 'objects', 'element', 'portfolio-list', 'object-list', 'element-list'] },
   notebook:  { label: 'Notebook',  icon: NavNoteIcon, defaultView: 'note', views: ['note'] },
   tables:    { label: 'Table',     icon: NavTableIcon, defaultView: 'tables', views: ['tables'] },

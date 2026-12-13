@@ -3,19 +3,22 @@
 import { openInApp } from '@/Function/shared/appNavigation';
 import type React from 'react';
 import { useSyncExternalStore } from 'react';
-import { SlidersHorizontal, User, Bell, KeyRound, Plug, Globe, UserRound, Users, Sparkles, Link2, Tag, FileText, Boxes, CircleCheck, CreditCard } from '@/ui/icons';
+import { SlidersHorizontal, User, Bell, KeyRound, Plug, Globe, UserRound, Users, Sparkles, Link2, Tag, FileText, Boxes, CircleCheck, CreditCard, ClayChat } from '@/ui/icons';
 import { ObjectIcon, ElementIcon } from '@/Function/shared/conceptIcons';
 import { NavStrategyIcon, NavAutomationIcon } from '@/Frame/sidebar/NavIcons';
 
 // Shared Settings navigation model + a tiny external store for the page
-// in view. The settings nav lives in the AppSidebar (replacing the Activity
-// Space tree while in Settings mode); SettingsView renders the page the
+// in view. The settings nav lives in the AppSidebar (replacing the place's
+// own list while in Settings mode); SettingsView renders the page the
 // store names. Both read/write the store, so a nav click, a deep link and
 // a restored screen all open the same page.
 //
 // One nav row is one page: nothing switches inside a page. The person's
-// own settings come first, then one section per thing being set up
-// (Portfolio, Objects, Elements, AI, in the order of the Activity tree) and the Space's administration last.
+// own settings come first, then one section per part of the Space, in the
+// rail's order: Action (how Clay and the AI work) and Work (Portfolio,
+// Objects, Elements, in the order of the Work tree); the Space's
+// administration last. A Sustainment is set up in its own console, so it
+// has no section here.
 // Only pages with something to set are listed. A thing whose settings fit
 // one page is that page alone, under its own name (Portfolio): the row
 // stands by itself, with no section label repeating it.
@@ -47,33 +50,24 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
     ],
   },
   {
-    title: 'Portfolio',
+    title: 'Action',
     items: [
-      { id: 'strategy', label: 'Portfolio', holds: ['Risk thresholds'], icon: NavStrategyIcon },
-    ],
-  },
-  {
-    title: 'Objects',
-    items: [
-      { id: 'objects', label: 'Types', title: 'Object types', icon: ObjectIcon },
-      { id: 'work-statuses', label: 'Statuses', title: 'Object and Portfolio statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
-    ],
-  },
-  {
-    title: 'Elements',
-    items: [
-      { id: 'element-types', label: 'Types', title: 'Element types', icon: ElementIcon },
-      { id: 'element-statuses', label: 'Statuses', title: 'Element statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
-      { id: 'element-labels', label: 'Labels', title: 'Element labels', icon: Tag },
-      { id: 'element-templates', label: 'Templates', title: 'Element templates', icon: FileText },
-    ],
-  },
-  {
-    title: 'AI',
-    items: [
+      { id: 'clay', label: 'Clay', holds: ['Heartbeat', 'Memory', 'Approval mode'], icon: ClayChat },
       { id: 'harnesses', label: 'Harnesses', icon: Sparkles },
       { id: 'connectors', label: 'Connectors', icon: Plug },
       { id: 'automation', label: 'Automation', icon: NavAutomationIcon },
+    ],
+  },
+  {
+    title: 'Work',
+    items: [
+      { id: 'strategy', label: 'Portfolio', holds: ['Risk thresholds'], icon: NavStrategyIcon },
+      { id: 'objects', label: 'Object types', icon: ObjectIcon },
+      { id: 'work-statuses', label: 'Object statuses', title: 'Object and Portfolio statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
+      { id: 'element-types', label: 'Element types', icon: ElementIcon },
+      { id: 'element-statuses', label: 'Element statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
+      { id: 'element-labels', label: 'Element labels', icon: Tag },
+      { id: 'element-templates', label: 'Element templates', icon: FileText },
     ],
   },
   {

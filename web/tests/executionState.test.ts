@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   actionState, missionBarriers, type MissionElementRow, type MissionRunRow,
-} from '@/ActivitySpace/strategy/initiative/mission/missionModel';
+} from '@/ActivitySpace/work/strategy/initiative/mission/missionModel';
 
 // The server port of the Chain's state reading (getInitiativeExecution's
 // source). Pinned to the web original over shared fixtures: the two must

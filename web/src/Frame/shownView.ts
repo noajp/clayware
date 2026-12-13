@@ -2,7 +2,7 @@ import type { NavigationState } from '@/types/navigation';
 
 /** Pure. The screen a view and its navigation draw. An Object, Element or
  *  Portfolio screen that names none is the Vision's page; the lists of them
- *  are views of their own (Your Activity in the sidebar). */
+ *  are views of their own (Your Work in the sidebar). */
 export function shownView(view: string, navigation: Partial<NavigationState>): string {
   switch (view) {
     case 'objects': return navigation.objectId ? view : 'vision';

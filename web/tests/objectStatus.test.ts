@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectStatusOf } from '@/ActivitySpace/execution/chain/objectStatus';
+import { objectStatusOf } from '@/ActivitySpace/work/execution/chain/objectStatus';
 
 describe('objectStatusOf', () => {
   it('reads an empty Object as Backlog and a closed one as Done or Cancelled', () => {

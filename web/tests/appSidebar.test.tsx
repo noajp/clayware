@@ -33,7 +33,7 @@ vi.mock('@/ActivitySpace/calendar/calendarStore', () => ({
   useCalendarDay: () => '2026-11-09',
 }));
 
-vi.mock('@/ActivitySpace/artifacts/slides/sync', () => ({
+vi.mock('@/ActivitySpace/work/artifacts/slides/sync', () => ({
   useSlidesReady: () => true,
 }));
 
@@ -47,7 +47,7 @@ vi.mock('@/Function/shared/element/elementDetailRequest', () => ({
   requestElementDetail: vi.fn(),
   requestObjectPage: vi.fn(),
 }));
-vi.mock('@/ActivitySpace/artifacts/slides/SlidesSidebar', () => ({
+vi.mock('@/ActivitySpace/work/artifacts/slides/SlidesSidebar', () => ({
   createDeckHere: vi.fn(),
   createFolderHere: vi.fn(),
   pickDeckFile: vi.fn(),

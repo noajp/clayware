@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { heartbeatSettingsOf, monthSpendOf, type HeartbeatSettings, type HeartbeatWake } from '@/Function/settings/heartbeatModel';
+import { heartbeatSettingsOf, monthSpendOf, type HeartbeatSettings, type HeartbeatWake } from '@/Function/settings/action/heartbeatModel';
 
 // A Space's heartbeat: its settings (read by every member, changed
 // only through set_space_heartbeat — the RPC checks ownership and

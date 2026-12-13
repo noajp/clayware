@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HEARTBEAT_CADENCES, heartbeatSettingsOf, monthSpendOf, tickState,
-} from '@/Function/settings/heartbeatModel';
+} from '@/Function/settings/action/heartbeatModel';
 
 // The settings screen's pure judgements: a row becomes the settings
 // shape with the design's defaults, the tick's arrival is read from

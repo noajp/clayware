@@ -9,7 +9,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Quick add team': ['チームをすばやく追加', '팀 빠르게 추가', 'Ajout rapide d’équipe', 'Añadir equipo rápidamente'],
   'Team name…': ['チーム名…', '팀 이름…', 'Nom de l’équipe…', 'Nombre del equipo…'],
   'Following': ['Following', '팔로잉', 'Suivis', 'Siguiendo'],
-  'Your Activity': ['Your Activity', '내 Activity', 'Votre Activity', 'Tu Activity'],
+  'Your Work': ['Your Work', '내 Work', 'Votre Work', 'Tu Work'],
   'Stopping…': ['止めています…', '중지하는 중…', 'Arrêt en cours…', 'Deteniendo…'],
   'Places': ['場所', '위치', 'Emplacements', 'Lugares'],
   'Create Sustainment': ['Sustainment を作成', 'Sustainment 만들기', 'Créer un Sustainment', 'Crear Sustainment'],
@@ -789,7 +789,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'How often Clay wakes to inspect what has been left waiting.': ['Clay が放置された待ちを点検するために起きる頻度。', 'Clay가 방치된 대기를 점검하기 위해 깨어나는 빈도.', 'La fréquence à laquelle Clay se réveille pour inspecter ce qui attend.', 'La frecuencia con la que Clay despierta para inspeccionar lo que lleva esperando.'],
   // The Space's approval mode (Settings › Space).
   'Approval mode': ['承認モード', '승인 모드', 'Mode d’approbation', 'Modo de aprobación'],
-  'Change in Space settings': ['Space 設定で変更', 'Space 설정에서 변경', 'Modifier dans les réglages du Space', 'Cambiar en los ajustes del Space'],
+  'Change in Clay settings': ['Clay の設定で変更', 'Clay 설정에서 변경', 'Modifier dans les réglages de Clay', 'Cambiar en los ajustes de Clay'],
   'Ask every time': ['都度承認', '매번 승인', 'Demander à chaque fois', 'Preguntar cada vez'],
   'Auto': ['おまかせ', '자동', 'Auto', 'Automático'],
   'Free action': ['自由行動', '자유 행동', 'Action libre', 'Acción libre'],

@@ -20,7 +20,7 @@ import {
   toMeasureInput,
   type ObjectiveInput,
 } from '@/Function/widget/widgets/strategyFrameworkModel';
-import type { MeasureInput } from '@/ActivitySpace/strategy/initiative/initiativeMeasureModel';
+import type { MeasureInput } from '@/ActivitySpace/work/strategy/initiative/initiativeMeasureModel';
 
 function measure(over: Partial<MeasureInput> & { id: string }): MeasureInput {
   return {

@@ -9,7 +9,7 @@
 - 並びは `designTokens.ts` の `STATUS_ORDER`。Blocked は Cancelled の前
 - 進み具合：Done にすると 100%、Done から戻すと 75%（DB のトリガー `elements_reopened_progress` が守る）。選ぶメニューの見本は今の値を出し、Done は 100% と読む（`statusProgress.ts`）
 
-## Status — `workStatus.ts`・`StatusLook.tsx`・`StatusMenu.tsx`・`WorkStatusPicker.tsx`・`StatusPicker.tsx`・`ElementStatusMark.tsx`・`settings/StatusSettings.tsx`
+## Status — `workStatus.ts`・`StatusLook.tsx`・`StatusMenu.tsx`・`WorkStatusPicker.tsx`・`StatusPicker.tsx`・`ElementStatusMark.tsx`・`settings/work/StatusSettings.tsx`
 
 - Object と Portfolio も Element と同じ 7 段階・同じマーク・同じピッカー（StatusMenu）（設定 › Objects › Statuses）。Element は設定 › Elements › Statuses。どちらも Space が段階ごとに Status を足せる（足した Status は別々）
 - Element の Status は段階（`status`）と、その中の Status（`status_id`）の組。書くときは必ず段階と一緒に書く（`elementStatusWrite`）。アイコンを選んでいない Element の Status は、その段階の印（`ElementProgressMark`）で描く。表示は `ElementStatusMark` と `useElementStatusName` を通す
@@ -57,7 +57,7 @@
 - 菱形の枠だけ、20px、線 1.8。色は既定で赤 `--status-danger`。Settings › Preferences の Milestone color で、人ごとにトークンの色から選べる（`milestoneColor.ts`・`useMilestoneColor`）。期日を過ぎて仕事が残っているものは、選んだ色によらず赤
 - 中は進み具合で時計回りに塗る（`milestoneProgress.ts`）
 
-## 履歴の線 — `ActivitySpace/execution/element/ActivityFeed.tsx`・`historyLine.ts`
+## 履歴の線 — `ActivitySpace/work/execution/element/ActivityFeed.tsx`・`historyLine.ts`
 
 - 欄の名前は「History（履歴）」
 - 本線はキーの青。仕事を動かしたもの（作成・状態・移動・引き継ぎ）が線の上の点。いちばん新しい点は輪（今の状態）
@@ -68,7 +68,7 @@
 
 ## Clay と動詞
 
-- Clay は印を持たず名前の文字だけ。例外はレールの入口で、横長の楕円に尾の付いた吹き出しのアイコン（`ui/icons/railMarks.tsx` の `ClayChat`）を使う。モデル名を出さない。性能は Most capable / Advanced / Standard / Fast（`claySettings.ts`・`ClayControls.tsx`）
+- Clay は印を持たず名前の文字だけ。例外はレールの Action の入口で、六角形の顔のアイコン（`ui/icons/railMarks.tsx` の `ClayChat`）を使う。モデル名を出さない。性能は Most capable / Advanced / Standard / Fast（`claySettings.ts`・`ClayControls.tsx`）
 - 人だけの動詞 Judge / Decide / Approve / Answer は警告の橙。ほかの 9 動詞は AI もできる
 
 ## 面と島

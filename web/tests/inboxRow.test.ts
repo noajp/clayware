@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inboxRowText, readableBody } from '@/ActivitySpace/home/inboxRow';
+import { inboxRowText, readableBody } from '@/ActivitySpace/action/inbox/inboxRow';
 
 describe('inboxRowText', () => {
   it('leads with the Element when the title is a stock phrase', () => {

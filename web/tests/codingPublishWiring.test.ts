@@ -16,7 +16,7 @@ const createdEntities = readFileSync(new URL('../../supabase/functions/_shared/c
 const delivery = readFileSync(new URL('../../supabase/functions/_shared/codingDelivery.ts', import.meta.url), 'utf8');
 const card = readFileSync(new URL('../src/AIP/ai/CreatedEntityCard.tsx', import.meta.url), 'utf8');
 const steps = readFileSync(new URL('../src/AIP/ai/copilotSteps.ts', import.meta.url), 'utf8');
-const panel = readFileSync(new URL('../src/ActivitySpace/execution/element/agent/AgentRunPanel.tsx', import.meta.url), 'utf8');
+const panel = readFileSync(new URL('../src/ActivitySpace/work/execution/element/agent/AgentRunPanel.tsx', import.meta.url), 'utf8');
 
 // The publish function's own region of clay, so the pins judge
 // the publish's composition, not some other call site of the same

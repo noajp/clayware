@@ -7,7 +7,7 @@ import {
   CASCADE_OBJECT_CHIP_CAP,
   type CascadeNode,
   type CascadeObjectRef,
-} from '@/ActivitySpace/strategy/initiative/cascadeModel';
+} from '@/ActivitySpace/work/strategy/initiative/cascadeModel';
 
 const node = (id: string, parentIds: string[] = []): CascadeNode => ({ id, parentIds });
 

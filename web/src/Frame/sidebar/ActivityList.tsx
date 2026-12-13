@@ -9,7 +9,7 @@ import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
 import { ActionsButton } from '@/Function/shared/ActionMenus';
-import { useVisionActions } from '@/ActivitySpace/strategy/vision/visionActions';
+import { useVisionActions } from '@/ActivitySpace/work/strategy/vision/visionActions';
 import { useMyVisionRoles, useVisions } from '@/hooks/visionData';
 import { useArchivedObjects } from '@/hooks/useObjectArchive';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -31,7 +31,7 @@ const VISION_LISTS = [
 ] as const;
 
 /**
- * "Your Activity" in the Activity sidebar: the Space's Visions, each by its
+ * "Your Work" in the Work sidebar: the Space's Visions, each by its
  * name — which opens the Vision's own page — and, under it, its Portfolio,
  * Objects and Elements, each opening that list of the Vision. The row of the
  * open screen lights: the Vision's page, one of its lists, or a page opened
@@ -58,7 +58,7 @@ export function ActivityList({ activeView, visionId, onOpenVision, onOpenList, o
     try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(stored)); } catch { /* the choice lasts this visit */ }
   };
   return (
-    <SidebarFold id="your-activity" label={t('Your Activity')}>
+    <SidebarFold id="your-activity" label={t('Your Work')}>
       <div className="space-y-0.5">
         {visions.map((vision) => {
           const key = `vision:${vision.id}`;

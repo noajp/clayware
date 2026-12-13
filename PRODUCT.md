@@ -6,11 +6,11 @@
 
 | 部分 | 役割 |
 |---|---|
-| **Clay**（業務アシスタント） | 入口。チームの誰からでも頼める。頼まれた仕事を計画し、Activity と Sustainment の上で実行する |
-| **Activity**（仕事） | 何を達成するか（Vision・Portfolio・成功条件）から、誰が何をするか（Object・Element）までを一つの木で扱う |
-| **Sustainment**（会社ごとの業務アプリ） | 経理・CRM など、会社ごとに作る業務アプリ。中に請求・経費などの機能を持つ。共通の器の上に Clay が作り、Activity とは独立して動く（§9） |
+| **Action**（Clay との会話） | 入口。チームの誰からでも Clay に頼める。Clay は頼まれた仕事を計画し、Work と Sustainment の上で実行する |
+| **Work**（仕事） | 何を達成するか（Vision・Portfolio・成功条件）から、誰が何をするか（Object・Element）までを一つの木で扱う |
+| **Sustainment**（会社ごとの業務アプリ） | 経理・CRM など、会社ごとに作る業務アプリ。中に請求・経費などの機能を持つ。共通の器の上に Clay が作り、Work とは独立して動く（§9） |
 
-Space の中に Clay・Activity・Sustainment の三つがあり、すべてが Space ごとの一つの共有データの上にある。個人の秘書ではなく、チームが同じ記録・同じ判断待ち・同じ Clay を使って仕事を進める。誰が頼んだ仕事でも、目的・判断・結果は組織の記録として残り、見られる範囲は権限で決まる。
+Space（ActivitySpace）の中に Action・Work・Sustainment の三つがあり、すべてが Space ごとの一つの共有データの上にある。個人の秘書ではなく、チームが同じ記録・同じ判断待ち・同じ Clay を使って仕事を進める。誰が頼んだ仕事でも、目的・判断・結果は組織の記録として残り、見られる範囲は権限で決まる。
 
 人は目的・成功条件・権限を決め、判断と評価をする。Clay はその範囲で仕事を進める。権限を超えるときと、前提が崩れたときは、人に判断を求める。
 
@@ -18,8 +18,8 @@ Space の中に Clay・Activity・Sustainment の三つがあり、すべてが 
 
 ```
 ┌─ 操作画面 ─────────────────────────────────────────────┐
-│  Clay（業務アシスタント）  Inbox（判断待ち）             │
-│  Activity（仕事）  Sustainment（業務アプリ）              │
+│  Action（Clay との会話）  Inbox（判断待ち）              │
+│  Work（仕事）  Sustainment（業務アプリ）                  │
 └──────────────────────────────▲──────────────────────────┘
                                │
 ┌─ AIP（AI に業務をさせる仕組み）──────────────────────────┐
@@ -50,12 +50,13 @@ Space の中に三つがある。分け方はハンナ・アーレント『人�
 
 | Clayware | 扱うもの | 単位 | 『人間の条件』 |
 |---|---|---|---|
-| **Clay** | 言葉を交わして仕事を始め、決める | 会話 | 活動（action） |
-| **Activity** | 目的に向かって、あとに残るものを作る | Vision → Portfolio（入れ子にできる）→ Object → Element → Subelement | 仕事（work） |
+| **Action** | 言葉を交わして仕事を始め、決める | Clay との会話 | 活動（action） |
+| **Work** | 目的に向かって、あとに残るものを作る | Vision → Portfolio（入れ子にできる）→ Object → Element → Subelement | 仕事（work） |
 | **Sustainment** | 会社の資源を正しく保つ | 会社ごとに作る Sustainment（経理・CRM など）と、その中の機能（請求・経費など）、共通の台帳（§9 で検討中） | 労働（labor） |
 
-- **Activity** は、達成したいことから実行までの一つの木。決めることと実行することを別の場所に分けない
-- **Sustainment** は、会社の資源（お金・モノ・人の時間・契約・設備）の状態を正しく保つ、Clayware の中の別のアプリ。会計・CRM・SCM・IT アセット管理・人事・労務など、ERP が扱ってきた領域に当たる。Activity とは結び付けず、人との接点は Inbox だけ。設計は §9 で検討中
+- **Action** は、Clay と言葉を交わす場所。頼む・確かめる・決めるはここで始まり、成果は Work と Sustainment に残る
+- **Work** は、達成したいことから実行までの一つの木。決めることと実行することを別の場所に分けない
+- **Sustainment** は、会社の資源（お金・モノ・人の時間・契約・設備）の状態を正しく保つ、Clayware の中の別のアプリ。会計・CRM・SCM・IT アセット管理・人事・労務など、ERP が扱ってきた領域に当たる。Work とは結び付けず、人との接点は Inbox だけ。設計は §9 で検討中
 - **Vision**：Space の目指す姿。入れ子にしない。メンバーと権限を持つ
 - **Portfolio**：Vision を勝ち取る筋道。入れ子にでき、Portfolio と Object を持つ。必ずどれか一つの Vision に属する。メンバーと権限を持ち、メンバーは中の Portfolio と Object にも同じ権限で入る
 - Vision と Portfolio は目的・前提・判断・成功条件を持ち、担当と進捗は持たない
@@ -112,8 +113,8 @@ Discover にある業務のハーネスを使う。
 
 ## 5. 操作画面
 
-- **レール**：上から Inbox、Clay（横長の楕円の吹き出し。押すとどこからでも Agent のチャットが開く）、Activity（丸角四角のチェック）、仕切りの線、その Space の Sustainment、＋（Create Sustainment）。足元に Team、設定、アカウント。Clay と Inbox はサイドバーを持たない。自分の Note と Element はプロフィールのタブで開く。カレンダーの画面は持たない
-- **Activity のサイドバー**：フォローしているもの、Vision → Portfolio → Object の木、どの Portfolio にも入っていない Object を並べる。Object のパンくずは Vision と Portfolio を名指す
+- **レール**：上から Inbox、Action（Clay の六角形の顔。押すとどこからでも Agent のチャットが開く）、Work（丸角四角のチェック）、Notebook、仕切りの線、その Space の Sustainment、＋（Create Sustainment）。足元に Team、設定、アカウント。Action と Inbox はサイドバーを持たない。自分の Note と Element はプロフィールのタブで開く。カレンダーの画面は持たない
+- **Work のサイドバー**：フォローしているもの、Vision → Portfolio → Object の木、どの Portfolio にも入っていない Object を並べる。Object のパンくずは Vision と Portfolio を名指す
 - **流れのボード**：Element が状態の列（案 → 判断待ち → 実行中 → 評価待ち → 完了）を左から右へ移る。人だけの動詞を持つ未完了の Element、承認待ち・回答待ちの実行は、判断待ちの列に入る。列はハーネスから作り、人が追加・削除できる
 - **Vision のページ**：目指す姿と、その下の Portfolio を並べる
 - **Portfolio のページ**：目的と成功条件、Element の進み具合、判断待ち（Your turn）を一つのページに並べる。Element の完了数と成功条件の達成を別々に表示する
@@ -282,7 +283,7 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 | Portfolio の1ページと成功条件 | あり | 目的・成功条件・Your turn を一つのページに並べる |
 | Vision | 一部 | Vision のページ（名前・説明・アイコン）、その下の Portfolio の一覧と作成（並べ替えと入れ子はサイドバーでドラッグ）。これから：Vision の成功条件とメンバーの画面、非公開の Vision の Portfolio を Space の他の人から隠す。データと API の名前は `strategies` / initiative のまま |
 | メンバーと権限 | 一部 | Portfolio の ⋯ メニューの Members で招待・役割の変更・外すことができ、中の Portfolio と Object に及ぶ（§6.5）。Object の ⋯ メニューの Members で Object ごとにも足せる。データの名前は `strategy_members`。これから：Object の持ち主に届く知らせを、Portfolio から入った owner と admin にも届ける |
-| Activity | 一部 | 一つの区画で、Vision から Object までを木で並べる。Object は Space に置く。これから：どの成功条件に効いたかを Element の完了に残す |
+| Work | 一部 | 一つの区画で、Vision から Object までを木で並べる。Object は Space に置く。これから：どの成功条件に効いたかを Element の完了に残す |
 | ハーネスの読み取りと検査 | あり | 見出しの読み取りと `checkHarness`（目的・止める条件・コネクタ・成果物の型）。診断は「コード・深刻度・内容・直し方」の形 |
 | 承認 | あり | 実行する入力のハッシュに束縛する。Space の承認モード（毎回聞く・自動・聞かない）を判定の上に重ねる |
 | 検証役 | あり | 別の文脈で成果物を判定し、判定を実行の記録に封じる。人の判定と食い違いが続くハーネスを見直しの候補に挙げる |
@@ -325,9 +326,9 @@ AI に業務をさせる仕組み。構成要素は次のとおり。
 - 承認・記録・資源の法則は決定的に守り、規範・取り込み・画面は会社ごとに変える。堅いまま、すぐ変えられる
 - 業務アプリをインフラのように設定する。AWS のリソースのように、どの会社のアプリも同じ部品と同じ形の設定で組み、コンソールと道具で作る。だから会社ごとのアプリが標準化され、読める・比べられる・引き継げる
 
-### 9.2 Activity との関係
+### 9.2 Work との関係
 
-- 結び付けない。Clayware の中の別のアプリとして建てる。Activity のデータ（Portfolio・Object・Element など）に外部キーを張らず、コードも import しない（ESLint で止める）
+- 結び付けない。Clayware の中の別のアプリとして建てる。Work のデータ（Portfolio・Object・Element など）に外部キーを張らず、コードも import しない（ESLint で止める）
 - 共有するのは土台だけ：ログイン、Space、メンバーと権限、Vault とコネクタ、モデルの呼び出し、承認を入力のハッシュに結び付ける部品、費用の上限
 - 人との接点は Inbox だけ。Inbox は通知の見出しと参照（どのアプリの、どの ID か）だけを持ち、承認の中身は Sustainment が持つ
 - AI の実行は Sustainment 専用の小さな仕組みで行う。仕事は「読む → 主張を出す → 対応を提案する」と「意図から定義書を作る」の二つ。`clay` と自動化は Element を前提にしているので使わない

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planCallsFromAction, planPopupState, procedureLines } from '@/ActivitySpace/execution/element/agent/planPopupState';
+import { planCallsFromAction, planPopupState, procedureLines } from '@/ActivitySpace/work/execution/element/agent/planPopupState';
 import type { AgentAction } from '@/types/database';
 
 // The Execute popup's pure readings: every state in the chain from

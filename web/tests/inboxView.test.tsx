@@ -80,7 +80,7 @@ vi.mock('@/hooks/clayRequestData', () => ({
   useClayRequests: () => ({ requests: [], loading: false, refresh: () => {} }),
 }));
 
-vi.mock('@/ActivitySpace/execution/element/ElementDetailView', () => ({
+vi.mock('@/ActivitySpace/work/execution/element/ElementDetailView', () => ({
   ElementDetailView: (props: Record<string, unknown>) => {
     detailProps(props);
     // The Element's header carries the Inbox's read and archive buttons.
@@ -102,15 +102,15 @@ vi.mock('@/Function/membership/invitations', () => ({
 
 // Opening an Object reads the Space's Objects; these tests follow
 // notifications, so the lookup finds nothing and the plain route is taken.
-vi.mock('@/ActivitySpace/home/useOpenObject', () => ({ useOpenObject: () => async () => false }));
+vi.mock('@/ActivitySpace/action/inbox/useOpenObject', () => ({ useOpenObject: () => async () => false }));
 
 vi.mock('@/providers/AuthProvider', () => ({
   useAuthContext: () => ({ user: { id: USER_ID }, profile: { display_name: 'Me' } }),
 }));
 
-const { InboxView: Reader } = await import('@/ActivitySpace/home/InboxView');
-const { InboxList } = await import('@/ActivitySpace/home/InboxList');
-const { selectInboxNotification } = await import('@/ActivitySpace/home/useInbox');
+const { InboxView: Reader } = await import('@/ActivitySpace/action/inbox/InboxView');
+const { InboxList } = await import('@/ActivitySpace/action/inbox/InboxList');
+const { selectInboxNotification } = await import('@/ActivitySpace/action/inbox/useInbox');
 
 // The Inbox is two panes — the list in the AppSidebar, the reader in the main
 // pane — joined by a shared selection. Tests mount both, as the shell does.

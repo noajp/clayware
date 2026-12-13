@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openWants, withWants } from '@/ActivitySpace/strategy/initiative/memberWants';
+import { openWants, withWants } from '@/ActivitySpace/work/strategy/initiative/memberWants';
 
 describe('withWants', () => {
   it('adds what was ticked at the end and takes out what was cleared', () => {

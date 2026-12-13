@@ -47,7 +47,7 @@ import { useSpacePlan } from '@/hooks/spacePlanData';
 import { planHasClay } from '@/Function/space/spacePlan';
 import { openPlanSettings } from '@/Function/settings/settingsNav';
 
-const SlidesAssistant = dynamic(() => import('@/ActivitySpace/artifacts/slides/SlidesAssistant').then((m) => m.SlidesAssistant), { ssr: false });
+const SlidesAssistant = dynamic(() => import('@/ActivitySpace/work/artifacts/slides/SlidesAssistant').then((m) => m.SlidesAssistant), { ssr: false });
 
 /** Single curated set of starters shown beneath the composer while the conversation is empty. */
 const QUICK_STARTERS = [

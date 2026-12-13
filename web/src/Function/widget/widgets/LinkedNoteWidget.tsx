@@ -5,8 +5,8 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useState } from 'react';
 import { Plus } from '@/ui/icons';
 import { updateObject } from '@/hooks/useSupabase';
-import { NotePicker } from '@/ActivitySpace/artifacts/notebook/NotePicker';
-import { LinkedNoteEmbed } from '@/ActivitySpace/artifacts/notebook/LinkedNoteEmbed';
+import { NotePicker } from '@/ActivitySpace/work/artifacts/notebook/NotePicker';
+import { LinkedNoteEmbed } from '@/ActivitySpace/work/artifacts/notebook/LinkedNoteEmbed';
 import type { WidgetHost } from '../types';
 
 // =============================================================

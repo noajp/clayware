@@ -1,4 +1,4 @@
-// Code changes and their review against the intent (ActivitySpace/execution/
+// Code changes and their review against the intent (ActivitySpace/work/execution/
 // code), one row per message: [ja, ko, fr, es]. Concept names (Element,
 // Portfolio, Object…) stay English in every language.
 type Row = [ja: string, ko: string, fr: string, es: string];

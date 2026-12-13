@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chainStatusOf, emptyChain } from '@/ActivitySpace/execution/chain/ExecutionChain';
+import { chainStatusOf, emptyChain } from '@/ActivitySpace/work/execution/chain/ExecutionChain';
 import { AGENT_RUN_OPEN_STATUSES } from '@/AIP/ai/agentData';
 import { STATUS_ORDER } from '@/shared/designTokens';
 

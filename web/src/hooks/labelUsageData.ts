@@ -1,6 +1,6 @@
 'use client';
 
-import type { LabelUsageRow } from '@/Function/settings/labelCatalog';
+import type { LabelUsageRow } from '@/Function/settings/work/labelCatalog';
 import { selectIn } from '@/hooks/chunkedIn';
 import { readAllPages } from '@/hooks/readAllPages';
 import { supabase } from '@/lib/supabase';
