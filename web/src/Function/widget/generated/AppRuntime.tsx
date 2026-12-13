@@ -8,7 +8,8 @@ import { parseAppState, stableJson, type AppSource, type AppState } from './mode
 const MIN_FRAME_HEIGHT = 120;
 const MAX_FRAME_HEIGHT = 2400;
 
-export function AppRuntime({ source, state, objectId, objectName, preview, readOnly, onSave, onReady, onReadContext, onReadSpace, libraryCode, viewer, onRuntimeError }: {
+export function AppRuntime({ source, state, objectId, objectName, preview, readOnly, onSave, onReady, onReadContext, onReadSpace, libraryCode, viewer, onRuntimeError, screen }: {
+  screen?: string | null;
   onRuntimeError?: (message: string) => void;
   viewer?: { id: string; name: string; role: string } | null;
   source: AppSource; state: AppState; objectId: string; objectName: string; preview: boolean; readOnly: boolean;
@@ -24,7 +25,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
   const channelId = useId();
   const [document] = useState(() => {
     const channel = channelId;
-    return { channel, html: appDocument(source, state, { objectId, objectName, viewer: viewer ?? null }, channel, {}, libraryCode) };
+    return { channel, html: appDocument(source, state, { objectId, objectName, viewer: viewer ?? null, screen: screen ?? null }, channel, {}, libraryCode) };
   });
   const sendTheme = useCallback((type: 'start' | 'theme') => {
     const styles = getComputedStyle(window.document.documentElement);
@@ -60,6 +61,11 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
     if (stableJson(latest.current) !== stableJson(handed.current)) pushState(latest.current);
   }, [preview, pushState]);
   useEffect(() => { latest.current = state; pushIfMoved(); }, [state, pushIfMoved]);
+  // The sidebar picked another place: tell the running app. Its own
+  // place is this person's, never part of the shared state.
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage({ channel: document.channel, type: 'screen', value: screen ?? null }, '*');
+  }, [screen, document.channel]);
   const [height, setHeight] = useState(240);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState(preview ? 'Preview · inputs here are not saved' : 'Loading app…');

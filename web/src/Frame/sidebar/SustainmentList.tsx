@@ -15,6 +15,7 @@ import { ScreenIcon } from '@/Function/sustainment/ScreenIcon';
 import { screensOf, type Screen } from '@/Function/sustainment/screens';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainmentRecords } from '@/hooks/useSustainmentRecords';
+import { useSustainmentApp } from '@/hooks/useSustainmentApp';
 import { HAS_RECORDS, NOT_ALLOWED, useSustainments } from '@/hooks/useSustainments';
 import type { SustainmentFunction } from '@/types/database';
 
@@ -44,10 +45,12 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
   const { data: sustainments, deleteSustainment } = useSustainments();
   const sustainment = sustainments.find((s) => s.id === sustainmentId) ?? null;
   const { data: functions, loading } = useSustainmentFunctions(sustainment?.id ?? null);
+  const { app } = useSustainmentApp(sustainment?.id ?? null);
   if (!sustainment) return null;
   const published = functions.filter((f) => f.status === 'published');
-  // One app built from a request has no functions and no setup: its own
-  // navigation is inside it, and changes are asked of Clay.
+  // One app built from a request has no functions and no setup. Its
+  // places are declared with the app and drawn here, in Clayware's own
+  // sidebar; the island holds only the open screen.
   const freeApp = (sustainment.app_revision ?? 0) > 0 || sustainment.app_building;
   const remove = async () => {
     const message = functions.length > 0
@@ -76,7 +79,14 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
           </DropdownMenuContent>
         </DropdownMenu>
       )} />
-      <SidebarRow active={functionId === null} label={t('Home')} icon={<Home size={16} />} onClick={() => onGo({ functionId: null })} />
+      {freeApp && app && app.screens.length > 0
+        ? app.screens.map((s) => (
+          <SidebarRow key={s.id} size="sm" label={s.label}
+            icon={<ItemIcon icon={s.icon ? `lucide:${s.icon}` : null} size={16} fallback={<Box size={16} />} />}
+            active={screen === s.id || (!app.screens.some((x) => x.id === screen) && s.id === app.screens[0].id)}
+            onClick={() => onGo({ functionId: null, screen: s.id })} />
+        ))
+        : <SidebarRow active={functionId === null} label={t('Home')} icon={<Home size={16} />} onClick={() => onGo({ functionId: null })} />}
       {!freeApp && published.map((f) => (
         <FunctionMenu key={f.id} fn={f} named={published.length > 1} open={functionId === f.id} screen={screen} onGo={onGo} />
       ))}

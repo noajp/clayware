@@ -7,13 +7,26 @@ import { useCurrentUserId } from '@/providers/authContext';
 import { parseAppSource, parseAppState, statePatch, type AppSource, type AppState } from '@/Function/widget/generated/model';
 import type { Json } from '@/types/supabase';
 
+export interface AppScreen { id: string; label: string; icon?: string }
+
 export interface SustainmentApp {
+  screens: AppScreen[];
   source: AppSource | null;
   state: AppState;
   revision: number;
   building: boolean;
   buildError: string | null;
   buildStuck: boolean;
+}
+
+/** Declared screens as the sidebar may draw them; anything else in
+ *  an old or hand-edited source is simply no navigation. */
+function appScreens(source: unknown): AppScreen[] {
+  const raw = (source as { screens?: unknown } | null)?.screens;
+  if (!Array.isArray(raw)) return [];
+  const screens = raw.filter((s): s is AppScreen => Boolean(s) && typeof s === 'object'
+    && typeof (s as AppScreen).id === 'string' && typeof (s as AppScreen).label === 'string');
+  return screens.length > 1 ? screens.slice(0, 12) : [];
 }
 
 /**
@@ -43,6 +56,7 @@ export function useSustainmentApp(sustainmentId: string | null) {
         && Date.now() - Date.parse(data.updated_at) > 240_000;
       return {
         source: data.app_source ? parseAppSource(data.app_source) : null,
+        screens: appScreens(data.app_source),
         state: parseAppState(data.app_state ?? {}),
         revision: data.app_revision,
         building: Boolean(data.app_building) && !buildStuck,

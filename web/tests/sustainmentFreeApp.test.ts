@@ -17,9 +17,10 @@ const GOOD = {
       { name: 'date', type: 'string', today: true }] },
     { name: 'listExpenses', description: '経費の一覧', kind: 'list', keyPrefix: 'expense:' },
   ]),
+  screensJson: '[]',
 };
-const { actionsJson: _declared, ...GOOD_REST } = GOOD;
-const PARSED = { ...GOOD_REST, actions: JSON.parse(GOOD.actionsJson) };
+const { actionsJson: _declared, screensJson: _screens, ...GOOD_REST } = GOOD;
+const PARSED = { ...GOOD_REST, actions: JSON.parse(GOOD.actionsJson), screens: [] };
 
 const reply = (value: unknown) => new Response(JSON.stringify({
   content: [{ type: 'text', text: JSON.stringify(value) }], stop_reason: 'end_turn', usage: {},
@@ -56,6 +57,12 @@ describe('a Sustainment built from a request alone', () => {
     expect(() => app.parseSustainmentApp({ ...GOOD, js: "fetch('/x')" })).toThrow(/network/);
     expect(() => app.parseSustainmentApp({ ...GOOD, html: '<script>x()</script>' })).toThrow(/html/);
     expect(() => app.parseSustainmentApp({ ...GOOD, html: ' ' })).toThrow(/empty/);
+    // Places belong to Clayware's sidebar: declared, and read by the app.
+    const screensJson = JSON.stringify([{ id: 'dashboard', label: 'ダッシュボード', icon: 'layout-dashboard' }, { id: 'vehicles', label: '車両', icon: 'truck' }]);
+    expect(app.parseSustainmentApp({ ...GOOD, screensJson, js: 'clayware.onScreen(() => {});' }).screens).toHaveLength(2);
+    expect(() => app.parseSustainmentApp({ ...GOOD, screensJson })).toThrow(/never reads/);
+    expect(() => app.parseAppScreens([{ id: 'only', label: '一つ' }])).toThrow(/2 to 12/);
+    expect(() => app.parseAppScreens([{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }])).toThrow(/unique/);
   });
 
   it('sends a broken first answer back once, with what was wrong', async () => {

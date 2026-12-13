@@ -30,17 +30,37 @@ export interface SustainmentAppSource {
   layout?: string;
   /** The records Clay may touch by name, declared with the app. */
   actions?: AppAction[];
+  /** The app's places, declared for Clayware's own sidebar to draw. */
+  screens?: AppScreen[];
 }
+
+export interface AppScreen { id: string; label: string; icon?: string }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source, app_state, app_revision, app_building, app_error, app_writers, updated_at";
+
+/** Pure. Declared screens: few, named, unique. One screen is no
+ *  navigation at all, so it declares none. */
+export function parseAppScreens(value: unknown): AppScreen[] {
+  if (!Array.isArray(value) || value.length === 1 || value.length > 12) throw new Error("screens must be [] or 2 to 12 places");
+  const seen = new Set<string>();
+  return value.map((raw) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("a screen is not an object");
+    const s = raw as Record<string, unknown>;
+    if (typeof s.id !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(s.id) || seen.has(s.id)) throw new Error("screen ids are unique kebab-case");
+    seen.add(s.id);
+    if (typeof s.label !== "string" || !s.label.trim() || s.label.length > 40) throw new Error("a screen needs a short label");
+    if (s.icon !== undefined && (typeof s.icon !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(s.icon))) throw new Error("a screen icon is a lucide kebab-case name");
+    return { id: s.id, label: s.label.trim(), ...(s.icon ? { icon: s.icon as string } : {}) };
+  });
+}
 
 /** Pure. The builder's answer as an app, or why it is not one. The same
  *  bounds the page enforces when it runs the app (generated/model.ts). */
 export function parseSustainmentApp(value: unknown): SustainmentAppSource {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("the app is not an object");
   const v = value as Record<string, unknown>;
-  for (const key of ["title", "html", "css", "js", "dataGuide", "layout", "actionsJson"]) {
+  for (const key of ["title", "html", "css", "js", "dataGuide", "layout", "actionsJson", "screensJson"]) {
     if (typeof v[key] !== "string") throw new Error(`the app has no ${key}`);
   }
   const app = v as unknown as SustainmentAppSource;
@@ -65,7 +85,11 @@ export function parseSustainmentApp(value: unknown): SustainmentAppSource {
   let actions: AppAction[];
   try { actions = parseAppActions(JSON.parse(String(v.actionsJson))); }
   catch (e) { throw new Error(`actionsJson is not declared actions: ${e instanceof Error ? e.message : String(e)}`); }
-  return { title: app.title, html: app.html, css: app.css, js: app.js, dataGuide: app.dataGuide, layout: app.layout, actions };
+  let screens: AppScreen[];
+  try { screens = parseAppScreens(JSON.parse(String(v.screensJson))); }
+  catch (e) { throw new Error(`screensJson is not declared screens: ${e instanceof Error ? e.message : String(e)}`); }
+  if (screens.length && !/clayware\.(screen|onScreen|context\.screen)/.test(app.js)) throw new Error("screens are declared but the js never reads clayware.screen or clayware.onScreen");
+  return { title: app.title, html: app.html, css: app.css, js: app.js, dataGuide: app.dataGuide, layout: app.layout, actions, screens };
 }
 
 // The whole of what the builder knows. Deliberately flat: what to build is
@@ -79,7 +103,7 @@ Make it look like a finished product somebody would pay for, not a wireframe: a 
 
 Runtime. Vanilla HTML fragment, CSS and JavaScript. No frameworks, libraries, network, links, images from URLs, localStorage or cookies. Scripts only in js; no inline event handlers, import/export, eval or navigation. Your js runs inside an async function after the DOM exists. Use DOM APIs and addEventListener, and textContent for anything a person typed.
 
-Shape. Choose the smallest shape the work needs, and always say it in "layout" — layout is required, never omit it — (for example "tabs: pipeline, companies, activity"). Single screen, no navigation, when there is one thing to see and one kind of record. Tabs when the same work has a few views, or two to four related things; tabs in the work's words, detail by opening a row. The app's own sidebar inside the page only when there are five or more things, a hierarchy is the work itself (a wiki's page tree, documents, departments), or finding and opening is the main act. When in doubt choose the smaller shape; never give a two-tab app a sidebar.
+Shape. Choose the smallest shape the work needs, and always say it in "layout" — layout is required, never omit it. Single screen, no navigation, when there is one thing to see and one kind of record: screensJson is []. When the work has two or more places (a dashboard and the things it runs, several record kinds, analysis beside operations), those places are NOT navigation you draw: declare them in screensJson and Clayware's own sidebar draws them under the app. Never draw your own sidebar, navigation panel or top-level tabs for declared screens — the island holds only the open screen. (A hierarchy that is the work itself, like a wiki's page tree, still lives inside its screen; small filters or a detail's sections are not screens.) screensJson is a JSON string: [{"id":"dashboard","label":"ダッシュボード","icon":"layout-dashboard"},{"id":"vehicles","label":"車両","icon":"truck"}] — id kebab-case, label in the request's words, icon a lucide kebab-case name. Two to twelve places, the first is where the app opens. clayware.screen is the open screen's id (this person's own place, never saved in shared state); render that screen, and clayware.onScreen(fn) is called with the new id when the person picks another in the sidebar — re-render then. An unknown or null screen means the first.
 
 Data. clayware.state is the app's saved JSON object, shared by everyone who uses the app, empty at first. await clayware.save(next) saves it and throws on failure; show save errors. save() takes the WHOLE next state, never a patch: to add or change one record, await clayware.save({ ...clayware.state, [key]: record }); to delete one, save a copy of clayware.state with that key removed (never set a key to null). Passing only the changed key would erase everything else. The host then sends only the top-level keys that changed, so keep each record under its own top-level key (for example "invoice:<id>": {...}) and settings under theirs, never one big array two people would overwrite. Ids: Date.now().toString(36) plus a random suffix. clayware.onChange(fn) is called with the new state when someone else saves; re-render without discarding what this person is typing in a focused field. Never erase saved data on startup, never invent records or figures — an app starts empty unless the request gives it real starting content. clayware.context.objectName is the app's name. clayware.context.viewer is who is looking ({id, name, role}, or null): use it for "mine", for who submitted or approved a record (store the viewer id and name on the record, never ask a person to pick their own name from a list), and to show an approver's controls only to the people they belong to. It is display identity; the server records the real actor separately. Money and quantities are numbers in state, formatted for display; dates are yyyy-mm-dd strings.
 
@@ -99,6 +123,7 @@ const APP_SCHEMA = {
     dataGuide: { type: "string" },
     layout: { type: "string" },
     actionsJson: { type: "string" },
+    screensJson: { type: "string" },
   },
 } as const;
 

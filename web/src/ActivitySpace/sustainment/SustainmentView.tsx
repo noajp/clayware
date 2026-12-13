@@ -69,7 +69,7 @@ export function SustainmentView({ sustainmentId, functionId, screen, recordId, o
     const icon = (size: number) => <ItemIcon icon={sustainment.icon} size={size} fallback={<Initial sustainment={sustainment} size={size} />} />;
     return (
       <MainIsland crumbs={[{ id: sustainment.id, label: sustainment.name, icon: icon(14) }]}>
-        <div className="flex-1 overflow-auto"><FreeApp sustainment={sustainment} /></div>
+        <div className="flex-1 overflow-auto"><FreeApp sustainment={sustainment} screen={screen} /></div>
       </MainIsland>
     );
   }
