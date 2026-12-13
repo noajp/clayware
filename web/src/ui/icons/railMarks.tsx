@@ -6,10 +6,12 @@ import { createLucideIcon, type LucideProps } from 'lucide-react';
 // light beside the solid marks.
 export const RAIL_STROKE = 1.8;
 
-// Clay: a speech bubble, a wide oval with a small tail curling out at its
-// lower left — talking to Clay. The rail's entry to Clay.
+// Clay: a hexagon lying on its side with two upright eyes — Clay's face.
+// The rail's entry to Clay.
 const ChatBubble = createLucideIcon('ClayChat', [
-  ['path', { d: 'M7.31 19.23A10 8.75 0 1 0 3.81 16.52C3.75 17.9 3.4 19.4 2.75 20.5C4.4 20.55 5.95 20.1 7.31 19.23Z', key: 'bubble' }],
+  ['path', { d: 'M2.5 12 7 4h10l4.5 8-4.5 8H7Z', key: 'face' }],
+  ['path', { d: 'M10 11.25v1.5', key: 'eye-left' }],
+  ['path', { d: 'M14 11.25v1.5', key: 'eye-right' }],
 ]);
 // Activity: a ticked box with round corners — the work that gets done.
 const CheckBox = createLucideIcon('ActivityCheck', [
