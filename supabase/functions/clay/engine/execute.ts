@@ -564,10 +564,16 @@ export async function execute(a: ExecArgs): Promise<void> {
   // definitions (thinking blocks are bound to that prefix). A tool whose
   // integration went away since answers with an error instead.
   // The browser on the person's own computer, when they run one and it is on.
-  const { data: runnerRows } = run.activity_space_id && run.triggered_by
-    ? await admin.from("assets").select("id, name, manifest, last_seen_at")
-      .eq("activity_space_id", run.activity_space_id).eq("status", "active").eq("claimed_by", run.triggered_by)
-      .order("last_seen_at", { ascending: false }).limit(10)
+  // A Space run uses that Space's accepted runner. A personal Element has
+  // no Space by design, so it may use a runner the same person accepted;
+  // Space credentials remain unavailable to it below.
+  let runnerQuery = run.triggered_by
+    ? admin.from("assets").select("id, name, manifest, last_seen_at")
+      .eq("status", "active").eq("claimed_by", run.triggered_by)
+    : null;
+  if (runnerQuery && run.activity_space_id) runnerQuery = runnerQuery.eq("activity_space_id", run.activity_space_id);
+  const { data: runnerRows } = runnerQuery
+    ? await runnerQuery.order("last_seen_at", { ascending: false }).limit(10)
     : { data: [] };
   const runner = pickRunner((runnerRows ?? []) as RunnerRow[], Date.now());
   if (runner) integrationSummary.push({ name: `この人の PC のブラウザ（${runner.name}）`, kind: "PC", delegation: "read_only", tools: RUNNER_TOOLS.length });

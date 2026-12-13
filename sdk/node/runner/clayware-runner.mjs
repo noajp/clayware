@@ -26,9 +26,10 @@
 //   CLAYWARE_SPACE / --space       the Space id                        first run only
 //   CLAYWARE_NAME  / --name        the runner's name (default: "<host>'s browser")
 //   --headless                  no visible window
-//   --live-view                 send only the latest browser frame to the person
-//                               who accepted this runner, and let them take
-//                               exclusive control. Login pages are never sent.
+//   --no-live-view              turn off the live browser screen. By default
+//                               only the latest frame goes to the person who
+//                               accepted this runner, who may take exclusive
+//                               control. Login pages are never sent.
 //   --allow-writes              let pages submit forms
 //   --browser chromium          use Playwright's bundled Chromium instead of Google Chrome
 //   --isolated --shell          this runner is a disposable VM (e.g. a Vercel Sandbox):
@@ -72,7 +73,7 @@ const ENV_TOKEN = (process.env.CLAYWARE_TOKEN ?? '').trim();
 /** Where shell commands run and relative file paths point. */
 const WORKDIR = process.env.CLAYWARE_WORKDIR ?? join(HOME, 'work');
 const ALLOW_WRITES = flag('allow-writes');
-const LIVE_VIEW = flag('live-view') && !NO_BROWSER;
+const LIVE_VIEW = !flag('no-live-view') && !NO_BROWSER;
 const VERSION = '0.3.0';
 
 const log = (...m) => console.error(`[clayware-runner ${new Date().toLocaleTimeString()}]`, ...m);
