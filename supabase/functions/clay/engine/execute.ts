@@ -1253,7 +1253,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     } catch { /* the ask is a courtesy on top of the run; never its failure */ }
   };
 
-  const callRunner = async (call: ToolCall, target: RunnerRow | null, read: (result: unknown) => string): Promise<{ content: string; is_error?: boolean }> => {
+  const callRunner = async (call: ToolCall, target: RunnerRow | null, read: (result: unknown) => string): Promise<{ content: string; is_error?: boolean; images?: ToolImage[] }> => {
     if (!target) return { content: "この道具の実行役は今つながっていません。ほかの道具で進めるか、つながっていないことを報告してください。", is_error: true };
     // A pc_type step is written when the call lands, not before: only
     // the runner can say whether the field it filled was a password
@@ -1270,7 +1270,12 @@ export async function execute(a: ExecArgs): Promise<void> {
     }
     if (!settled.ok) return { content: settled.content, is_error: true };
     await noteSignInWall(settled.result);
-    return { content: read(settled.result) };
+    const shot = settled.result && typeof settled.result === "object"
+      ? (settled.result as { screenshot_jpeg?: unknown }).screenshot_jpeg : null;
+    return {
+      content: read(settled.result),
+      ...(typeof shot === "string" && shot ? { images: [{ mimeType: "image/jpeg", data: shot }] } : {}),
+    };
   };
 
   /**

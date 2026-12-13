@@ -344,6 +344,60 @@ const MACHINE = {
   },
 };
 
+/** One screenshot small enough for the relay's result limit. */
+async function computerShot(p) {
+  let frame = await p.screenshot({ type: 'jpeg', quality: 42 });
+  if (frame.length > 165_000) frame = await p.screenshot({ type: 'jpeg', quality: 24 });
+  const size = p.viewportSize() ?? { width: 1280, height: 900 };
+  return {
+    url: p.url(), title: await p.title().catch(() => ''),
+    width: size.width, height: size.height,
+    text: `画面 ${size.width}×${size.height}。座標はこの画面のピクセルで指定する。`,
+    links: [], screenshot_jpeg: frame.toString('base64'),
+  };
+}
+
+/** Split the cursor: visible virtual cursors type into independent
+ *  fields at the same time. One page has one real focus, so this is
+ *  interleaved DOM input with real input/change events, not several
+ *  operating-system mice. Order-dependent work stays sequential. */
+async function parallelType(p, items) {
+  return p.evaluate(async (rows) => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const layer = document.createElement('div');
+    layer.dataset.clayCursors = '1';
+    layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647';
+    document.body.append(layer);
+    const jobs = rows.map((row, i) => {
+      const hit = document.elementFromPoint(row.x, row.y);
+      const el = hit?.closest('input,textarea,[contenteditable="true"]')
+        ?? hit?.querySelector?.('input,textarea,[contenteditable="true"]');
+      const cursor = document.createElement('div');
+      cursor.textContent = String(i + 1);
+      cursor.style.cssText = `position:absolute;left:${row.x}px;top:${row.y}px;width:20px;height:20px;margin:-2px 0 0 -2px;background:#111;color:#fff;border:2px solid #fff;border-radius:50% 50% 50% 4px;font:700 11px sans-serif;display:grid;place-items:center;box-shadow:0 1px 5px #0008`;
+      layer.append(cursor);
+      return { ...row, el, done: 0, ok: !!el && el.type !== 'password' };
+    });
+    const set = (el, value) => {
+      if (el.isContentEditable) el.textContent = value;
+      else {
+        const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value);
+      }
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    };
+    for (const j of jobs) if (j.ok) set(j.el, '');
+    const longest = Math.max(0, ...jobs.map((j) => [...j.text].length));
+    for (let n = 1; n <= longest; n++) {
+      for (const j of jobs) if (j.ok) set(j.el, [...j.text].slice(0, n).join(''));
+      await sleep(18);
+    }
+    for (const j of jobs) if (j.ok) j.el.dispatchEvent(new Event('change', { bubbles: true }));
+    setTimeout(() => layer.remove(), 1200);
+    return jobs.map((j, i) => ({ cursor: i + 1, ok: j.ok, x: j.x, y: j.y }));
+  }, items);
+}
+
 const BROWSER_TOOLS = {
   async open({ url }) {
     if (typeof url !== 'string' || !/^https?:\/\//.test(url)) throw new Error('url must start with http(s)://');
@@ -412,6 +466,43 @@ const BROWSER_TOOLS = {
     await settle(p);
     const still = await passwordField(p);
     return { ...(await snapshot(p)), signed_in: !still, ...(still ? { reason: 'still_walled' } : {}) };
+  },
+  async computer(input) {
+    const p = await browser();
+    if (await passwordField(p).catch(() => null)) {
+      throw new Error('ログイン画面はComputer Useの写真にしません。pc_sign_inを使ってください');
+    }
+    const x = Math.max(0, Math.min(3840, Number(input.x) || 0));
+    const y = Math.max(0, Math.min(2160, Number(input.y) || 0));
+    let note = '';
+    if (input.action === 'click') await p.mouse.click(x, y);
+    else if (input.action === 'double_click') await p.mouse.dblclick(x, y);
+    else if (input.action === 'type') await p.keyboard.type(String(input.text ?? '').slice(0, 4000));
+    else if (input.action === 'key') await p.keyboard.press(String(input.key ?? 'Enter').slice(0, 60));
+    else if (input.action === 'scroll') {
+      if (input.x != null) await p.mouse.move(x, y);
+      await p.mouse.wheel(0, Math.max(-5000, Math.min(5000, Number(input.delta_y) || 600)));
+    } else if (input.action === 'drag') {
+      await p.mouse.move(x, y); await p.mouse.down();
+      await p.mouse.move(Number(input.to_x) || 0, Number(input.to_y) || 0, { steps: 12 });
+      await p.mouse.up();
+    } else if (input.action === 'wait') {
+      await p.waitForTimeout(Math.min(10, Math.max(0, Number(input.seconds) || 1)) * 1000);
+    } else if (input.action === 'parallel_type') {
+      const items = (Array.isArray(input.items) ? input.items : []).slice(0, 12).map((i) => ({
+        x: Math.max(0, Math.min(3840, Number(i.x) || 0)),
+        y: Math.max(0, Math.min(2160, Number(i.y) || 0)),
+        text: String(i.text ?? '').slice(0, 2000),
+      }));
+      if (!items.length) throw new Error('parallel_type needs items');
+      const done = await parallelType(p, items);
+      note = `並列入力: ${done.filter((d) => d.ok).length}/${done.length}項目 ${JSON.stringify(done)}`;
+    } else if (input.action !== 'screenshot') throw new Error('unknown computer action');
+    if (input.action !== 'screenshot') await settle(p);
+    if (await passwordField(p).catch(() => null)) {
+      return { url: p.url(), title: await p.title().catch(() => ''), text: 'ログイン画面に着きました。写真は返しません。pc_sign_inを使ってください。', links: [] };
+    }
+    return { ...(await computerShot(p)), ...(note ? { note } : {}) };
   },
   async back() {
     const p = await browser();
