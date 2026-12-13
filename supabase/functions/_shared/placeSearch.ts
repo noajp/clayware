@@ -27,6 +27,7 @@ async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<str
   let last: Record<string, unknown> = {};
   let failure = "";
   overpassAttempts.length = 0;
+  overpassAttempts.push(`ql=${ql}`);
   const form = `data=${encodeURIComponent(ql)}`;
   // Public instances from the OSM wiki. The main one sometimes answers
   // 200 with no elements for a query it answered a minute earlier, and
@@ -43,14 +44,14 @@ async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<str
     try {
       const res = await fetchImpl(url, {
         method: body ? "POST" : "GET",
-        headers: { ...(type ? { "content-type": type } : {}), accept: "application/json", "user-agent": UA },
+        headers: { ...(type ? { "content-type": type } : {}), "user-agent": UA },
         ...(body ? { body } : {}),
         signal: AbortSignal.timeout(40_000),
       });
       const text = await res.text();
       let data: Record<string, unknown> = {};
       try { data = JSON.parse(text) as Record<string, unknown>; } catch { /* an HTML refusal */ }
-      overpassAttempts.push(`${new URL(url).host} ${res.status} elements=${rows(data.elements).length}${str(data.remark) ? ` remark=${str(data.remark)}` : ""}${Object.keys(data).length ? "" : ` body=${text.slice(0, 120).replace(/\s+/g, " ")}`}`);
+      overpassAttempts.push(`${new URL(url).host} ${res.status} elements=${rows(data.elements).length} gen=${str(data.generator)}${str(data.remark) ? ` remark=${str(data.remark)}` : ""}${Object.keys(data).length ? "" : ` body=${text.slice(0, 120).replace(/\s+/g, " ")}`}`);
       if (!res.ok) { failure = `Overpass HTTP ${res.status}`; continue; }
       last = data;
       if (rows(last.elements).length) return last;
