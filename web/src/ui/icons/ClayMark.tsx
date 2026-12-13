@@ -10,7 +10,7 @@ const CELL_EYES = 'M11 12h0M13 12h0';
 // works it comes alive in one loop (globals.css, .clay-mark): the frame spins
 // round, the eyes look left and right, it divides into two hexagons and then
 // four, they come back together into one, and it blinks. At rest it is
-// still. Reduced motion keeps it still.
+// still.
 export function ClayMark({ size = 16, working = false, className }: {
   size?: number;
   /** Animate while Clay is at work. */

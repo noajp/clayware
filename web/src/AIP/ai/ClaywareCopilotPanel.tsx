@@ -19,7 +19,6 @@ import {
   Square,
   X,
 } from '@/ui/icons';
-import { ClayAvatar } from './ClayAvatar';
 import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { buildCopilotContext, type ChatPlanStep, type CopilotAttachment, type CopilotContext, type CopilotSubject } from './useClaywareCopilot';
 import {
@@ -38,7 +37,7 @@ import { ChatPlan } from './ChatPlan';
 import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
 import { ClaywareFilePicker } from './ClaywareFilePicker';
 import { CopilotFolderPicker } from './CopilotFolderPicker';
-import { useClayMood, useCopilotConversation } from './CopilotProvider';
+import { useCopilotConversation } from './CopilotProvider';
 import { CredentialChatHint } from '@/AIP/connectors/CredentialChatHint';
 import { getActiveSpaceId, useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useIsSpaceOwner } from '@/AIP/connectors/data';
@@ -73,17 +72,6 @@ const QUICK_STARTERS = [
     prompt: 'Find Elements that have stalled',
   },
 ] as const;
-
-/**
- * Clay's size on the Agent screen, by the stage's height (cqh): minimum, default and
- * maximum in one clamp. Clay greets on the empty screen; once a message is sent Clay
- * leaves the stage and the conversation takes all of it — each answer carries Clay's
- * own small mark.
- */
-const CLAY_SIZE = {
-  page: { empty: 'clamp(112px, 26cqh, 176px)', chat: '0px' },
-  floating: { empty: 'clamp(48px, 20cqh, 112px)', chat: '0px' },
-} as const;
 
 /**
  * The glide between the empty and the chatting layout: a move within the screen. Under
@@ -163,17 +151,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [clayHover, setClayHover] = useState(false);
-  const [clayCheer, setClayCheer] = useState(false);
-  const clayCheerTimer = useRef<number | null>(null);
-  const baseClayMood = useClayMood();
-  const clayMood = clayCheer ? 'cheer' : clayHover && baseClayMood === 'idle' ? 'wave' : baseClayMood;
-  const triggerClayCheer = () => {
-    setClayCheer(true);
-    if (clayCheerTimer.current) window.clearTimeout(clayCheerTimer.current);
-    clayCheerTimer.current = window.setTimeout(() => setClayCheer(false), 1800);
-  };
-  useEffect(() => () => { if (clayCheerTimer.current) window.clearTimeout(clayCheerTimer.current); }, []);
   const {
     messages,
     streaming,
@@ -462,7 +439,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   // Readable measure for the conversation stream and composer.
   const column = page ? 'mx-auto w-full max-w-[720px]' : 'w-full';
   const canSend = !noClay && !stopping && (input.trim().length > 0 || files.length > 0);
-  const claySize = CLAY_SIZE[page ? 'page' : 'floating'][isEmpty ? 'empty' : 'chat'];
   const starters = page ? QUICK_STARTERS : QUICK_STARTERS.slice(0, 3);
 
   const composerForm = (
@@ -803,22 +779,14 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       {/* One AI panel across the app: on Slides it is the open deck's
           assistant (its conversation and composer), elsewhere Clayware's. */}
       {subject?.kind === 'slides' ? <SlidesAssistant /> : (
-        /* One layout for the whole conversation. Empty, the spacers centre Clay and
-           the composer together; once a message is sent the spacers fold, Clay
-           leaves, and the conversation opens above the composer instead of the
-           screen switching. Sizes follow the stage height (container units). */
+        /* One layout for the whole conversation. Empty, the spacers centre the
+           greeting and the composer together; once a message is sent the spacers
+           fold, the greeting leaves, and the conversation opens above the composer
+           instead of the screen switching. */
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [container-type:size]">
           <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty ? 1 : 0 }} />
 
           <div className={`flex flex-none flex-col items-center ${page && isEmpty ? 'px-6 pt-2' : page ? 'px-6' : 'px-3'}`}>
-            <div
-              onMouseEnter={() => setClayHover(true)}
-              onMouseLeave={() => setClayHover(false)}
-              className={GLIDE}
-              style={{ width: claySize, height: claySize }}
-            >
-              {isEmpty && <ClayAvatar size="stage" mood={clayMood} orbitable onTap={triggerClayCheer} />}
-            </div>
             <Reveal open={isEmpty} className="w-full">
               <div className="flex flex-col items-center pt-3 text-center">
                 <h2 className={`font-semibold tracking-[-0.02em] text-foreground ${page ? 'text-[21px]' : 'text-[14px]'}`}>
