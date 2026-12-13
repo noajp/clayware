@@ -65,6 +65,16 @@ describe('a Sustainment built from a request alone', () => {
     expect(() => app.parseAppScreens([{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }])).toThrow(/unique/);
   });
 
+  it('keeps static a page, mechanically', () => {
+    const page = { ...GOOD, actionsJson: '[]', js: "document.getElementById('list').textContent = '料金';" };
+    expect(app.parseSustainmentApp(page, 'static').actions).toEqual([]);
+    expect(() => app.parseSustainmentApp(GOOD, 'static')).toThrow(/static/);
+    expect(() => app.parseSustainmentApp({ ...page, js: 'clayware.save({})' }, 'static')).toThrow(/static/);
+    expect(() => app.parseSustainmentApp({ ...page, js: "clayware['save']({})" }, 'static')).toThrow(/static/);
+    const screensJson = JSON.stringify([{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }]);
+    expect(() => app.parseSustainmentApp({ ...page, screensJson, js: 'clayware.onScreen(() => {});' }, 'static')).toThrow(/static/);
+  });
+
   it('sends a broken first answer back once, with what was wrong', async () => {
     const bodies: string[] = [];
     let calls = 0;

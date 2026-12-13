@@ -18,6 +18,7 @@ export interface SustainmentApp {
   building: boolean;
   buildError: string | null;
   buildStuck: boolean;
+  kind: string;
 }
 
 /** Declared screens as the sidebar may draw them; anything else in
@@ -46,8 +47,9 @@ export function useSustainmentApp(sustainmentId: string | null) {
     // While the builder writes, look often; once it is an app, now and then.
     refetchInterval: (q) => (q.state.data?.building ? 3_000 : 20_000),
     queryFn: async (): Promise<SustainmentApp | null> => {
+      // Generated types lag the static migration, so app_kind rides a cast.
       const { data, error } = await supabase.from('sustainments')
-        .select('app_source, app_state, app_revision, app_building, app_error, updated_at').eq('id', sustainmentId!).maybeSingle();
+        .select('app_source, app_state, app_revision, app_building, app_error, app_kind, updated_at' as '*').eq('id', sustainmentId!).maybeSingle();
       if (error) throw error;
       if (!data) return null;
       // The worker lives 150 seconds. A build older than four minutes
@@ -63,6 +65,7 @@ export function useSustainmentApp(sustainmentId: string | null) {
         building: Boolean(data.app_building) && !buildStuck,
         buildError: data.app_error ?? null,
         buildStuck,
+        kind: (data as { app_kind?: string }).app_kind ?? 'app',
       };
     },
   });
