@@ -507,6 +507,7 @@ function WorkspaceContent({
     // (Inbox, My profile).
     if (section === 'assistant') { if (activeTab.activeView !== 'ai') setActiveView('ai'); return; }
     if (section === 'inbox') { if (activeTab.activeView !== 'inbox') setActiveView('inbox'); return; }
+    if (section === 'note') { if (activeTab.activeView !== 'note') setActiveView('note'); return; }
     if (railSectionOf(activeTab.activeView) === section) return;
     if (section === 'activity') {
       // The first time: the first Vision.
