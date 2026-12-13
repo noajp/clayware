@@ -51,7 +51,7 @@ async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<str
       const text = await res.text();
       let data: Record<string, unknown> = {};
       try { data = JSON.parse(text) as Record<string, unknown>; } catch { /* an HTML refusal */ }
-      overpassAttempts.push(`${new URL(url).host} ${res.status} elements=${rows(data.elements).length} gen=${str(data.generator)}${str(data.remark) ? ` remark=${str(data.remark)}` : ""}${Object.keys(data).length ? "" : ` body=${text.slice(0, 120).replace(/\s+/g, " ")}`}`);
+      overpassAttempts.push(`${new URL(url).host} ${res.status} elements=${rows(data.elements).length} gen=${str(data.generator)}${str(data.remark) ? ` remark=${str(data.remark)}` : ""} body=${text.slice(0, 200).replace(/\s+/g, " ")}`);
       if (!res.ok) { failure = `Overpass HTTP ${res.status}`; continue; }
       last = data;
       if (rows(last.elements).length) return last;
