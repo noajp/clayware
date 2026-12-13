@@ -15,6 +15,7 @@ import { ScreenIcon } from '@/Function/sustainment/ScreenIcon';
 import { screensOf, type Screen } from '@/Function/sustainment/screens';
 import { useSustainmentFunctions } from '@/hooks/useSustainmentFunctions';
 import { useSustainmentRecords } from '@/hooks/useSustainmentRecords';
+import { useSustainmentApp } from '@/hooks/useSustainmentApp';
 import { HAS_RECORDS, NOT_ALLOWED, useSustainments } from '@/hooks/useSustainments';
 import type { SustainmentFunction } from '@/types/database';
 
@@ -44,10 +45,12 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
   const { data: sustainments, deleteSustainment } = useSustainments();
   const sustainment = sustainments.find((s) => s.id === sustainmentId) ?? null;
   const { data: functions, loading } = useSustainmentFunctions(sustainment?.id ?? null);
+  const { app } = useSustainmentApp(sustainment?.id ?? null);
   if (!sustainment) return null;
   const published = functions.filter((f) => f.status === 'published');
-  // One app built from a request has no functions and no setup: its own
-  // navigation is inside it, and changes are asked of Clay.
+  // One app built from a request has no functions and no setup. Its
+  // places are declared with the app and drawn here, in Clayware's own
+  // sidebar; the island holds only the open screen.
   const freeApp = (sustainment.app_revision ?? 0) > 0 || sustainment.app_building;
   const remove = async () => {
     const message = functions.length > 0
@@ -76,7 +79,9 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
           </DropdownMenuContent>
         </DropdownMenu>
       )} />
-      <SidebarRow active={functionId === null} label={t('Home')} icon={<Home size={16} />} onClick={() => onGo({ functionId: null })} />
+      {freeApp && app && app.screens.length > 0
+        ? <AppScreens sustainmentId={sustainment.id} screens={app.screens} screen={screen} onGo={onGo} />
+        : <SidebarRow active={functionId === null} label={t('Home')} icon={<Home size={16} />} onClick={() => onGo({ functionId: null })} />}
       {!freeApp && published.map((f) => (
         <FunctionMenu key={f.id} fn={f} named={published.length > 1} open={functionId === f.id} screen={screen} onGo={onGo} />
       ))}
@@ -89,6 +94,34 @@ export function SustainmentList({ sustainmentId, functionId, screen, onGo, onDel
               onClick={() => onGo({ functionId: f.id, screen: 'definition' })} />
           ))}
       </SidebarFold>}
+    </>
+  );
+}
+
+/** A free app's declared places, in the sidebar's own grammar: quiet
+ *  icon-and-label rows, folded under their headings where the app
+ *  declared sections. The app draws no navigation of its own. */
+function AppScreens({ sustainmentId, screens, screen, onGo }: {
+  sustainmentId: string;
+  screens: { id: string; label: string; icon?: string; group?: string }[];
+  screen: string | null;
+  onGo: Go;
+}) {
+  const row = (s: typeof screens[number]) => (
+    <SidebarRow key={s.id} size="sm" label={s.label}
+      icon={<ItemIcon icon={s.icon ? `lucide:${s.icon}` : null} size={16} fallback={<Box size={16} />} />}
+      active={screen === s.id || (!screens.some((x) => x.id === screen) && s.id === screens[0].id)}
+      onClick={() => onGo({ functionId: null, screen: s.id })} />
+  );
+  const groups = [...new Set(screens.map((s) => s.group).filter(Boolean))] as string[];
+  return (
+    <>
+      <div className="space-y-0.5">{screens.filter((s) => !s.group).map(row)}</div>
+      {groups.map((g) => (
+        <SidebarFold key={g} id={`sustainment-app:${sustainmentId}:${g}`} label={g}>
+          {screens.filter((s) => s.group === g).map(row)}
+        </SidebarFold>
+      ))}
     </>
   );
 }

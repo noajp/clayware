@@ -8,7 +8,7 @@ const json = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 // no child frames allowed there is no fresh window to fetch them back from.
 const NO_WEBRTC = `(()=>{for(const k of ['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel','RTCSessionDescription','RTCIceCandidate','RTCRtpSender','RTCRtpReceiver','RTCRtpTransceiver']){try{Object.defineProperty(window,k,{value:undefined,writable:false,configurable:false});}catch{}}})();`;
 
-export function appDocument(source: AppSource, state: AppState, context: { objectId: string; objectName: string; viewer?: { id: string; name: string; role: string } | null }, channel: string, theme: Record<string, string>, libraryCode: string[] = []) {
+export function appDocument(source: AppSource, state: AppState, context: { objectId: string; objectName: string; viewer?: { id: string; name: string; role: string } | null; screen?: string | null }, channel: string, theme: Record<string, string>, libraryCode: string[] = []) {
   const app = parseAppSource(source);
   const bootstrap = `
 const channel=${json(channel)};
@@ -20,7 +20,7 @@ const requestRead=type=>()=>new Promise((resolve,reject)=>{
  pending.set(id,{resolve,reject,timer});send(type,{id});
 });
 const requestContext=requestRead('read-context');
-const watchers=[];
+const watchers=[];const screenWatchers=[];
 const clayware={readContext:requestContext,readSpace:requestRead('read-space'),context:${json(context)},state:${json(state)},save(value){
   return new Promise((resolve,reject)=>{
     const id=++sequence;
@@ -30,7 +30,8 @@ const clayware={readContext:requestContext,readSpace:requestRead('read-space'),c
     // The state this save started from goes with it: the host sends only what changed since then.
     send('save',{id,value,base:clayware.state});
   });
-},onChange(fn){if(typeof fn==='function')watchers.push(fn);}};
+},onChange(fn){if(typeof fn==='function')watchers.push(fn);},screen:null,onScreen(fn){if(typeof fn==='function')screenWatchers.push(fn);}};
+clayware.screen=clayware.context.screen??null;
 // Apps saved earlier call the runtime by its earlier name.
 const alcon=clayware;
 window.addEventListener('message',event=>{
@@ -42,6 +43,12 @@ window.addEventListener('message',event=>{
   if(event.source!==parent||event.data?.channel!==channel||!['saved','context'].includes(event.data?.type))return;
   const p=pending.get(event.data.id);if(!p)return;pending.delete(event.data.id);clearTimeout(p.timer);
   if(event.data.error)p.reject(new Error(event.data.error));else p.resolve(event.data.value);
+});
+window.addEventListener('message',event=>{
+  if(event.source!==parent||event.data?.channel!==channel||event.data?.type!=='screen')return;
+  clayware.screen=event.data.value??null;clayware.context.screen=clayware.screen;
+  for(const fn of screenWatchers){try{fn(clayware.screen);}catch(error){send('error',{message:String(error?.message||error)});}}
+  if(typeof __claywareMeasure==='function')__claywareMeasure();
 });
 window.addEventListener('error',event=>send('error',{message:event.message}));
 window.addEventListener('unhandledrejection',event=>send('error',{message:String(event.reason?.message||event.reason)}));
