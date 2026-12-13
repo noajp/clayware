@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
-import { Folder, MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
+import { Folder, FolderLine, MoreHorizontal, Plus, SlidersHorizontal } from '@/ui/icons';
 import { Popover, PopoverTrigger } from '@/ui/popover';
 import { DirectionToggle, LabeledSelect, PropertyPill } from '@/Function/shared/listControls';
 import { Switch } from '@/Function/settings/SettingsControls';
@@ -22,7 +22,7 @@ import { RenameInput } from '@/Function/shared/RenameInput';
 import { shelveNotebooks } from '@/Function/notebook/noteFolders';
 import { NOTEBOOK_DRAG_TYPE } from '@/Function/notebook/notebookDrag';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
-import { NavNoteIcon } from '@/Frame/sidebar/NavIcons';
+import { FOLDER_SCALE, NavNoteIcon } from '@/Frame/sidebar/NavIcons';
 import { useNotes } from '@/hooks/useNotesDb';
 import { useNoteFolders } from '@/hooks/noteFoldersData';
 import { useCurrentUserId } from '@/providers/authContext';
@@ -244,14 +244,14 @@ export function NotebookShelf({ shelfId, onNavigate }: {
             {groups ? groups.map((g, gi) => (
               <div key={g.id} role="rowgroup">
                 {/* The band of the Elements list's groups: the fold near the
-                    edge, the folder 30px in under the rows' marks, the name
-                    where the rows' names start (54px in). */}
+                    edge, the folder under the rows' marks (16px in, the
+                    rows' own inset), the name where the rows' names start. */}
                 <button type="button" aria-expanded={!folded.has(g.id)}
                   aria-label={`${g.label}: ${folded.has(g.id) ? t('Expand') : t('Collapse')}`}
                   onClick={() => setFolded((cur) => { const next = new Set(cur); if (next.has(g.id)) next.delete(g.id); else next.add(g.id); return next; })}
                   className={`relative flex min-h-[2.625rem] w-full items-center rounded-lg bg-muted/70 pl-[42px] pr-2 text-left transition-colors hover:bg-muted ${gi === 0 ? '' : 'mt-1.5'}`}>
                   <span className="absolute left-1 flex items-center text-muted-foreground"><DisclosureTriangle open={!folded.has(g.id)} /></span>
-                  <span className="absolute left-[18px] flex items-center text-foreground/70">{g.id === 'none' ? <NavNoteIcon size={16} /> : <Folder size={16} />}</span>
+                  <span className="absolute left-4 flex items-center text-foreground/70">{g.id === 'none' ? <NavNoteIcon size={16} /> : <FolderLine size={16} className={FOLDER_SCALE} />}</span>
                   <span className="min-w-0 truncate text-[15px] font-medium text-foreground">{g.label}</span>
                   <span className="ml-2 text-[15px] font-normal tabular-nums text-muted-foreground/70">{g.books.length}</span>
                 </button>

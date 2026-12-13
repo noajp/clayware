@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, type DragEvent, type ReactNode } from 'react';
-import { Folder, FolderPlus, MoreHorizontal } from '@/ui/icons';
+import { FolderLine, FolderPlus, MoreHorizontal } from '@/ui/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -108,7 +108,7 @@ export function NoteList({ navigation, actions, onOpenShelf }: {
           onClick={() => onOpenShelf(null)} />
         {shelf.folders.map(({ folder, books }) => (
           <SidebarRow key={folder.id} {...dropProps(folder.id)} className={dropTone(folder.id)}
-            active={lit === folder.id} icon={<Folder size={16} className={FOLDER_SCALE} />} label={folder.name || t('Untitled')}
+            active={lit === folder.id} icon={<FolderLine size={16} className={FOLDER_SCALE} />} label={folder.name || t('Untitled')}
             title={folder.name || t('Untitled')} onClick={() => onOpenShelf(folder.id)}
             actions={(
               <DropdownMenu>
