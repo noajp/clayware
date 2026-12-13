@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type ToolDef, type ToolResult } from "../boardTools.ts";
 import { askJson } from "../modelCall.ts";
+import { parseAppActions, planAppAction, type AppAction } from "./sustainmentAppActions.ts";
 
 // A Sustainment as a free-standing app: the person says what they want, a
 // builder with no other context writes one small web app for exactly that,
@@ -27,6 +28,8 @@ export interface SustainmentAppSource {
   dataGuide: string;
   /** single | tabs | sidebar, and the screens, in the builder's words. */
   layout?: string;
+  /** The records Clay may touch by name, declared with the app. */
+  actions?: AppAction[];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,7 +40,7 @@ export const APP_COLUMNS = "id, activity_space_id, name, app_request, app_source
 export function parseSustainmentApp(value: unknown): SustainmentAppSource {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("the app is not an object");
   const v = value as Record<string, unknown>;
-  for (const key of ["title", "html", "css", "js", "dataGuide"]) {
+  for (const key of ["title", "html", "css", "js", "dataGuide", "layout", "actionsJson"]) {
     if (typeof v[key] !== "string") throw new Error(`the app has no ${key}`);
   }
   const app = v as unknown as SustainmentAppSource;
@@ -59,7 +62,10 @@ export function parseSustainmentApp(value: unknown): SustainmentAppSource {
   } catch (e) {
     throw new Error(`the js does not parse: ${e instanceof Error ? e.message : String(e)}`);
   }
-  return { title: app.title, html: app.html, css: app.css, js: app.js, dataGuide: app.dataGuide };
+  let actions: AppAction[];
+  try { actions = parseAppActions(JSON.parse(String(v.actionsJson))); }
+  catch (e) { throw new Error(`actionsJson is not declared actions: ${e instanceof Error ? e.message : String(e)}`); }
+  return { title: app.title, html: app.html, css: app.css, js: app.js, dataGuide: app.dataGuide, layout: app.layout, actions };
 }
 
 // The whole of what the builder knows. Deliberately flat: what to build is
@@ -77,6 +83,8 @@ Shape. Choose the smallest shape the work needs, and always say it in "layout" �
 
 Data. clayware.state is the app's saved JSON object, shared by everyone who uses the app, empty at first. await clayware.save(next) saves it and throws on failure; show save errors. save() takes the WHOLE next state, never a patch: to add or change one record, await clayware.save({ ...clayware.state, [key]: record }); to delete one, save a copy of clayware.state with that key removed (never set a key to null). Passing only the changed key would erase everything else. The host then sends only the top-level keys that changed, so keep each record under its own top-level key (for example "invoice:<id>": {...}) and settings under theirs, never one big array two people would overwrite. Ids: Date.now().toString(36) plus a random suffix. clayware.onChange(fn) is called with the new state when someone else saves; re-render without discarding what this person is typing in a focused field. Never erase saved data on startup, never invent records or figures — an app starts empty unless the request gives it real starting content. clayware.context.objectName is the app's name. clayware.context.viewer is who is looking ({id, name, role}, or null): use it for "mine", for who submitted or approved a record (store the viewer id and name on the record, never ask a person to pick their own name from a list), and to show an approver's controls only to the people they belong to. It is display identity; the server records the real actor separately. Money and quantities are numbers in state, formatted for display; dates are yyyy-mm-dd strings.
 
+actionsJson: a JSON string declaring the named actions another agent uses instead of raw state, for every kind of record the app has. Each action is {"name":"addCompany","description":"...","kind":"add","keyPrefix":"company:","fields":[{"name":"name","type":"string","required":true},{"name":"created","type":"string","today":true}]}. kind is add, update, remove or list; update and remove take the record id, list needs no fields. Field types are string, number or boolean; a status field lists its "values". Declare add, update, remove and list for each record kind unless the work forbids one (money records get add and list, and a correction is a new record, never an edit). The screen must save exactly the prefixes and fields declared here — one truth, two entrances. An app with no records declares [].
+
 dataGuide: a short plain description of how you laid out the state — each top-level key pattern, the fields of each record and what they mean, the values a status can take — so another agent can read and add records correctly without reading your code.
 
 When you are given an existing app and a change, return the whole app with the change made, keeping its state layout compatible with what is already saved unless the change requires otherwise, and say so in dataGuide.`;
@@ -90,6 +98,7 @@ const APP_SCHEMA = {
     js: { type: "string" },
     dataGuide: { type: "string" },
     layout: { type: "string" },
+    actionsJson: { type: "string" },
   },
 } as const;
 
@@ -228,6 +237,16 @@ export const APP_READ_TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "listSustainmentAppActions",
+    description: "自由アプリが宣言した名前つきアクション（記録の追加・修正・削除・一覧と、その項目）を返す。アプリのデータを会話で触る前に読み、invokeSustainmentAppAction で実行する。アクションがあるアプリの生JSONは触らない。",
+    input_schema: {
+      type: "object",
+      properties: { id: { type: "string", description: "Sustainment の UUID" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export const APP_WRITE_TOOLS: ToolDef[] = [
@@ -283,8 +302,22 @@ export const APP_WRITE_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "invokeSustainmentAppAction",
+    description: "自由アプリの名前つきアクションを一つ実行する。先に listSustainmentAppActions で名前と項目を読み、その項目だけを input に渡す（修正・削除は記録の id つき）。項目違い・値違いはサーバが拒否し、変更は誰が何を変えたか履歴に残る。",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Sustainment の UUID" },
+        action: { type: "string", description: "宣言されたアクション名" },
+        input: { type: "object", description: "そのアクションの項目（修正・削除は id つき）" },
+      },
+      required: ["id", "action"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "updateSustainmentAppData",
-    description: "自由アプリのデータを書き換える。先に getSustainmentApp で dataGuide と今の state を読み、その置き方どおりに、変えるトップレベルのキーだけを set に、消すキーを unset に渡す（ほかのキーはそのまま残る）。会話で頼まれた記録の追加・修正はこれで行う。",
+    description: "自由アプリのデータを書き換える。先に getSustainmentApp で dataGuide と今の state を読み、その置き方どおりに、変えるトップレベルのキーだけを set に、消すキーを unset に渡す（ほかのキーはそのまま残る）。アクションが宣言されたアプリでは使わず invokeSustainmentAppAction を使う。これはアクションの無い旧いアプリ用。",
     input_schema: {
       type: "object",
       properties: {
@@ -352,6 +385,23 @@ export async function runAppTool(
       }
       if (row.app_error) return { ok: true, data: { id: row.id, name: row.name, request: row.app_request, building: false, error: row.app_error } };
       return { ok: false, error: "この Sustainment は自由アプリではありません（定義書の機能でできています）。listSustainments の functions を見てください" };
+    }
+    if (name === "listSustainmentAppActions") {
+      return { ok: true, data: { id, name: row.name, revision: row.app_revision, actions: row.app_source.actions ?? [] } };
+    }
+    if (name === "invokeSustainmentAppAction") {
+      const action = (row.app_source.actions ?? []).find((a) => a.name === input.action);
+      if (!action) return { ok: false, error: "そのアクションはありません。listSustainmentAppActions を見てください" };
+      const given = input.input ?? {};
+      if (!given || typeof given !== "object" || Array.isArray(given)) throw new Error("input はオブジェクトで渡してください");
+      const plan = planAppAction(action, row.app_state ?? {}, given as Record<string, unknown>);
+      if (plan.set || plan.unset) {
+        const { error: mergeError } = await db.rpc("merge_sustainment_app_state", {
+          p_sustainment_id: id, p_set: plan.set ?? {}, p_unset: plan.unset ?? [],
+        });
+        if (mergeError) throw mergeError;
+      }
+      return { ok: true, data: { id, action: action.name, result: plan.result } };
     }
     if (name === "getSustainmentApp") {
       const { html, css, js, ...rest } = row.app_source;

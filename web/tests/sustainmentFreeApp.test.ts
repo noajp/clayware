@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
 const app = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentApp.ts', import.meta.url).pathname);
+const actions = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentAppActions.ts', import.meta.url).pathname);
 const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 
 const GOOD = {
@@ -9,7 +10,16 @@ const GOOD = {
   css: 'main{padding:8px}',
   js: "document.getElementById('list').textContent = Object.keys(clayware.state).length;",
   dataGuide: '"expense:<id>": {date, amount, memo}',
+  layout: 'single',
+  actionsJson: JSON.stringify([
+    { name: 'addExpense', description: '経費を足す', kind: 'add', keyPrefix: 'expense:', fields: [
+      { name: 'amount', type: 'number', required: true }, { name: 'memo', type: 'string' },
+      { name: 'date', type: 'string', today: true }] },
+    { name: 'listExpenses', description: '経費の一覧', kind: 'list', keyPrefix: 'expense:' },
+  ]),
 };
+const { actionsJson: _declared, ...GOOD_REST } = GOOD;
+const PARSED = { ...GOOD_REST, actions: JSON.parse(GOOD.actionsJson) };
 
 const reply = (value: unknown) => new Response(JSON.stringify({
   content: [{ type: 'text', text: JSON.stringify(value) }], stop_reason: 'end_turn', usage: {},
@@ -41,7 +51,7 @@ describe('a Sustainment built from a request alone', () => {
   });
 
   it('refuses code that does not run in the runtime', () => {
-    expect(app.parseSustainmentApp(GOOD)).toEqual(GOOD);
+    expect(app.parseSustainmentApp(GOOD)).toEqual(PARSED);
     expect(() => app.parseSustainmentApp({ ...GOOD, js: 'if (' })).toThrow(/does not parse/);
     expect(() => app.parseSustainmentApp({ ...GOOD, js: "fetch('/x')" })).toThrow(/network/);
     expect(() => app.parseSustainmentApp({ ...GOOD, html: '<script>x()</script>' })).toThrow(/html/);
@@ -57,7 +67,7 @@ describe('a Sustainment built from a request alone', () => {
       return reply(calls === 1 ? { ...GOOD, js: 'if (' } : GOOD);
     }) as typeof fetch;
     const built = await app.buildSustainmentApp('経費を記録したい', '経費', null, { apiKey: 'test', fetchImpl });
-    expect(built.source).toEqual(GOOD);
+    expect(built.source).toEqual(PARSED);
     expect(calls).toBe(2);
     expect(bodies[1]).toContain('does not parse');
     // The builder saw the request and nothing of the definition kernel.
@@ -112,5 +122,17 @@ describe('a Sustainment built from a request alone', () => {
     expect(read.data.building).toBe(false);
     expect(read.data.error).toContain('止まって');
     expect(cleared).toMatchObject({ app_building: false });
+  });
+  it('runs declared actions and refuses fields the app never declared', () => {
+    const [add, list] = actions.parseAppActions(JSON.parse(GOOD.actionsJson));
+    const planned = actions.planAppAction(add, {}, { amount: 900, memo: '電車' });
+    const key = Object.keys(planned.set)[0];
+    expect(key).toMatch(/^expense:/);
+    expect(planned.result).toMatchObject({ amount: 900, memo: '電車' });
+    expect(planned.result.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(actions.planAppAction(list, planned.set, {}).result).toHaveLength(1);
+    expect(() => actions.planAppAction(add, {}, { amount: '900' })).toThrow(/number/);
+    expect(() => actions.planAppAction(add, {}, { amount: 1, income: 1000000 })).toThrow(/income/);
+    expect(() => actions.planAppAction(add, {}, {})).toThrow(/amount/);
   });
 });

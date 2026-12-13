@@ -1397,6 +1397,49 @@
       }
     },
     {
+      "tool": "listSustainmentAppActions",
+      "method": "GET",
+      "path": "/sustainments/{id}/app/actions",
+      "idArg": "id",
+      "summary": "The named actions a free-standing app declares, with their fields",
+      "area": "sustainment",
+      "required": [
+        "id"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID"
+        }
+      }
+    },
+    {
+      "tool": "invokeSustainmentAppAction",
+      "method": "POST",
+      "path": "/sustainments/{id}/app/actions",
+      "idArg": "id",
+      "summary": "Run one declared action of a free-standing app",
+      "area": "sustainment",
+      "required": [
+        "id",
+        "action"
+      ],
+      "params": {
+        "id": {
+          "type": "string",
+          "description": "Sustainment の UUID"
+        },
+        "action": {
+          "type": "string",
+          "description": "宣言されたアクション名"
+        },
+        "input": {
+          "type": "object",
+          "description": "そのアクションの項目（修正・削除は id つき）"
+        }
+      }
+    },
+    {
       "tool": "updateSustainmentAppData",
       "method": "PATCH",
       "path": "/sustainments/{id}/app/data",
