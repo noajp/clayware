@@ -281,15 +281,9 @@ export function AppSidebar({
           )}
 
           {activeView !== 'sustainment' && activeView !== 'note' && section === 'activity' && <>
-          {/* Activity: its title with Discover and "+" beside it, the Visions
-              with their lists, then what this person starred. */}
+          {/* Activity: its title with Discover and "+" beside it, what this
+              person follows, then the Visions with their lists. */}
           <SidebarTitle title={t('Activity')} actions={sectionActions} />
-          {/* Your Activity: each Vision by name, with its Portfolio, Objects
-              and Elements lists under it. */}
-          <ActivityList activeView={followPickOpen ? '' : activeView} visionId={navigation.visionId ?? null}
-            onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
-            onOpenList={(view, visionId) => { setFollowPick(null); onOpen(view, { visionId }); }}
-            onCreateVision={() => openCreate('vision')} />
           <FollowSection kinds={['vision', 'strategy', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.
@@ -305,6 +299,12 @@ export function AppSidebar({
             if (onOpenItem) onOpenItem('objects', nav);
             else onOpen('objects', nav);
           }} />
+          {/* Your Activity: each Vision by name, with its Portfolio, Objects
+              and Elements lists under it. */}
+          <ActivityList activeView={followPickOpen ? '' : activeView} visionId={navigation.visionId ?? null}
+            onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
+            onOpenList={(view, visionId) => { setFollowPick(null); onOpen(view, { visionId }); }}
+            onCreateVision={() => openCreate('vision')} />
           <ArchivedObjects openObjectId={activeView === 'objects' ? navigation.objectId ?? null : null}
             onOpenObject={(id) => { setFollowPick(null); requestObjectPage(); onOpen('objects', { objectId: id, strategyId: null }); }} />
           </>}
