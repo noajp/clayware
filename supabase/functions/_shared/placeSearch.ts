@@ -34,17 +34,17 @@ async function overpass(fetchImpl: typeof fetch, ql: string): Promise<Record<str
   // chain walks the global instances before giving an empty answer.
   const tries: [string, string, string][] = [
     [OVERPASS_URL, "application/x-www-form-urlencoded", form],
-    ["https://overpass.openstreetmap.fr/api/interpreter", "application/x-www-form-urlencoded", form],
-    ["https://overpass.nchc.org.tw/api/interpreter", "application/x-www-form-urlencoded", form],
+    [`${OVERPASS_URL}?${new URLSearchParams({ data: ql })}`, "", ""],
     [OVERPASS_FALLBACK_URL, "application/x-www-form-urlencoded", form],
     ["https://lz4.overpass-api.de/api/interpreter", "application/x-www-form-urlencoded", form],
+    ["https://z.overpass-api.de/api/interpreter", "application/x-www-form-urlencoded", form],
   ];
   for (const [url, type, body] of tries) {
     try {
       const res = await fetchImpl(url, {
-        method: "POST",
-        headers: { "content-type": type, accept: "application/json", "user-agent": UA },
-        body,
+        method: body ? "POST" : "GET",
+        headers: { ...(type ? { "content-type": type } : {}), accept: "application/json", "user-agent": UA },
+        ...(body ? { body } : {}),
         signal: AbortSignal.timeout(40_000),
       });
       const text = await res.text();
@@ -255,8 +255,15 @@ async function around(
   limit: number,
 ) {
   const filters = PLACE_KINDS[kind];
-  const body = filters.map((f) => `nwr${f}(around:${radius},${center.lat},${center.lon});`).join("");
-  const ql = `[out:json][timeout:25];(${body});out center ${limit * 3};`;
+  // A bounding box, not around: the public instances answered around
+  // queries with empty 200s under load (measured 2026-12-12), while a
+  // box is the indexed shape they serve all day. Distance is computed
+  // here and the circle cut after.
+  const dLat = radius / 111_320;
+  const dLon = radius / (111_320 * Math.cos(center.lat * Math.PI / 180));
+  const box = `${center.lat - dLat},${center.lon - dLon},${center.lat + dLat},${center.lon + dLon}`;
+  const body = filters.map((f) => `nwr${f}(${box});`).join("");
+  const ql = `[out:json][timeout:60];(${body});out center ${limit * 4};`;
   const data = await overpass(fetchImpl, ql);
   if (str(data.remark) && !rows(data.elements).length) throw new Error(`Overpass: ${str(data.remark)}`);
   return rows(data.elements).flatMap((e) => {
@@ -278,7 +285,7 @@ async function around(
       website: str(tags.website) || str(tags["contact:website"]),
       osmUrl: `https://www.openstreetmap.org/${str(e.type)}/${e.id}`,
     }];
-  }).sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, limit);
+  }).filter((p) => p.distanceMeters <= radius).sort((a, b) => a.distanceMeters - b.distanceMeters).slice(0, limit);
 }
 
 export async function runPlaceSearch(
