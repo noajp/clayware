@@ -6,10 +6,10 @@ const root = join(__dirname, '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
 describe('browser live view', () => {
-  it('is opt-in, latest-frame only, owner-scoped and short-lived', () => {
+  it('is on by default, latest-frame only, owner-scoped and short-lived', () => {
     const runner = read('sdk/node/runner/clayware-runner.mjs');
     const sql = read('supabase/migrations/20270328090000_browser_live_view.sql');
-    expect(runner).toContain("flag('live-view')");
+    expect(runner).toContain("!flag('no-live-view')");
     expect(runner).toContain('A login page never leaves this computer');
     expect(sql).toContain('asset_id uuid primary key');
     expect(sql).toContain("captured_at > now() - interval '10 minutes'");
@@ -62,5 +62,13 @@ describe('browser computer use', () => {
 describe('live rpc', () => {
   it('keeps the client binding', () => {
     expect(read('web/src/hooks/browserLiveViewData.ts')).toContain('.call(supabase, fn, args)');
+  });
+});
+
+describe('personal browser runs', () => {
+  it('finds the starter accepted runner without a Space', () => {
+    const execute = read('supabase/functions/clay/engine/execute.ts');
+    expect(execute).toContain('A personal Element has');
+    expect(execute).toContain('if (runnerQuery && run.activity_space_id)');
   });
 });
