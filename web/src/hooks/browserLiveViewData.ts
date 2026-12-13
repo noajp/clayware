@@ -15,9 +15,12 @@ export interface LiveSession {
   control_until: string | null;
 }
 
-const rpc = supabase.rpc as unknown as (
-  fn: string, args: Record<string, unknown>,
-) => PromiseLike<{ error: { message: string } | null }>;
+// A method taken off the client loses its `this` and throws when a
+// live session first appears; call it on the client every time.
+const rpc = (fn: string, args: Record<string, unknown>) =>
+  (supabase.rpc as unknown as (
+    name: string, values: Record<string, unknown>,
+  ) => PromiseLike<{ error: { message: string } | null }>).call(supabase, fn, args);
 
 export function useBrowserLiveView(runId: string) {
   const [session, setSession] = useState<LiveSession | null>(null);

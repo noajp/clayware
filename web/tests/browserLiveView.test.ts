@@ -58,3 +58,9 @@ describe('browser computer use', () => {
     expect(runner).toContain(".slice(0, 12)");
   });
 });
+
+describe('live rpc', () => {
+  it('keeps the client binding', () => {
+    expect(read('web/src/hooks/browserLiveViewData.ts')).toContain('.call(supabase, fn, args)');
+  });
+});
