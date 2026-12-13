@@ -8,16 +8,10 @@ const PHOTON = { features: [{
   geometry: { coordinates: [139.5797, 35.7032] },
   properties: { name: '吉祥寺駅', city: '武蔵野市', state: '東京都', postcode: '180-0004', osm_key: 'railway', osm_value: 'station', osm_id: 123, osm_type: 'N' },
 }] };
-const OVERPASS = { elements: [
-  { type: 'node', id: 2, lat: 35.7042, lon: 139.5797, tags: { name: '遠いカフェ', amenity: 'cafe' } },
-  { type: 'node', id: 1, lat: 35.7034, lon: 139.5797, tags: { name: '近いカフェ', amenity: 'cafe', opening_hours: 'Mo-Su 08:00-20:00', phone: '+81 422 00 0000', 'addr:city': '武蔵野市' } },
-  { type: 'node', id: 3, lat: 35.7033, lon: 139.5797, tags: { amenity: 'cafe' } },
-] };
-
 function fakeFetch(seen: string[] = []) {
   return async (url: string, init?: { body?: string }) => {
     seen.push(url + ' ' + decodeURIComponent((init?.body ?? '').replace(/^data=/, '')));
-    const body = url.includes('photon') ? PHOTON : OVERPASS;
+    const body = PHOTON;
     return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
   };
 }
@@ -30,15 +24,13 @@ describe('B6 place search', () => {
     expect(data.places[0]).toMatchObject({ name: '吉祥寺駅', lat: 35.7032, kind: 'railway=station' });
   });
 
-  it('finds what is around, nearest first, hours only when recorded', async () => {
+  it('nearby search is disabled without contacting any Overpass instance', async () => {
     const seen: string[] = [];
     const out = await runPlaceSearch({ near: '吉祥寺駅', kind: 'cafe', radiusMeters: 500 }, fakeFetch(seen));
-    expect(out.ok).toBe(true);
-    const data = out.data as { places: Record<string, unknown>[] };
-    expect(data.places.map((p) => p.name)).toEqual(['近いカフェ', '遠いカフェ']);
-    expect(data.places[0].openingHours).toBe('Mo-Su 08:00-20:00');
-    expect(data.places[1].openingHours).toBe('');
-    expect(seen[1]).toContain('["amenity"="cafe"](35.698');
+    expect(out.ok).toBe(false);
+    expect(out.error).toContain('周辺施設検索は現在利用できません');
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain('photon');
   });
 
   it('a kind outside the closed list never becomes query language', async () => {
@@ -46,13 +38,17 @@ describe('B6 place search', () => {
     expect(out.ok).toBe(false);
     expect(distanceMeters(35.7032, 139.5797, 35.7042, 139.5797)).toBe(111);
   });
-  it('falls back to an exact-name Overpass search when Photon refuses', async () => {
-    const fetch403 = async (url: string) => url.includes('photon')
-      ? { ok: false, status: 403, json: async () => ({}) }
-      : { ok: true, status: 200, text: async () => JSON.stringify({ elements: [{ type: 'node', id: 9, lat: 35.7032, lon: 139.5797, tags: { name: '吉祥寺駅', railway: 'station' } }] }), json: async () => ({ elements: [{ type: 'node', id: 9, lat: 35.7032, lon: 139.5797, tags: { name: '吉祥寺駅', railway: 'station' } }] }) };
-    const out = await runPlaceSearch({ query: '吉祥寺駅' }, fetch403);
+  it('does not fall back to Overpass when geocoding finds nothing', async () => {
+    const seen: string[] = [];
+    const f = async (url: string) => {
+      seen.push(url);
+      if (url.includes('photon')) return { ok: false, status: 403, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ search: [] }) };
+    };
+    const out = await runPlaceSearch({ query: '存在しない場所' }, f);
     expect(out.ok).toBe(true);
-    expect((out.data as { places: Record<string, unknown>[] }).places[0]).toMatchObject({ name: '吉祥寺駅', kind: 'railway=station' });
+    expect((out.data as { places: unknown[] }).places).toEqual([]);
+    expect(seen.some((u) => u.includes('overpass'))).toBe(false);
   });
   it('uses Wikidata coordinates when Photon refuses', async () => {
     const f = async (url: string) => {
