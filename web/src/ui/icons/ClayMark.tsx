@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // Clay's face as a mark: a hexagon lying on its side with two upright eyes.
 // Where it stands for Clay itself (the rail) it is alive: at rest it glances
@@ -54,6 +54,19 @@ function layout(n: number): { x: number; y: number; s: number }[] {
   const spots: [number, number][] = [];
   for (const dy of [-4.4, 4.4]) for (const dx of [-8.1, -2.7, 2.7, 8.1]) spots.push([dx, dy]);
   return spots.slice(0, n).map(([dx, dy]) => ({ x: C + dx, y: C + dy, s: 0.24 }));
+}
+
+const CELLS_HOLD_MS = 900;
+
+/** The value once it has stayed the same for `ms`. */
+function useSteady<T>(value: T, ms: number): T {
+  const [steady, setSteady] = useState(value);
+  useEffect(() => {
+    if (Object.is(value, steady)) return;
+    const id = window.setTimeout(() => setSteady(value), ms);
+    return () => window.clearTimeout(id);
+  }, [value, steady, ms]);
+  return steady;
 }
 
 /** Pure. How many it divides into for this much work at once: 1, 2, 4 or 8. */
@@ -269,7 +282,15 @@ export function ClayMark({ size = 16, working = false, cells = 1, alive = false,
       if (alive() && live > 1) await merge();
     };
 
-    state.current.wake = () => { gen += 1; void run(gen); start(); };
+    // A new loop takes over from the old one: whatever the old one had in
+    // motion lands where it was going first, so two loops never move the
+    // same shapes at once.
+    state.current.wake = () => {
+      gen += 1;
+      for (const a of ticks.splice(0)) { a.f(a.e(1), 1); a.res(); }
+      void run(gen);
+      start();
+    };
     if (state.current.working) state.current.wake();
     start();
     return () => {
@@ -280,15 +301,18 @@ export function ClayMark({ size = 16, working = false, cells = 1, alive = false,
     };
   }, []);
 
+  // How many it divides into changes only once the count has held for a
+  // moment: calls that start and finish within it would otherwise split and
+  // merge it over and over.
+  const steadyCells = useSteady(clayCellsFor(cells), CELLS_HOLD_MS);
   useEffect(() => {
-    const next = clayCellsFor(cells);
     const s = state.current;
     s.alive = alive;
-    if (s.working === working && s.cells === next) return;
+    if (s.working === working && s.cells === steadyCells) return;
     s.working = working;
-    s.cells = next;
+    s.cells = steadyCells;
     s.wake();
-  }, [working, cells, alive]);
+  }, [working, steadyCells, alive]);
 
   return (
     <svg ref={svgRef} width={size} height={size} viewBox={`0 0 ${VIEW} ${VIEW}`} fill="none" stroke="currentColor"
