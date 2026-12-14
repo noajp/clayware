@@ -741,9 +741,6 @@ button, a, input, select, textarea {
 .cot-beat  { animation: cot-beat 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .cot-beat { animation: none; } }
 
-/* A word of an answer still arriving: it resolves out of blur as it lands. */
-@keyframes word-in { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
-.word-in { animation: word-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 /* An answer still arriving: a caret after its last word. */
 .writing-caret > :last-child::after {
   content: '';
