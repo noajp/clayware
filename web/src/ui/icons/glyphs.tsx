@@ -248,7 +248,11 @@ export const FolderX = glyph('FolderX', {
 // as lines — the same weight as the arrows it sits beside. The outline is the
 // folder; the arrow sits inside, a little finer.
 const FOLDER_OUTLINE = 'M3.1 5v6.15a1.25 1.25 0 0 0 1.25 1.25h7.3a1.25 1.25 0 0 0 1.25-1.25V6.5a1.25 1.25 0 0 0-1.25-1.25H8.6a1 1 0 0 1-.72-.31l-.74-.83a1 1 0 0 0-.74-.36H4.35A1.25 1.25 0 0 0 3.1 5Z';
-export const FolderLine = glyph('FolderLine', { line: <path d={FOLDER_OUTLINE} /> });
+// A folder as lines: the whole folder with its tab, and inside it the
+// front's top edge, rounded into the sides.
+export const FolderLine = glyph('FolderLine', {
+  line: <path d="M3.13 3.69H5.79Q6.34 3.69 6.67 4.02L7.12 4.46Q7.45 4.8 8 4.8H12.87Q13.75 4.8 13.75 5.68V11.43Q13.75 12.31 12.87 12.31H3.13Q2.25 12.31 2.25 11.43V4.57Q2.25 3.69 3.13 3.69ZM2.25 6.79Q2.25 5.9 3.13 5.9H12.87Q13.75 5.9 13.75 6.79" />,
+});
 export const FolderInput = glyph('FolderInput', {
   line: <><path d={FOLDER_OUTLINE} /><path d="M6.1 8.85h3.7M8.45 7.5l1.4 1.35-1.4 1.35" strokeWidth={1.3} /></>,
 });
