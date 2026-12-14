@@ -132,7 +132,7 @@ export function PortfolioSituation({
   objectIds,
   allObjects,
 }: {
-  /** The Portfolio's Object scope (`strategy_objects`). */
+  /** The Portfolio's Object scope (`portfolio_objects`). */
   objectIds: string[];
   allObjects: ClaywareObjectWithChildren[];
 }) {

@@ -22,7 +22,7 @@ export const TEXT_CAP = 300_000;
 
 export type FileOwnerKind = "element" | "object" | "strategy" | "folder";
 const OWNER_KINDS: FileOwnerKind[] = ["element", "object", "strategy", "folder"];
-const OWNER_COLUMN: Record<FileOwnerKind, string> = { element: "element_id", object: "object_id", strategy: "strategy_id", folder: "folder_id" };
+const OWNER_COLUMN: Record<FileOwnerKind, string> = { element: "element_id", object: "object_id", strategy: "portfolio_id", folder: "folder_id" };
 
 const TEXT_EXT: Record<string, string> = {
   txt: "text/plain", md: "text/markdown", markdown: "text/markdown", csv: "text/csv", tsv: "text/tab-separated-values",
@@ -313,8 +313,7 @@ export interface AttachmentSearchRow {
   mime_type: string | null;
   element_id: string | null;
   object_id: string | null;
-  strategy_id: string | null;
-  portfolio_id?: string | null;
+  portfolio_id: string | null;
   deal_id?: string | null;
   company_id?: string | null;
   folder_id: string | null;
@@ -326,7 +325,7 @@ export interface AttachmentSearchRow {
   element_display_id?: string | null;
 }
 
-export type SearchHostKind = FileOwnerKind | "portfolio" | "deal" | "company";
+export type SearchHostKind = FileOwnerKind | "deal" | "company";
 
 /** Pure. The host a search hit hangs on: whichever owner column the row
  *  sets. An Element host also carries its display_id — the quotable name
@@ -334,9 +333,8 @@ export type SearchHostKind = FileOwnerKind | "portfolio" | "deal" | "company";
 export function searchHostOf(row: AttachmentSearchRow): { kind: SearchHostKind; label: string | null; display_id: string | null } | null {
   const kind: SearchHostKind | null = row.element_id ? "element"
     : row.object_id ? "object"
-    : row.strategy_id ? "strategy"
+    : row.portfolio_id ? "strategy"
     : row.folder_id ? "folder"
-    : row.portfolio_id ? "portfolio"
     : row.deal_id ? "deal"
     : row.company_id ? "company"
     : null;
@@ -466,7 +464,7 @@ export async function runFileTool(db: SupabaseClient, name: string, input: Recor
       case "searchFiles":
         return await searchFiles(db, input, ctx);
       case "listFiles": {
-        const cols = "id, name, size, mime_type, created_at, previous_id, element_id, object_id, strategy_id, folder_id";
+        const cols = "id, name, size, mime_type, created_at, previous_id, element_id, object_id, portfolio_id, folder_id";
         const rawExt = typeof input.ext === "string" ? input.ext.trim().replace(/^\./, "").toLowerCase() : "";
         const offset = typeof input.offset === "number" && input.offset > 0 ? Math.floor(input.offset) : 0;
         const limit = typeof input.limit === "number" && input.limit > 0 ? Math.min(Math.floor(input.limit), 200) : 50;
@@ -607,7 +605,7 @@ export async function runFileTool(db: SupabaseClient, name: string, input: Recor
         const replaceAll = input.replace_all === true;
         const { data: file, error } = await db
           .from("attachments")
-          .select("id, name, mime_type, path, element_id, object_id, strategy_id, folder_id, deleted_at")
+          .select("id, name, mime_type, path, element_id, object_id, portfolio_id, folder_id, deleted_at")
           .eq("id", id)
           .maybeSingle();
         if (error) throw error;
@@ -618,7 +616,7 @@ export async function runFileTool(db: SupabaseClient, name: string, input: Recor
         const owner: { kind: FileOwnerKind; id: string } | null =
           file.element_id ? { kind: "element", id: String(file.element_id) }
             : file.object_id ? { kind: "object", id: String(file.object_id) }
-              : file.strategy_id ? { kind: "strategy", id: String(file.strategy_id) }
+              : file.portfolio_id ? { kind: "strategy", id: String(file.portfolio_id) }
                 : file.folder_id ? { kind: "folder", id: String(file.folder_id) }
                   : null;
         if (!owner) return { ok: false, error: "ファイルの置き場所を特定できませんでした。" };

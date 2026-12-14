@@ -28,7 +28,7 @@ export interface LinkedArtifact {
 
 export interface ArtifactChoice { kind: ArtifactKind; id: string; name: string; mime: string | null; updatedAt: string }
 
-const SUBJECT_COLUMN = { vision: 'vision_id', strategy: 'strategy_id', object: 'object_id', element: 'element_id' } as const;
+const SUBJECT_COLUMN = { vision: 'vision_id', strategy: 'portfolio_id', object: 'object_id', element: 'element_id' } as const;
 const ARTIFACT_COLUMN = { file: 'file_id', notebook: 'note_id', deck: 'deck_id' } as const;
 /** One artifact, whichever kind, as one id. */
 export const artifactKey = (a: { kind: ArtifactKind; id: string }) => `${a.kind}:${a.id}`;

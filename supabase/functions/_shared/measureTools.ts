@@ -46,7 +46,7 @@ export function validateMeasurePatch(raw: unknown, creating: boolean, now = new 
   return patch;
 }
 async function readRoot(db: SupabaseClient, strategyId: string) {
-  const {data,error} = await db.from('intents').select('id,kind').eq('strategy_id',strategyId).is('parent_intent_id',null).maybeSingle();
+  const {data,error} = await db.from('intents').select('id,kind').eq('portfolio_id',strategyId).is('parent_intent_id',null).maybeSingle();
   if (error) throw new Error(error.message);
   if (data && !['master','decision'].includes(data.kind)) throw new Error('Initiative root kind is invalid');
   return data;
@@ -57,8 +57,8 @@ export async function runMeasureTool(db: SupabaseClient, input: Record<string,un
   if (action === 'campaigns' || action === 'list') {
     const offset = input.offset ?? 0, limit = input.limit ?? 100;
     if (!Number.isSafeInteger(offset) || Number(offset) < 0 || !Number.isSafeInteger(limit) || Number(limit) < 1 || Number(limit) > 100) throw new Error('Invalid pagination');
-    let query = action === 'campaigns' ? db.from('strategies').select('id,name',{count:'exact'}) : db.from('intents').select('*',{count:'exact'}).eq('kind','measure');
-    if (input.strategyId !== undefined) query = query.eq(action === 'campaigns' ? 'id' : 'strategy_id',uuid(input.strategyId));
+    let query = action === 'campaigns' ? db.from('portfolios').select('id,name',{count:'exact'}) : db.from('intents').select('*',{count:'exact'}).eq('kind','measure');
+    if (input.strategyId !== undefined) query = query.eq(action === 'campaigns' ? 'id' : 'portfolio_id',uuid(input.strategyId));
     const {data,error,count} = await query.order('id').range(Number(offset),Number(offset)+Number(limit)-1);
     if (error) throw new Error(error.message);
     const end = Number(offset)+(data?.length ?? 0);
@@ -69,13 +69,13 @@ export async function runMeasureTool(db: SupabaseClient, input: Record<string,un
     // Validate before creating the structural root, so malformed input cannot
     // leave an otherwise unused row behind.
     const patch = validateMeasurePatch(input.patch,true);
-    const {data: campaign,error: campaignError} = await db.from('strategies').select('id,name').eq('id',strategyId).single();
+    const {data: campaign,error: campaignError} = await db.from('portfolios').select('id,name').eq('id',strategyId).single();
     if (campaignError) throw new Error(campaignError.message);
     const {data: auth,error: authError} = await db.auth.getUser();
     if (authError || !auth.user) throw new Error('Not signed in');
     let root = await readRoot(db,strategyId);
     if (!root) {
-      const inserted = await db.from('intents').insert({strategy_id:strategyId,parent_intent_id:null,kind:'master',title:campaign.name,status:'on_track',order_index:0,created_by:auth.user.id}).select('id,kind').single();
+      const inserted = await db.from('intents').insert({portfolio_id:strategyId,parent_intent_id:null,kind:'master',title:campaign.name,status:'on_track',order_index:0,created_by:auth.user.id}).select('id,kind').single();
       if (inserted.error) {
         // Concurrent human/AI creation may win the unique root index.
         if (inserted.error.code !== '23505') throw new Error(inserted.error.message);
@@ -84,14 +84,14 @@ export async function runMeasureTool(db: SupabaseClient, input: Record<string,un
       } else root = inserted.data;
     }
     if (!root) throw new Error('Initiative root could not be resolved');
-    const {data,error} = await db.from('intents').insert({...patch,strategy_id:strategyId,parent_intent_id:root.id,kind:'measure',created_by:auth.user.id}).setHeader(READING_SOURCE_HEADER,'copilot').select().single();
+    const {data,error} = await db.from('intents').insert({...patch,portfolio_id:strategyId,parent_intent_id:root.id,kind:'measure',created_by:auth.user.id}).setHeader(READING_SOURCE_HEADER,'copilot').select().single();
     if (error) throw new Error(error.message);
     return {ok:true,data};
   }
   const id = uuid(input.id);
   // The intent_measure_readings trigger labels the reading with this header.
   const query = action === 'get' ? db.from('intents').select('*') : action === 'delete' ? db.from('intents').delete().select() : db.from('intents').update(validateMeasurePatch(input.patch,false)).setHeader(READING_SOURCE_HEADER,'copilot').select();
-  const {data,error} = await query.eq('id',id).eq('strategy_id',strategyId).eq('kind','measure').single();
+  const {data,error} = await query.eq('id',id).eq('portfolio_id',strategyId).eq('kind','measure').single();
   if (error) throw new Error(error.message);
   return {ok:true,data};
 }

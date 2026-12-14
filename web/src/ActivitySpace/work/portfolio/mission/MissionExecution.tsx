@@ -180,7 +180,7 @@ export function MissionExecutionPanel({ ctx, objects, details, aiWorkers, people
       const root = await ensureRoot().catch(() => null);
       if (root) {
         for (const g of given) {
-          await createIntent({ strategy_id: ctx.portfolioId, parent_intent_id: root, kind: 'assumption', title: `${g.question} → ${g.answer}` })
+          await createIntent({ portfolio_id: ctx.portfolioId, parent_intent_id: root, kind: 'assumption', title: `${g.question} → ${g.answer}` })
             .catch(() => { unsaved += 1; });
         }
         ctx.refetch();

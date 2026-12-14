@@ -86,7 +86,7 @@ export async function loadActiveConstraints(
   db: SupabaseClient, scope: "definition" | "strategy", targetId: string,
 ): Promise<ActiveConstraintFact[]> {
   try {
-    const column = scope === "definition" ? "target_definition_id" : "target_strategy_id";
+    const column = scope === "definition" ? "target_definition_id" : "target_portfolio_id";
     const { data, error } = await db.from("planning_constraints")
       .select("id, draft_id, constraint_text, signature, derived_from, activated_at")
       .eq("status", "active").eq(column, targetId)
@@ -111,26 +111,26 @@ export async function constraintOfferForConversation(
   userDb: SupabaseClient, admin: SupabaseClient, spaceId: string,
 ): Promise<string | null> {
   const { data } = await userDb.from("constraint_drafts")
-    .select("id, constraint_text, target_definition_id, target_strategy_id, offered_at, created_at")
+    .select("id, constraint_text, target_definition_id, target_portfolio_id, offered_at, created_at")
     .eq("activity_space_id", spaceId).eq("status", "awaiting_review").is("offered_at", null)
     .order("created_at", { ascending: true }).limit(5);
-  const rows = (data ?? []) as { id: string; constraint_text: string | null; target_definition_id: string | null; target_strategy_id: string | null; offered_at: string | null; created_at: string }[];
+  const rows = (data ?? []) as { id: string; constraint_text: string | null; target_definition_id: string | null; target_portfolio_id: string | null; offered_at: string | null; created_at: string }[];
   if (!rows.length) return null;
   const nameOf = new Map<string, string>();
   const defIds = [...new Set(rows.map((r) => r.target_definition_id).filter((x): x is string => !!x))];
-  const stratIds = [...new Set(rows.map((r) => r.target_strategy_id).filter((x): x is string => !!x))];
+  const stratIds = [...new Set(rows.map((r) => r.target_portfolio_id).filter((x): x is string => !!x))];
   if (defIds.length) {
     const { data: defs } = await userDb.from("definitions").select("id, name").in("id", defIds);
     for (const d of (defs ?? []) as { id: string; name: string }[]) nameOf.set(d.id, d.name);
   }
   if (stratIds.length) {
-    const { data: strats } = await userDb.from("strategies").select("id, name").in("id", stratIds);
+    const { data: strats } = await userDb.from("portfolios").select("id, name").in("id", stratIds);
     for (const s of (strats ?? []) as { id: string; name: string }[]) nameOf.set(s.id, s.name);
   }
   const candidate = constraintOfferCandidate(rows.map((r) => ({
     id: r.id,
     text: r.constraint_text ?? "",
-    targetName: (r.target_definition_id ? nameOf.get(r.target_definition_id) : r.target_strategy_id ? nameOf.get(r.target_strategy_id) : undefined) ?? "対象",
+    targetName: (r.target_definition_id ? nameOf.get(r.target_definition_id) : r.target_portfolio_id ? nameOf.get(r.target_portfolio_id) : undefined) ?? "対象",
     offeredAt: r.offered_at,
   })));
   if (!candidate) return null;
@@ -151,12 +151,12 @@ export async function loadDefinition(userDb: SupabaseClient, elementId: string):
   let spaceDefaultId: string | null = null;
   if (el?.object_id) {
     const [{ data: links }, { data: obj }] = await Promise.all([
-      userDb.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id),
+      userDb.from("portfolio_objects").select("portfolio_id").eq("object_id", el.object_id),
       userDb.from("objects").select("activity_space_id").eq("id", el.object_id).maybeSingle(),
     ]);
-    const ids = ((links ?? []) as { strategy_id: string }[]).map((l) => l.strategy_id);
+    const ids = ((links ?? []) as { portfolio_id: string }[]).map((l) => l.portfolio_id);
     if (ids.length) {
-      const { data: s } = await userDb.from("strategies").select("definition_id").in("id", ids).not("definition_id", "is", null);
+      const { data: s } = await userDb.from("portfolios").select("definition_id").in("id", ids).not("definition_id", "is", null);
       for (const r of (s ?? []) as { definition_id: string }[]) {
         if (r.definition_id && !portfolioDefIds.includes(r.definition_id)) portfolioDefIds.push(r.definition_id);
       }
@@ -197,17 +197,17 @@ export async function loadSpaceHarnessIndex(userDb: SupabaseClient, spaceId: str
 export async function loadBoundMeasures(userDb: SupabaseClient, elementId: string): Promise<BoundMeasureInfo[]> {
   const { data: el } = await userDb.from("elements").select("object_id").eq("id", elementId).maybeSingle();
   if (!el?.object_id) return [];
-  const { data: links } = await userDb.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id);
-  const ids = [...new Set(((links ?? []) as { strategy_id: string }[]).map((l) => l.strategy_id))];
+  const { data: links } = await userDb.from("portfolio_objects").select("portfolio_id").eq("object_id", el.object_id);
+  const ids = [...new Set(((links ?? []) as { portfolio_id: string }[]).map((l) => l.portfolio_id))];
   if (!ids.length) return [];
   const [{ data: measures }, { data: strategies }] = await Promise.all([
-    userDb.from("intents").select("id, title, unit, direction, target_value, actual_value, strategy_id").in("strategy_id", ids).eq("kind", "measure").is("superseded_by_intent_id", null),
-    userDb.from("strategies").select("id, name").in("id", ids),
+    userDb.from("intents").select("id, title, unit, direction, target_value, actual_value, portfolio_id").in("portfolio_id", ids).eq("kind", "measure").is("superseded_by_intent_id", null),
+    userDb.from("portfolios").select("id, name").in("id", ids),
   ]);
   const nameOf = new Map(((strategies ?? []) as { id: string; name: string }[]).map((s) => [s.id, s.name]));
-  return ((measures ?? []) as { id: string; title: string; unit: string | null; direction: string | null; target_value: number | null; actual_value: number | null; strategy_id: string }[])
+  return ((measures ?? []) as { id: string; title: string; unit: string | null; direction: string | null; target_value: number | null; actual_value: number | null; portfolio_id: string }[])
     .map((m) => ({
-      id: m.id, title: m.title, strategyId: m.strategy_id, strategyName: nameOf.get(m.strategy_id) ?? "",
+      id: m.id, title: m.title, strategyId: m.portfolio_id, strategyName: nameOf.get(m.portfolio_id) ?? "",
       unit: m.unit, direction: m.direction, targetValue: m.target_value, actualValue: m.actual_value,
     }));
 }
@@ -216,10 +216,10 @@ export async function loadBoundMeasures(userDb: SupabaseClient, elementId: strin
 export async function elementDelegation(userDb: SupabaseClient, elementId: string): Promise<"manual" | "auto"> {
   const { data: el } = await userDb.from("elements").select("object_id").eq("id", elementId).maybeSingle();
   if (!el?.object_id) return "manual";
-  const { data: links } = await userDb.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id);
-  const ids = ((links ?? []) as { strategy_id: string }[]).map((l) => l.strategy_id);
+  const { data: links } = await userDb.from("portfolio_objects").select("portfolio_id").eq("object_id", el.object_id);
+  const ids = ((links ?? []) as { portfolio_id: string }[]).map((l) => l.portfolio_id);
   if (ids.length === 0) return "manual";
-  const { data: strategies } = await userDb.from("strategies").select("delegation").in("id", ids);
+  const { data: strategies } = await userDb.from("portfolios").select("delegation").in("id", ids);
   return delegationOf((strategies ?? []) as { delegation: string | null }[]);
 }
 
@@ -266,13 +266,13 @@ export async function loadContext(userDb: SupabaseClient, run: Run, integrations
     userDb.from("agent_runs").select("created_at, status, summary").eq("element_id", run.element_id).neq("id", run.id).order("created_at", { ascending: false }).limit(3),
     userDb.from("agent_artifacts").select("title").eq("element_id", run.element_id).order("created_at"),
     el?.object_id ? userDb.from("objects").select("name").eq("id", el.object_id).maybeSingle() : Promise.resolve({ data: null }),
-    el?.object_id ? userDb.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id) : Promise.resolve({ data: [] }),
+    el?.object_id ? userDb.from("portfolio_objects").select("portfolio_id").eq("object_id", el.object_id) : Promise.resolve({ data: [] }),
     userDb.from("element_edges").select("from_element").eq("to_element", run.element_id).eq("edge_type", "depends_on").limit(6),
   ]);
   const upstream = await loadUpstream(userDb, ((edges.data ?? []) as { from_element: string }[]).map((e) => e.from_element));
   const initiatives: TaskContext["initiatives"] = [];
-  for (const l of ((links.data ?? []) as { strategy_id: string }[]).slice(0, 3)) {
-    const r = await runStrategyTool(userDb, "getInitiative", { id: l.strategy_id });
+  for (const l of ((links.data ?? []) as { portfolio_id: string }[]).slice(0, 3)) {
+    const r = await runStrategyTool(userDb, "getInitiative", { id: l.portfolio_id });
     if (r.ok) {
       const d = r.data as { name: string; description: string | null; intents: { kind: string | null; title: string; status: string | null }[] };
       initiatives.push({ name: d.name, description: d.description, intents: (d.intents ?? []).slice(0, 12) });

@@ -3,14 +3,14 @@
 // The board, as an event stream.
 //
 // The database broadcasts every change to elements, element_comments,
-// strategy_comments, dev_events and dev_control on the private channel
+// portfolio_comments, dev_events and dev_control on the private channel
 // ops:board (supabase/migrations/20270312100000_board_listen_broadcast.sql), as
 // the row. This listener joins that channel and prints one line per change
 // worth waking the loop for. Run it under the Monitor tool and each line becomes
 // a notification, which is what makes moving a card on the board a way of giving
 // an instruction.
 //
-// strategy_comments is the downward direction. Everything else here reports what
+// portfolio_comments is the downward direction. Everything else here reports what
 // execution did; a Initiative comment is where the intent is written, and one that
 // names the agent is an order. See ADR 0012.
 //
@@ -222,7 +222,7 @@ function nameOf(elementId) {
 
 // Initiatives, by id: their name, and whether they are the loop's business.
 //
-// A Portfolio reaches Execution through strategy_objects, so scope is "holds at
+// A Portfolio reaches Execution through portfolio_objects, so scope is "holds at
 // least one Object with work of the loop's in it".
 // Unlike elementState this may be re-read at any time: nothing is diffed
 // against it, it only resolves an id to something a person can read.
@@ -235,11 +235,11 @@ const strategyState = new Map() // id -> { name, inScope }
 
 async function refreshStrategies() {
   const [strategies, links] = await Promise.all([
-    readAll(rest, 'strategies?select=id,name'),
-    readAll(rest, `strategy_objects?select=strategy_id,object_id,object:objects!inner(activity_space_id)`
+    readAll(rest, 'portfolios?select=id,name'),
+    readAll(rest, `portfolio_objects?select=portfolio_id,object_id,object:objects!inner(activity_space_id)`
       + `&object.activity_space_id=eq.${DEV_SPACE}`),
   ])
-  const inScope = new Set(links.filter((l) => loopObjectIds.has(l.object_id)).map((l) => l.strategy_id))
+  const inScope = new Set(links.filter((l) => loopObjectIds.has(l.object_id)).map((l) => l.portfolio_id))
   strategyState.clear()
   for (const s of strategies) strategyState.set(s.id, { name: s.name, inScope: inScope.has(s.id) })
   unknownStrategyIds.clear()
@@ -307,7 +307,7 @@ function formatElement(type, rec) {
   return lines.length ? lines.join('\n') : null
 }
 
-// An Element comment. The same split as strategy_comments (ADR 0012), applied
+// An Element comment. The same split as portfolio_comments (ADR 0012), applied
 // to a second table — COMMENT for the loop's own work, FEEDBACK for a named
 // mention on anyone else's, silence otherwise. The decision itself, and why it is
 // shaped this way, lives in elementScope.mjs's classifyElementComment, tested
@@ -350,8 +350,8 @@ function formatStrategyComment(type, rec) {
   // us would otherwise read as a fresh order.
   if (rec.author_name === SELF_AUTHOR) return null
 
-  const initiative = strategyState.get(rec.strategy_id)
-  const label = initiative?.name || `initiative:${String(rec.strategy_id).slice(0, 8)}`
+  const initiative = strategyState.get(rec.portfolio_id)
+  const label = initiative?.name || `initiative:${String(rec.portfolio_id).slice(0, 8)}`
   const who = rec.author_name || 'someone'
   const content = rec.content || ''
 
@@ -386,7 +386,7 @@ function formatControl(type, rec) {
 const HANDLERS = {
   elements: formatElement,
   element_comments: (t, rec) => formatComment(t, rec),
-  strategy_comments: formatStrategyComment,
+  portfolio_comments: formatStrategyComment,
   dev_events: (t, rec) => formatDevEvent(t, rec),
   dev_control: formatControl,
 }
@@ -433,9 +433,9 @@ async function report(data, handler, rec, settled = false) {
   // A Portfolio created since startup. Worth one round trip: without the name
   // an order arrives addressed to a uuid, and without the scope every comment
   // on a new Portfolio is silently dropped.
-  if (data.table === 'strategy_comments' && rec?.strategy_id && !strategyState.has(rec.strategy_id)) {
+  if (data.table === 'portfolio_comments' && rec?.portfolio_id && !strategyState.has(rec.portfolio_id)) {
     try {
-      await refreshStrategiesFor(rec.strategy_id)
+      await refreshStrategiesFor(rec.portfolio_id)
     } catch { /* keep the stream alive; the next event retries */ }
   }
 

@@ -39,9 +39,9 @@ export function useMyPortfolioRoles(userId: string | null) {
     enabled: !!userId,
     staleTime: 60_000,
     queryFn: async (): Promise<ReadonlyMap<string, string>> => {
-      const { data, error } = await supabase.rpc('my_strategy_roles');
+      const { data, error } = await supabase.rpc('my_portfolio_roles');
       if (error) return new Map();
-      return new Map((data ?? []).map((r) => [r.strategy_id, r.role]));
+      return new Map((data ?? []).map((r) => [r.portfolio_id, r.role]));
     },
   });
 }

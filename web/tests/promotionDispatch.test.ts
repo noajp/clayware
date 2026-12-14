@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 const dispatch = await import(new URL('../../supabase/functions/clay/dispatch.ts', import.meta.url).pathname);
 
 const subject = (over: Record<string, unknown> = {}) => ({
-  element_id: null, strategy_id: null, ai_session_id: null, mode: 'execute', ...over,
+  element_id: null, portfolio_id: null, ai_session_id: null, mode: 'execute', ...over,
 });
 
 describe('driverForRun (promotion)', () => {
@@ -21,7 +21,7 @@ describe('driverForRun (promotion)', () => {
 
   it('the existing subjects route as before', () => {
     expect(dispatch.driverForRun(subject({ integration_draft_id: 'd1', mode: 'draft' }))).toBe('draft');
-    expect(dispatch.driverForRun(subject({ strategy_id: 's1', mode: 'converse' }))).toBe('converse');
+    expect(dispatch.driverForRun(subject({ portfolio_id: 's1', mode: 'converse' }))).toBe('converse');
     expect(dispatch.driverForRun(subject({ ai_session_id: 'a1', mode: 'copilot' }))).toBe('chat');
     expect(dispatch.driverForRun(subject({ mode: 'heartbeat' }))).toBe('heartbeat');
     expect(dispatch.driverForRun(subject({}))).toBe('execute');
