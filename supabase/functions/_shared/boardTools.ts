@@ -1041,7 +1041,7 @@ export async function runBoardTool(
         if (!obj) return { ok: false, error: "Object not found" };
         const id = (obj as { id: string }).id;
         const [links, els] = await Promise.all([
-          supabase.from("strategy_objects").select("strategy:strategies(id, name)").eq("object_id", id),
+          supabase.from("portfolio_objects").select("strategy:portfolios(id, name)").eq("object_id", id),
           supabase.from("elements").select("status").eq("object_id", id).is("parent_id", null),
         ]);
         const elementCounts: Record<string, number> = {};
@@ -1479,7 +1479,7 @@ export async function runBoardTool(
         const look = objectPatch(input);
         if (!look.ok) return look;
         const portfolioRow = initiativeId
-          ? await supabase.from("strategies").select("activity_space_id").eq("id", initiativeId).maybeSingle()
+          ? await supabase.from("portfolios").select("activity_space_id").eq("id", initiativeId).maybeSingle()
           : null;
         if (portfolioRow?.error) throw portfolioRow.error;
         if (portfolioRow && !portfolioRow.data) return { ok: false, error: "Portfolio not found" };

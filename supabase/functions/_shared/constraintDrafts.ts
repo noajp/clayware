@@ -682,7 +682,7 @@ interface OutcomeRow {
   run_id: string;
   activity_space_id: string | null;
   definition_id: string | null;
-  strategy_id: string | null;
+  portfolio_id: string | null;
   human_signal: string;
   finished_at: string;
 }
@@ -708,7 +708,7 @@ interface DraftRow {
   activity_space_id: string;
   scope: ConstraintScope;
   target_definition_id: string | null;
-  target_strategy_id: string | null;
+  target_portfolio_id: string | null;
   status: string;
   expires_at: string | null;
 }
@@ -742,7 +742,7 @@ export async function deriveConstraintDrafts(
   expired = (lapsed ?? []).length;
 
   const { data: outcomeRows } = await admin.from("run_outcomes")
-    .select("id, run_id, activity_space_id, definition_id, strategy_id, human_signal, finished_at")
+    .select("id, run_id, activity_space_id, definition_id, portfolio_id, human_signal, finished_at")
     .gte("finished_at", windowStart)
     .order("finished_at", { ascending: false })
     .limit(CONSTRAINT_POLICY.readLimit);
@@ -784,7 +784,7 @@ export async function deriveConstraintDrafts(
       runId: o.run_id,
       spaceId: o.activity_space_id ?? "",
       definitionId: o.definition_id,
-      strategyId: o.strategy_id,
+      strategyId: o.portfolio_id,
       humanSignal: (o.human_signal as OutcomeEvidenceFact["humanSignal"]) ?? "none",
       finishedAt: o.finished_at,
       tainted: taintedRuns.has(o.run_id) || externalClaim,
@@ -811,7 +811,7 @@ export async function deriveConstraintDrafts(
   }
   const strategyTargets = new Map<string, { name: string; description: string | null }>();
   if (strategyIds.length) {
-    const { data } = await admin.from("strategies").select("id, name, description").in("id", strategyIds);
+    const { data } = await admin.from("portfolios").select("id, name, description").in("id", strategyIds);
     for (const s of (data ?? []) as { id: string; name: string; description: string | null }[]) {
       strategyTargets.set(s.id, { name: s.name, description: s.description });
     }
@@ -820,7 +820,7 @@ export async function deriveConstraintDrafts(
   const { clusters, taintedDropped } = clustersOf(facts, checksByDefinition);
 
   const { data: openRows } = await admin.from("constraint_drafts")
-    .select("id, activity_space_id, scope, target_definition_id, target_strategy_id, status, expires_at")
+    .select("id, activity_space_id, scope, target_definition_id, target_portfolio_id, status, expires_at")
     .in("status", ["draft", "awaiting_review"])
     .order("created_at", { ascending: true })
     .limit(500);
@@ -830,7 +830,7 @@ export async function deriveConstraintDrafts(
   const openRefs: OpenDraftRef[] = open.map((d) => ({
     scope: d.scope,
     targetDefinitionId: d.target_definition_id,
-    targetStrategyId: d.target_strategy_id,
+    targetStrategyId: d.target_portfolio_id,
   }));
   const planned = draftPlanOf(clusters, openRefs, openPerSpace);
   if (!planned.length) return { expired, clusters: clusters.length, planned: 0, drafted: 0, taintedDropped };
@@ -878,7 +878,7 @@ export async function deriveConstraintDrafts(
       activity_space_id: cluster.spaceId,
       scope: cluster.scope,
       target_definition_id: cluster.scope === "definition" ? cluster.targetId : null,
-      target_strategy_id: cluster.scope === "strategy" ? cluster.targetId : null,
+      target_portfolio_id: cluster.scope === "strategy" ? cluster.targetId : null,
       constraint_text: text,
       derived_from: cluster.derivedFrom,
       signature: cluster.signature,
@@ -914,7 +914,7 @@ interface PlanningConstraintRow {
   activity_space_id: string;
   scope: ConstraintScope;
   target_definition_id: string | null;
-  target_strategy_id: string | null;
+  target_portfolio_id: string | null;
   signature: string;
   derived_from: string;
   baseline_rate: number | string;
@@ -927,7 +927,7 @@ interface EvidenceOutcomeRow {
   id: string;
   run_id: string;
   definition_id: string | null;
-  strategy_id: string | null;
+  portfolio_id: string | null;
   evidence: { constraint_ids?: unknown } | null;
   finished_at: string;
 }
@@ -976,7 +976,7 @@ export async function evaluateConstraintEffects(
 ): Promise<{ evaluated: number; ineffective: number; established: number }> {
   let evaluated = 0, ineffective = 0, established = 0;
   const { data: constraintRows } = await admin.from("planning_constraints")
-    .select("id, activity_space_id, scope, target_definition_id, target_strategy_id, signature, derived_from, baseline_rate, effect_status, effect, activated_at")
+    .select("id, activity_space_id, scope, target_definition_id, target_portfolio_id, signature, derived_from, baseline_rate, effect_status, effect, activated_at")
     .eq("status", "active")
     .order("activated_at", { ascending: true })
     .limit(CONSTRAINT_POLICY.constraintReadLimit);
@@ -985,7 +985,7 @@ export async function evaluateConstraintEffects(
 
   const earliest = constraints.reduce((m, c) => (c.activated_at < m ? c.activated_at : m), constraints[0].activated_at);
   const { data: outcomeRows } = await admin.from("run_outcomes")
-    .select("id, run_id, definition_id, strategy_id, evidence, finished_at")
+    .select("id, run_id, definition_id, portfolio_id, evidence, finished_at")
     .gte("finished_at", earliest)
     .order("finished_at", { ascending: true })
     .limit(CONSTRAINT_POLICY.readLimit);

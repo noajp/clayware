@@ -25,7 +25,7 @@ const NOW = new Date(2026, 8, 2); // 2026-09-02, local
 
 function intent(over: Partial<Intent> & { id: string; kind: Intent['kind'] }): Intent {
   return {
-    strategy_id: 'cmp-1',
+    portfolio_id: 'cmp-1',
     parent_intent_id: 'root',
     target_value: null,
     actual_value: null,
@@ -194,9 +194,9 @@ describe('intentTrailRows', () => {
         binding({ intent_id: 'a0', target_id: 'el-1' }),
       ],
       [
-        intent({ id: 'a0', kind: 'decision', strategy_id: 'cmp-a', order_index: 0 }),
-        intent({ id: 'a1', kind: 'decision', strategy_id: 'cmp-a', order_index: 1 }),
-        intent({ id: 'b0', kind: 'decision', strategy_id: 'cmp-b', order_index: 0 }),
+        intent({ id: 'a0', kind: 'decision', portfolio_id: 'cmp-a', order_index: 0 }),
+        intent({ id: 'a1', kind: 'decision', portfolio_id: 'cmp-a', order_index: 1 }),
+        intent({ id: 'b0', kind: 'decision', portfolio_id: 'cmp-b', order_index: 0 }),
       ],
       objectScope,
       new Map([['cmp-a', 'ALPHA'], ['cmp-b', 'BRAVO']]),

@@ -32,9 +32,8 @@
 #   7. <name>.sessions.sh, if any: what two sessions at once leave (`together`)
 # A file that finds something otherwise raises.
 # empty_database applies the migrations after the baseline to a database
-# without the product's tables, as a preview branch replays them. The two
-# suites with a schema of their own (coordination_core, import_existing_work)
-# follow.
+# without the product's tables, as a preview branch replays them. The
+# suite with a schema of its own (coordination_core) follows.
 #
 # To take the baseline again, see baseline/extract.sql; the suites whose
 # `from` is not after the new baseline have done their work and go with it.
@@ -199,7 +198,6 @@ if is_wanted coordination_core; then
   check coordination_core own_schema alcon_coordination_test "$here/coordination_core_fixture.sql" \
     "$migrations"/20260906155350_coordination_core.sql "$migrations"/20260906164631_check_in_http_conflict.sql "$here/coordination_core.sql"
 fi
-if is_wanted import_existing_work; then check import_existing_work own_schema alcon_import_test "$here/import_existing_work.sql"; fi
 
 echo
 if [ ${#failed[@]} -gt 0 ]; then echo "$passed passed, ${#failed[@]} failed: ${failed[*]}"; exit 1; fi

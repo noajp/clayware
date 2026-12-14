@@ -8,7 +8,7 @@ import { extractPortfolioIntent } from '@/ActivitySpace/work/object/overview/por
 // means, and hand back an empty array (not a blank row) when a Portfolio has
 // said nothing at all.
 //
-// Both long fixtures below are the real `strategies.description` of the only
+// Both long fixtures below are the real `portfolios.description` of the only
 // two Portfolios in the database that have one. They are deliberately different
 // shapes, because between them they are the whole problem:
 //

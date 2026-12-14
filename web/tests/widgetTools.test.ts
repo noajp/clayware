@@ -140,17 +140,17 @@ describe('tableData inside a Space', () => {
   }
 
   it('lists the Tables that say the Space, wherever they are placed', async () => {
-    const { db, calls } = fake({ strategies: ['s1'], folders: [] });
+    const { db, calls } = fake({ portfolios: ['s1'], folders: [] });
     await runWidgetTool(db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
     expect(calls.find((c) => c.relation === 'tables')?.or).toBe(
-      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
+      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,portfolio_id.is.null,folder_id.is.null,created_by.eq.u)`);
   });
 
   it('still lists the person’s own unplaced Tables (the Table view makes them), and is unbounded outside a Space', async () => {
     const empty = fake({});
     await runWidgetTool(empty.db as never, 'tableData', { action: 'list', entity: 'table' }, SPACE);
     expect(empty.calls.find((c) => c.relation === 'tables')?.or).toBe(
-      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.u)`);
+      `activity_space_id.eq.${SPACE},and(activity_space_id.is.null,portfolio_id.is.null,folder_id.is.null,created_by.eq.u)`);
     const outside = fake({});
     await runWidgetTool(outside.db as never, 'tableData', { action: 'list', entity: 'table' });
     expect(outside.calls.find((c) => c.relation === 'tables')?.or).toBeUndefined();
@@ -207,17 +207,17 @@ describe('widgetBoard list inside a Space', () => {
   }
 
   it('keeps the Space’s boards and the person’s own, and drops another Space’s', async () => {
-    const { db, seen } = fake({ strategies: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
+    const { db, seen } = fake({ portfolios: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
     const res = await runWidgetTool(db as never, 'widgetBoard', { action: 'list' }, SPACE);
     expect(res.data.items.map((b: { id: string }) => b.id)).toEqual(['b-home', 'b-home-any', 'b-camp', 'b-obj', 'b-el']);
     expect(res.data.total).toBe(5);
-    expect(seen.strategies.eq).toContainEqual(['activity_space_id', SPACE]);
+    expect(seen.portfolios.eq).toContainEqual(['activity_space_id', SPACE]);
     expect(seen.objects.eq).toContainEqual(['activity_space_id', SPACE]);
     expect(seen.elements.eq).toContainEqual(['space_object.activity_space_id', SPACE]);
   });
 
   it('pages over the kept boards, and is unbounded outside a Space', async () => {
-    const { db } = fake({ strategies: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
+    const { db } = fake({ portfolios: ['s-in'], objects: ['o-in'], elements: ['e-in'] });
     const first = await runWidgetTool(db as never, 'widgetBoard', { action: 'list', limit: 3 }, SPACE);
     expect(first.data.nextOffset).toBe(3);
     const rest = await runWidgetTool(db as never, 'widgetBoard', { action: 'list', limit: 3, offset: 3 }, SPACE);

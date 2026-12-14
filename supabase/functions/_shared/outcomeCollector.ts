@@ -47,7 +47,7 @@ import { activeConstraintIdsAt } from "./constraintDrafts.ts";
 export interface OutcomeRunRow {
   id: string;
   element_id: string | null;
-  strategy_id: string | null;
+  portfolio_id: string | null;
   activity_space_id: string | null;
   mode: string | null;
   status: string;
@@ -77,7 +77,7 @@ export interface OutcomeActionRow {
 export interface OutcomeInsert {
   run_id: string;
   element_id: string | null;
-  strategy_id: string | null;
+  portfolio_id: string | null;
   activity_space_id: string | null;
   driver: string;
   definition_id: string | null;
@@ -103,9 +103,9 @@ export interface OutcomeInsert {
 /** The run's driver, mirroring clay/dispatch.ts driverForRun —
  *  the same subject dispatch, so an outcome names the driver the engine
  *  itself would name. */
-export function driverKindOf(run: Pick<OutcomeRunRow, "element_id" | "strategy_id" | "integration_draft_id" | "promotion_draft_id" | "ai_session_id" | "mode">): string {
+export function driverKindOf(run: Pick<OutcomeRunRow, "element_id" | "portfolio_id" | "integration_draft_id" | "promotion_draft_id" | "ai_session_id" | "mode">): string {
   if (run.element_id) return "execute";
-  if (run.strategy_id) return "converse";
+  if (run.portfolio_id) return "converse";
   if (run.integration_draft_id) return "draft";
   if (run.promotion_draft_id) return "promote";
   if (run.ai_session_id || run.mode === "copilot") return "chat";
@@ -166,7 +166,7 @@ export function machineHalfOf(args: {
   return {
     run_id: run.id,
     element_id: run.element_id,
-    strategy_id: args.strategyId,
+    portfolio_id: args.strategyId,
     activity_space_id: run.activity_space_id,
     driver: driverKindOf(run),
     definition_id: args.definition?.id ?? null,
@@ -459,20 +459,20 @@ async function resolveRunDefinitions(
   const objectIds = [...new Set([...elements.values()].map((e) => e.object_id).filter((x): x is string => !!x))];
   const strategyIdsByObject = new Map<string, string[]>();
   if (objectIds.length) {
-    const { data } = await admin.from("strategy_objects").select("strategy_id, object_id").in("object_id", objectIds);
-    for (const l of (data ?? []) as { strategy_id: string; object_id: string }[]) {
+    const { data } = await admin.from("portfolio_objects").select("portfolio_id, object_id").in("object_id", objectIds);
+    for (const l of (data ?? []) as { portfolio_id: string; object_id: string }[]) {
       const list = strategyIdsByObject.get(l.object_id) ?? [];
-      list.push(l.strategy_id);
+      list.push(l.portfolio_id);
       strategyIdsByObject.set(l.object_id, list);
     }
   }
   const strategyIds = [...new Set([
-    ...runs.map((r) => r.strategy_id).filter((x): x is string => !!x),
+    ...runs.map((r) => r.portfolio_id).filter((x): x is string => !!x),
     ...[...strategyIdsByObject.values()].flat(),
   ])];
   const strategies = new Map<string, { definition_id: string | null }>();
   if (strategyIds.length) {
-    const { data } = await admin.from("strategies").select("id, definition_id").in("id", strategyIds);
+    const { data } = await admin.from("portfolios").select("id, definition_id").in("id", strategyIds);
     for (const s of (data ?? []) as { id: string; definition_id: string | null }[]) {
       strategies.set(s.id, { definition_id: s.definition_id });
     }
@@ -533,8 +533,8 @@ async function resolveRunDefinitions(
         if (readDefId) candidates.push(candidateOf(readDefId));
         resolved = resolveDefinition(candidates).id;
       }
-    } else if (run.strategy_id) {
-      const defId = strategies.get(run.strategy_id)?.definition_id ?? null;
+    } else if (run.portfolio_id) {
+      const defId = strategies.get(run.portfolio_id)?.definition_id ?? null;
       resolved = resolveDefinition([candidateOf(defId)]).id;
     }
     if (resolved) {
@@ -549,7 +549,7 @@ async function resolveRunDefinitions(
  *  one, else the single Portfolio its Element serves (a run serving
  *  several names none — attribution stays honest rather than picked). */
 function strategyIdOf(run: OutcomeRunRow, linkedByElement: ReadonlyMap<string, string[]>): string | null {
-  if (run.strategy_id) return run.strategy_id;
+  if (run.portfolio_id) return run.portfolio_id;
   if (!run.element_id) return null;
   const linked = linkedByElement.get(run.element_id) ?? [];
   return linked.length === 1 ? linked[0] : null;
@@ -568,7 +568,7 @@ export async function collectOutcomes(
 
   // ── 1. Settle pass ──────────────────────────────────────────────────
   const { data: settled } = await admin.from("agent_runs")
-    .select("id, element_id, strategy_id, activity_space_id, mode, status, verdict, proposed_readings, cost_usd, finished_at, created_at, rehearsal, integration_draft_id, promotion_draft_id, ai_session_id")
+    .select("id, element_id, portfolio_id, activity_space_id, mode, status, verdict, proposed_readings, cost_usd, finished_at, created_at, rehearsal, integration_draft_id, promotion_draft_id, ai_session_id")
     .not("finished_at", "is", null).in("status", TERMINAL_STATUSES)
     .order("finished_at", { ascending: true }).limit(SETTLE_PER_TICK);
   const settledRuns = (settled ?? []) as unknown as OutcomeRunRow[];
@@ -589,18 +589,18 @@ export async function collectOutcomes(
         actionsByRun.set(a.run_id, list);
       }
       const definitions = await resolveRunDefinitions(admin, fresh);
-      // The Portfolio each Element serves, for strategy_id attribution.
+      // The Portfolio each Element serves, for portfolio_id attribution.
       const linkedByElement = new Map<string, string[]>();
       const freshElementIds = [...new Set(fresh.map((r) => r.element_id).filter((x): x is string => !!x))];
       if (freshElementIds.length) {
         const { data: els } = await admin.from("elements").select("id, object_id").in("id", freshElementIds);
         const objectIds = [...new Set(((els ?? []) as { object_id: string | null }[]).map((e) => e.object_id).filter((x): x is string => !!x))];
         if (objectIds.length) {
-          const { data: links } = await admin.from("strategy_objects").select("strategy_id, object_id").in("object_id", objectIds);
+          const { data: links } = await admin.from("portfolio_objects").select("portfolio_id, object_id").in("object_id", objectIds);
           const byObject = new Map<string, string[]>();
-          for (const l of (links ?? []) as { strategy_id: string; object_id: string }[]) {
+          for (const l of (links ?? []) as { portfolio_id: string; object_id: string }[]) {
             const list = byObject.get(l.object_id) ?? [];
-            if (!list.includes(l.strategy_id)) list.push(l.strategy_id);
+            if (!list.includes(l.portfolio_id)) list.push(l.portfolio_id);
             byObject.set(l.object_id, list);
           }
           for (const e of (els ?? []) as { id: string; object_id: string | null }[]) {
@@ -620,12 +620,12 @@ export async function collectOutcomes(
       // outcome to. Read failure-tolerantly: a Space without the
       // constraints tables yet (preview replay) stamps nothing and
       // the collector's own work is never hostage to it.
-      let constraintRows: { id: string; scope: "definition" | "strategy"; target_definition_id: string | null; target_strategy_id: string | null; activated_at: string; retired_at: string | null }[] = [];
+      let constraintRows: { id: string; scope: "definition" | "strategy"; target_definition_id: string | null; target_portfolio_id: string | null; activated_at: string; retired_at: string | null }[] = [];
       try {
         const spaces = [...new Set(fresh.map((r) => r.activity_space_id).filter((x): x is string => !!x))];
         if (spaces.length) {
           const { data, error } = await admin.from("planning_constraints")
-            .select("id, scope, target_definition_id, target_strategy_id, activated_at, retired_at")
+            .select("id, scope, target_definition_id, target_portfolio_id, activated_at, retired_at")
             .in("activity_space_id", spaces);
           if (!error) constraintRows = (data ?? []) as typeof constraintRows;
         }
@@ -636,12 +636,12 @@ export async function collectOutcomes(
           constraint_ids: activeConstraintIdsAt(
             constraintRows.map((c) => ({
               id: c.id, scope: c.scope,
-              targetDefinitionId: c.target_definition_id, targetStrategyId: c.target_strategy_id,
+              targetDefinitionId: c.target_definition_id, targetStrategyId: c.target_portfolio_id,
               activatedAt: c.activated_at, retiredAt: c.retired_at,
             })),
             {
               definitionId: row.definition_id,
-              strategyId: row.strategy_id,
+              strategyId: row.portfolio_id,
               createdAt: fresh[i].created_at ?? row.finished_at,
             },
           ),
@@ -744,7 +744,7 @@ export async function collectOutcomes(
   if (inserted > 0 || signalled > 0 || (stale ?? []).length > 0) {
     const since = new Date(now.getTime() - 28 * 86_400_000).toISOString();
     const { data: windowOutcomes } = await admin.from("run_outcomes")
-      .select("run_id, element_id, strategy_id, activity_space_id, driver, definition_id, definition_version, outcome, verdict_result, verdict_reason, revisions, cost_usd, approvals_asked, approvals_approved, approvals_rejected, approvals_policy, readings_applied, readings_held, finished_at, human_signal")
+      .select("run_id, element_id, portfolio_id, activity_space_id, driver, definition_id, definition_version, outcome, verdict_result, verdict_reason, revisions, cost_usd, approvals_asked, approvals_approved, approvals_rejected, approvals_policy, readings_applied, readings_held, finished_at, human_signal")
       .gte("finished_at", since).order("finished_at", { ascending: true }).limit(5000);
     const outs = (windowOutcomes ?? []) as unknown as (OutcomeInsert & { human_signal: string })[];
     const { data: runRows } = outs.length

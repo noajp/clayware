@@ -193,7 +193,7 @@ function PortfolioMeasuresContent({
       } else {
         const parent = await ensureRoot();
         const row = await createIntent({
-          strategy_id: portfolioId,
+          portfolio_id: portfolioId,
           parent_intent_id: parent,
           kind: "measure",
           title: title.trim(),

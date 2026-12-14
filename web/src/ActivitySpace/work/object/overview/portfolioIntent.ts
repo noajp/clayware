@@ -1,5 +1,5 @@
 /**
- * Condensing a Portfolio's `strategies.description` into the few lines the
+ * Condensing a Portfolio's `portfolios.description` into the few lines the
  * Object Overview rail can show.
  *
  * The Overview rail already names the Portfolio(s) an Object contributes to,

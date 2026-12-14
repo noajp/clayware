@@ -232,7 +232,7 @@ describe('board tools', () => {
 
 describe('mcpHost', () => {
   it('sends strategy tools to the strategy runner and board tools to the board runner', async () => {
-    const { db } = fakeDb({ strategies: [{ id: UUID, name: 'Clayware GTM', status: 'active' }], intents: [], strategy_objects: [], strategy_children: [] });
+    const { db } = fakeDb({ portfolios: [{ id: UUID, name: 'Clayware GTM', status: 'active' }], intents: [], portfolio_objects: [], portfolio_children: [] });
     const h = mcpHost(db, { agent: 'AI (MCP)', userId: 'u' });
     const res = await h.call('getInitiative', { id: UUID });
     expect(res).toMatchObject({ ok: true, data: { name: 'Clayware GTM', intents: [], objects: [] } });
