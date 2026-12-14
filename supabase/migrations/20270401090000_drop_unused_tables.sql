@@ -9,6 +9,10 @@
 --   work_import_receipts                     the receipts of import_existing_work /
 --                                            resolve_work_import, which no code calls
 --
+-- touch_portfolios_updated_at goes too: no trigger calls it since the
+-- portfolios table it kept went, and it holds the name the Portfolio
+-- tables' own touch function takes next.
+--
 -- The tables go first, taking their triggers with them, then the functions
 -- without cascade, so one still used elsewhere stops the migration.
 -- Each drop is guarded, so a database without the table (a preview branch
@@ -41,7 +45,8 @@ begin
       from pg_proc p
      where p.pronamespace = 'public'::regnamespace
        and p.proname in ('import_existing_work', 'resolve_work_import',
-                         'touch_voice_meeting_minutes_updated_at', 'widget_board_revision')
+                         'touch_voice_meeting_minutes_updated_at', 'widget_board_revision',
+                         'touch_portfolios_updated_at')
   loop
     execute format('drop function %s', r.fn);
   end loop;
