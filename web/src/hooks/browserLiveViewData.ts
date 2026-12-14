@@ -59,7 +59,13 @@ export function useBrowserLiveView(runId: string) {
   const assetId = session?.asset_id;
   useEffect(() => {
     if (!assetId) return;
-    const watch = () => { void rpc('watch_browser_live', { p_asset_id: assetId }); };
+    // Supabase builders are lazy thenables: without .then() the lease
+    // request never leaves the browser and video never starts.
+    const watch = () => {
+      void rpc('watch_browser_live', { p_asset_id: assetId }).then(({ error: e }) => {
+        if (e) setError(e.message);
+      });
+    };
     watch();
     const timer = setInterval(watch, 5000);
     return () => clearInterval(timer);

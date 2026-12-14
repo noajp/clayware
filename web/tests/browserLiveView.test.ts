@@ -14,6 +14,8 @@ describe('browser live view', () => {
     expect(sql).toContain('asset_id uuid primary key');
     expect(sql).toContain("captured_at > now() - interval '10 minutes'");
     expect(sql).toContain('a.claimed_by = (select auth.uid())');
+    expect(read('supabase/functions/asset-relay/index.ts')).toContain('onConflict: "asset_id"');
+    expect(read('supabase/functions/clay/engine/execute.ts')).toContain('images never accumulate');
   });
 
   it('makes takeover exclusive in the relay', () => {
@@ -28,7 +30,12 @@ describe('browser live view', () => {
     expect(runner).toContain('Page.startScreencast');
     expect(runner).toContain('now - lastFrameAt < 125');
     expect(runner).toContain('only while the owner is watching');
-    expect(read('web/src/hooks/browserLiveViewData.ts')).toContain('watch_browser_live');
+    const hook = read('web/src/hooks/browserLiveViewData.ts');
+    expect(hook).toContain('watch_browser_live');
+    // A lazy Supabase builder that is never thened sends nothing.
+    expect(hook).toContain("{ p_asset_id: assetId }).then(");
+    expect(runner).toContain('Live video started.');
+    expect(runner).toContain('Live video stopped.');
   });
 
   it('shows the frame and controls on the run', () => {
