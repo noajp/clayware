@@ -27,7 +27,7 @@
 //   CLAYWARE_NAME  / --name        the runner's name (default: "<host>'s browser")
 //   --headless                  no visible window
 //   --no-live-view              turn off the live browser screen. By default
-//                               only the latest frame goes to the person who
+//                               the screen streams, unstored, to the person who
 //                               accepted this runner, who may take exclusive
 //                               control. Login pages are never sent.
 //   --allow-writes              let pages submit forms
@@ -525,6 +525,9 @@ const TOOLS = {
 
 let liveCallId = null;
 let capturing = false;
+// A frame travels as one Realtime broadcast (256 KB at most), so it is kept
+// under this many base64 characters; the relay drops a larger one.
+const LIVE_FRAME_MAX_CHARS = 240_000;
 
 async function sendLiveFrame(callId = liveCallId) {
   if (!LIVE_VIEW || !assetToken || !page || page.isClosed() || capturing) return;
@@ -532,10 +535,15 @@ async function sendLiveFrame(callId = liveCallId) {
   try {
     // A login page never leaves this computer, even with dots for a password.
     if (await passwordField(page).catch(() => null)) return;
-    const frame = await page.screenshot({ type: 'jpeg', quality: 55 });
+    let frame = '';
+    for (const quality of [55, 35, 20]) {
+      frame = (await page.screenshot({ type: 'jpeg', quality })).toString('base64');
+      if (frame.length <= LIVE_FRAME_MAX_CHARS) break;
+    }
+    if (frame.length > LIVE_FRAME_MAX_CHARS) return;
     const size = page.viewportSize() ?? { width: 1280, height: 900 };
     await relay('/live/frame', {
-      call_id: callId, frame_jpeg: frame.toString('base64'),
+      call_id: callId, frame_jpeg: frame,
       url: page.url(), title: await page.title().catch(() => ''),
       width: size.width, height: size.height,
     }, assetToken);
@@ -562,6 +570,8 @@ async function liveInput(input) {
 let cdp = null;
 let lastFrameAt = 0;
 let sendingFrame = false;
+// Lowered when a frame comes out too large; the next start uses it.
+let screencastQuality = 50;
 
 async function stopScreencast() {
   if (!cdp) return;
@@ -583,6 +593,11 @@ async function syncScreencast() {
     cdp = await context.newCDPSession(page);
     cdp.on('Page.screencastFrame', async ({ data, sessionId, metadata }) => {
       await cdp?.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+      if (data.length > LIVE_FRAME_MAX_CHARS) {
+        screencastQuality = Math.max(20, screencastQuality - 10);
+        void stopScreencast();
+        return;
+      }
       const now = Date.now();
       if (sendingFrame || now - lastFrameAt < 125) return;
       lastFrameAt = now;
@@ -598,7 +613,7 @@ async function syncScreencast() {
       finally { sendingFrame = false; }
     });
     await cdp.send('Page.startScreencast', {
-      format: 'jpeg', quality: 50, maxWidth: 1280, maxHeight: 900, everyNthFrame: 1,
+      format: 'jpeg', quality: screencastQuality, maxWidth: 1280, maxHeight: 900, everyNthFrame: 1,
     });
   } catch { await stopScreencast(); }
 }

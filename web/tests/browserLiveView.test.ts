@@ -31,6 +31,28 @@ describe('browser live view', () => {
     expect(read('web/src/hooks/browserLiveViewData.ts')).toContain('watch_browser_live');
   });
 
+  it('streams frames without storing them, to the owner alone', () => {
+    const relay = read('supabase/functions/asset-relay/index.ts');
+    const sql = read('supabase/migrations/20270331090000_browser_live_frames_off_disk.sql');
+    const hook = read('web/src/hooks/browserLiveViewData.ts');
+    const runner = read('sdk/node/runner/clayware-runner.mjs');
+    // The relay broadcasts each frame and writes only what the browser is on.
+    expect(relay).toContain('/realtime/v1/api/broadcast');
+    expect(relay).toContain('topic: `browser-live:${assetId}`');
+    expect(relay).not.toMatch(/upsert\([^)]*frame_jpeg/);
+    expect(relay).toContain('now - last.at >= LIVE_META_EVERY_MS');
+    // The row has no picture column; only the runner's owner joins the topic.
+    expect(sql).toContain('drop column if exists frame_jpeg');
+    expect(sql).toContain("(select realtime.topic()) like 'browser-live:%'");
+    expect(sql).toContain('a.claimed_by = (select auth.uid())');
+    // The screen listens on the private channel and never asks the row for a frame.
+    expect(hook).toContain('config: { private: true }');
+    expect(hook).not.toContain('frame_jpeg, url');
+    // A frame fits one broadcast on both ends.
+    expect(runner).toContain('const LIVE_FRAME_MAX_CHARS = 240_000');
+    expect(relay).toContain('const LIVE_FRAME_MAX_CHARS = 240_000');
+  });
+
   it('shows the frame and controls on the run', () => {
     expect(read('web/src/ActivitySpace/work/execution/element/agent/AgentRunPanel.tsx')).toContain('<BrowserLiveView runId={run.id} />');
     const ui = read('web/src/Function/shared/BrowserLiveView.tsx');
