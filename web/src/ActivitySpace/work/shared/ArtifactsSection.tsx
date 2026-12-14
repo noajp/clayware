@@ -229,8 +229,9 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
       {input}
       {previewing && <FileDialog fileId={previewing} onClose={() => setPreviewing(null)} />}
       {layout === 'tiles' ? (
-        // Every card at once, as many to a line as fit.
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(208px,1fr))] gap-4">
+        // Every card at once, as many to a line as fit, each no wider than
+        // a document needs to be told apart.
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,200px))] gap-3">
           {cards.map((a) => card(a, 'min-w-0'))}
         </div>
       ) : (
