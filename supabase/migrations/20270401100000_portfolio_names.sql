@@ -63,8 +63,8 @@ $$;
 
 -- Replaces a function whose parameter names change: drops it (an object
 -- that depends on it stops the migration) and creates p_def, with the same
--- rights to run it as before.
-create or replace function pg_temp.portfolio_redefine(p_oid oid, p_def text) returns void
+-- rights to run it as before. Returns the new function.
+create or replace function pg_temp.portfolio_redefine(p_oid oid, p_def text) returns oid
 language plpgsql as $$
 declare
   v_ns oid;
@@ -81,6 +81,7 @@ begin
   for g in select grantee from aclexplode(v_acl) where privilege_type = 'EXECUTE' loop
     execute format('grant execute on function %s to %s', v_new, pg_temp.portfolio_role(g.grantee));
   end loop;
+  return v_new::oid;
 end
 $$;
 
@@ -103,6 +104,7 @@ declare
   -- Functions whose quoted 'strategies' is the Space noun key: never rewritten.
   v_noun_keys text[] := array['space_nouns_valid'];
   v_callable jsonb := '[]';
+  v_rewritten oid[] := '{}';  -- functions to check once every name is final
 begin
   if to_regclass('public.strategies') is null then
     raise notice 'strategies missing - skipping the Portfolio names (preview replay)';
@@ -241,6 +243,10 @@ begin
   select array_agg(w order by length(w) desc, w) into v_words from (select distinct unnest(v_words) w) x;
 
   -- ── Function bodies ──
+  -- A body may call a function whose returned columns are renamed only
+  -- later in this loop, so bodies are checked once all of them are
+  -- rewritten (below), not as each is created.
+  set local check_function_bodies = off;
   for r in
     select p.oid, p.proname, p.prosrc, coalesce(p.proargnames, '{}') as argnames
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -254,12 +260,13 @@ begin
       if r.argnames && v_words then
         -- A parameter or a column it returns is named after a former name
         -- (returns table (strategy_id …)): the whole definition is rewritten.
-        perform pg_temp.portfolio_redefine(r.oid, pg_temp.portfolio_rewrite(v_def, v_words, r.proname = any(v_quoted_tables)));
+        v_rewritten := v_rewritten || pg_temp.portfolio_redefine(r.oid, pg_temp.portfolio_rewrite(v_def, v_words, r.proname = any(v_quoted_tables)));
       else
         if position(r.prosrc in v_def) = 0 then
           raise exception 'function % cannot be rewritten: its body is not in its definition', r.oid::regprocedure;
         end if;
         execute replace(v_def, r.prosrc, v_src);
+        v_rewritten := v_rewritten || r.oid;
       end if;
     end if;
   end loop;
@@ -269,7 +276,7 @@ begin
     select p.oid from pg_proc p
      where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and 'p_strategy' = any(coalesce(p.proargnames, '{}'))
   loop
-    perform pg_temp.portfolio_redefine(r.oid, regexp_replace(pg_get_functiondef(r.oid), '\mp_strategy\M', 'p_portfolio', 'g'));
+    v_rewritten := v_rewritten || pg_temp.portfolio_redefine(r.oid, regexp_replace(pg_get_functiondef(r.oid), '\mp_strategy\M', 'p_portfolio', 'g'));
   end loop;
 
   -- ── Trigger arguments ──
@@ -283,6 +290,17 @@ begin
       execute format('drop trigger %I on public.%I', r.tgname, r.relname);
       execute v_def;
     end if;
+  end loop;
+
+  -- Every name is final: each rewritten SQL function is created once more
+  -- with its body checked, so one that reads a name that is not there
+  -- stops the migration.
+  set local check_function_bodies = on;
+  for r in
+    select p.oid from pg_proc p
+     where p.oid = any(v_rewritten) and p.prolang = (select oid from pg_language where lanname = 'sql')
+  loop
+    execute pg_get_functiondef(r.oid);
   end loop;
 
   -- ── Cron jobs ──
