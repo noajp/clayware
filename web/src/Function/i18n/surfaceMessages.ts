@@ -150,7 +150,6 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'Add a Note': ['Note を付ける', 'Note 추가', 'Ajouter une Note', 'Añadir una Note'],
   'Tab name': ['タブの名前', '탭 이름', 'Nom de l’onglet', 'Nombre de la pestaña'],
   'Related': ['Related', '관련', 'Associés', 'Relacionados'],
-  'One row': ['横に一列', '한 줄', 'Une ligne', 'Una fila'],
   'Tiles': ['タイル', '타일', 'Tuiles', 'Mosaico'],
   'Hide properties': ['プロパティを閉じる', '속성 숨기기', 'Masquer les propriétés', 'Ocultar propiedades'],
   'Show properties': ['プロパティを開く', '속성 표시', 'Afficher les propriétés', 'Mostrar propiedades'],
