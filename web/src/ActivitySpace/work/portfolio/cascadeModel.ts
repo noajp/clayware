@@ -13,9 +13,9 @@
 /** The least of a Portfolio the cascade reads: its id and its parents. */
 export interface CascadeNode {
   id: string;
-  /** Parent Portfolio ids from portfolio_children. Empty for a top level. */
+  /** Parent Portfolio ids from strategy_children. Empty for a top level. */
   parentIds: string[];
-  /** Object ids from portfolio_objects, in the junction's order. */
+  /** Object ids from strategy_objects, in the junction's order. */
   objectIds?: readonly string[];
 }
 

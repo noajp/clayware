@@ -410,7 +410,7 @@ export type Transcript = {
   test?: TranscriptTestState & { escalation?: string | null };
 };
 export type Run = {
-  id: string; element_id: string; portfolio_id: string | null; ai_session_id: string | null; integration_draft_id: string | null; promotion_draft_id: string | null; worker_id: string | null; status: string;
+  id: string; element_id: string; strategy_id: string | null; ai_session_id: string | null; integration_draft_id: string | null; promotion_draft_id: string | null; worker_id: string | null; status: string;
   mode: string; prompt: string | null; reply_to: string | null; triggered_by: string | null;
   /** The one-line word the run last rested or ended on. */
   summary: string | null;
@@ -804,7 +804,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
   stepBase.delete(a.run.id);
   stepNext.delete(a.run.id);
   const { run, admin, userDb, user } = a;
-  const strategyId = run.portfolio_id!;
+  const strategyId = run.strategy_id!;
 
   const config = resolveAgentConfig(null, null, run.transcript?.messages?.length ? run.model : null);
   const { agentName, model } = config;
@@ -1052,7 +1052,7 @@ async function converse(a: ExecArgs, said: string): Promise<void> {
       // Memory (memory-capture-repair): distill synchronously before wait() using Haiku 5.5.
       const turnSteps = await loadTurnSteps(admin, run.id);
       const turnTools = turnToolCount(turnSteps);
-      const { data: strategy } = await userDb.from("portfolios").select("name").eq("id", strategyId).maybeSingle();
+      const { data: strategy } = await userDb.from("strategies").select("name").eq("id", strategyId).maybeSingle();
       await captureMemories({
         admin, userId: user.id,
         scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,

@@ -38,7 +38,7 @@ export interface NavigationState {
   /** Table currently open in the Table surface (a `tables` row id). The list
    *  lives in the sidebar; this is which one the main pane shows. */
   tableId?: string | null;
-  /** Portfolio currently open in the Portfolio surface (a `portfolios` row
+  /** Portfolio currently open in the Portfolio surface (a `strategies` row
    *  id). null = the Portfolio list. Lets other surfaces (e.g. an
    *  Object's Properties rail) deep-link straight into a Portfolio. */
   portfolioId?: string | null;

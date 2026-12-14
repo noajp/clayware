@@ -6,7 +6,7 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { updatePortfolio, usePortfoliosInSpace } from '@/hooks/portfolioData';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import type { PortfolioDelegation } from '@/types/database';
+import type { StrategyDelegation } from '@/types/database';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { OptionMenu } from '@/Function/shared/OptionMenu';
 import { Button } from '@/ui/button';
@@ -23,7 +23,7 @@ import { AutomationsSection } from './AutomationsSection';
 /** The harness picker's value for "no harness of its own". */
 const SPACE_DEFAULT = '__space';
 
-const CHOICES: { value: PortfolioDelegation; label: string }[] = [
+const CHOICES: { value: StrategyDelegation; label: string }[] = [
   { value: 'manual', label: 'A person reviews each result' },
   { value: 'auto', label: 'Verified results go on to the next step' },
 ];
@@ -81,7 +81,7 @@ function PortfolioRunSettings() {
   const [error, setError] = useState<string | null>(null);
   const library = useDefinitions(spaceId);
 
-  const change = async (id: string, delegation: PortfolioDelegation) => {
+  const change = async (id: string, delegation: StrategyDelegation) => {
     setSaving(id); setError(null);
     try { await updatePortfolio(id, { delegation }); refetch(); }
     catch (e) { setError(formatError(e)); }

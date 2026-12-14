@@ -156,7 +156,7 @@ export interface Memory {
   topic_key: string | null
   fingerprint: string | null
   element_id: string | null
-  portfolio_id: string | null
+  strategy_id: string | null
   integration_name: string | null
   origin: MemoryOrigin
   created_by: string | null
@@ -211,7 +211,7 @@ export interface MembershipInvitation {
   activity_space_id: string | null
   object_id: string | null
   /** A Portfolio (strategies) invitation. */
-  portfolio_id: string | null
+  strategy_id: string | null
   invitee_id: string
   invited_by: string | null
   /** 'viewer' only for a Portfolio or Object invitation. */
@@ -908,13 +908,13 @@ export interface CustomColumnUpdate {
   updated_at?: string | null
 }
 
-// A value targets an Element, an Object or a Portfolio (portfolio_id).
+// A value targets an Element, an Object or a Portfolio (strategy_id).
 export interface CustomColumnValue {
   id: string
   column_id: string
   element_id: string | null
   object_id: string | null
-  portfolio_id?: string | null
+  strategy_id?: string | null
   value: Json
   created_at: string | null
   updated_at: string | null
@@ -925,7 +925,7 @@ export interface CustomColumnValueInsert {
   column_id: string
   element_id?: string | null
   object_id?: string | null
-  portfolio_id?: string | null
+  strategy_id?: string | null
   value: Json
   created_at?: string | null
   updated_at?: string | null
@@ -936,7 +936,7 @@ export interface CustomColumnValueUpdate {
   column_id?: string
   element_id?: string | null
   object_id?: string | null
-  portfolio_id?: string | null
+  strategy_id?: string | null
   value?: Json
   created_at?: string | null
   updated_at?: string | null
@@ -1013,7 +1013,7 @@ export interface ElementReaction {
   id: string
   element_id: string | null
   comment_id: string | null
-  portfolio_id: string | null
+  strategy_id: string | null
   object_id: string | null
   vision_id?: string | null
   user_id: string
@@ -1025,7 +1025,7 @@ export interface ElementReactionInsert {
   vision_id?: string | null
   element_id?: string | null
   comment_id?: string | null
-  portfolio_id?: string | null
+  strategy_id?: string | null
   object_id?: string | null
   user_id: string
   emoji: string
@@ -1064,11 +1064,11 @@ export interface Notification {
   comment_id: string | null
   /** Portfolio thread: comment_id's FK points at element_comments, so a
    *  Portfolio comment hangs off these two instead. */
-  portfolio_id: string | null
+  strategy_id: string | null
   /** The decision a review-due notification is about, or the success
    *  condition a measure-missed one is about. */
   intent_id: string | null
-  portfolio_comment_id: string | null
+  strategy_comment_id: string | null
   object_id: string | null
   /** The membership invitation an 'invite' notification is about. */
   invitation_id?: string | null
@@ -1113,7 +1113,7 @@ export interface QuestionTicket {
   activity_space_id: string | null
   run_id: string
   element_id: string | null
-  portfolio_id: string | null
+  strategy_id: string | null
   question: string
   options: unknown
   context: unknown
@@ -1240,7 +1240,7 @@ export interface AgentRun {
   /** The Element whose task this run carries out; null for a conversation on a Portfolio. */
   element_id: string | null
   /** The Portfolio a conversation run is about; null for an Element's run. */
-  portfolio_id: string | null
+  strategy_id: string | null
   /** The Copilot session an anchor run belongs to; null for every other run. */
   ai_session_id: string | null
   /** The connection draft a drafting run (G4) belongs to; null for every other run. */
@@ -1599,7 +1599,7 @@ export interface ConstraintDraft {
   activity_space_id: string
   scope: ConstraintScope
   target_definition_id: string | null
-  target_portfolio_id: string | null
+  target_strategy_id: string | null
   constraint_text: string | null
   derived_from: ConstraintDerivedFrom
   signature: string
@@ -1646,7 +1646,7 @@ export interface PlanningConstraint {
   activity_space_id: string
   scope: ConstraintScope
   target_definition_id: string | null
-  target_portfolio_id: string | null
+  target_strategy_id: string | null
   constraint_text: string
   draft_id: string
   signature: string
@@ -1997,9 +1997,9 @@ export interface AgentOutput {
 // =====================================================
 // Portfolio — Object groupings (Linear Portfolio-style)
 //
-// The set of Objects a Portfolio bundles lives in the portfolio_objects
+// The set of Objects a Portfolio bundles lives in the strategy_objects
 // junction and nowhere else (ADR 0017). Portfolios can also nest other
-// Portfolios as children via the portfolio_children junction
+// Portfolios as children via the strategy_children junction
 // (multi-parent allowed), forming a DAG for layered view composition.
 // scope (jsonb) carries an optional saved view
 // (filter + display) so a Portfolio can ship with its own list-controls
@@ -2007,9 +2007,9 @@ export interface AgentOutput {
 // key listing Objects is historical and is never read.
 // =====================================================
 
-export type PortfolioStatus = 'active' | 'paused' | 'completed' | 'archived'
+export type StrategyStatus = 'active' | 'paused' | 'completed' | 'archived'
 
-export interface PortfolioScopePreset {
+export interface StrategyScope {
   filter?: ListControlsState['filter']
   display?: ListControlsState['display']
 }
@@ -2017,7 +2017,7 @@ export interface PortfolioScopePreset {
 /** How far a Portfolio's AI work goes on its own: 'manual' waits for a
  *  person's review of every AI result; 'auto' marks verified AI work done and
  *  starts the AI Elements it unblocks, stopping at a person's Element. */
-export type PortfolioDelegation = 'manual' | 'auto'
+export type StrategyDelegation = 'manual' | 'auto'
 
 /** The top of Portfolio: not nested; it holds Portfolios (strategies), and has
  *  members and a privacy. */
@@ -2080,17 +2080,17 @@ export interface SustainmentFunction {
   updated_at: string
 }
 
-export interface Portfolio {
+export interface Strategy {
   id: string
   name: string
   description: string | null
-  status: PortfolioStatus | null
+  status: StrategyStatus | null
   /** The stage it stands in (backlog, planned, in_progress, completed, canceled). */
   work_stage?: string
   /** The Space's own status within that stage; null is the stage's own. */
   work_status_id?: string | null
-  scope: PortfolioScopePreset
-  delegation: PortfolioDelegation
+  scope: StrategyScope
+  delegation: StrategyDelegation
   /** The definition its Elements follow (Function: definitions), or null. */
   definition_id: string | null
   color: string | null
@@ -2107,12 +2107,12 @@ export interface Portfolio {
   updated_at: string
 }
 
-export interface PortfolioInsert {
+export interface StrategyInsert {
   id?: string
   name: string
   description?: string | null
-  status?: PortfolioStatus
-  scope?: PortfolioScopePreset
+  status?: StrategyStatus
+  scope?: StrategyScope
   color?: string | null
   icon?: string | null
   activity_space_id?: string | null
@@ -2121,12 +2121,12 @@ export interface PortfolioInsert {
   created_by?: string
 }
 
-export interface PortfolioUpdate {
+export interface StrategyUpdate {
   name?: string
   description?: string | null
-  status?: PortfolioStatus
-  scope?: PortfolioScopePreset
-  delegation?: PortfolioDelegation
+  status?: StrategyStatus
+  scope?: StrategyScope
+  delegation?: StrategyDelegation
   color?: string | null
   icon?: string | null
   updated_at?: string
@@ -2136,33 +2136,33 @@ export interface PortfolioUpdate {
 }
 
 // Portfolio → Objects junction — the single source of a Portfolio's Object set.
-export interface PortfolioObject {
+export interface StrategyObject {
   id: string
-  portfolio_id: string
+  strategy_id: string
   object_id: string
   created_at: string
 }
 
 // Portfolio → Portfolio junction (DAG nesting: multi-parent allowed).
-export interface PortfolioChild {
-  parent_portfolio_id: string
-  child_portfolio_id: string
+export interface StrategyChild {
+  parent_strategy_id: string
+  child_strategy_id: string
   order_index: number
   created_at: string
 }
 
-export interface PortfolioChildInsert {
-  parent_portfolio_id: string
-  child_portfolio_id: string
+export interface StrategyChildInsert {
+  parent_strategy_id: string
+  child_strategy_id: string
   order_index?: number
 }
 
 // Portfolio thread — same shape as ElementComment so one renderer serves both.
 // author_id is null for an ai_agent (the FK points at auth.users and an agent
 // has no auth user); author_kind + author_name say who wrote it instead.
-export interface PortfolioComment {
+export interface StrategyComment {
   id: string
-  portfolio_id: string
+  strategy_id: string
   parent_id: string | null
   author_id: string | null
   author_kind: CommentAuthorKind
@@ -2174,9 +2174,9 @@ export interface PortfolioComment {
   updated_at: string
 }
 
-export interface PortfolioCommentInsert {
+export interface StrategyCommentInsert {
   id?: string
-  portfolio_id: string
+  strategy_id: string
   parent_id?: string | null
   author_id?: string | null
   author_kind?: CommentAuthorKind
@@ -2186,7 +2186,7 @@ export interface PortfolioCommentInsert {
   is_pinned?: boolean
 }
 
-export interface PortfolioCommentUpdate {
+export interface StrategyCommentUpdate {
   content?: string
   is_pinned?: boolean
   mentions?: string[]
@@ -2217,9 +2217,9 @@ export interface ObjectCommentInsert {
   mentions?: string[]
 }
 
-export interface PortfolioWithObjects extends Portfolio {
+export interface StrategyWithObjects extends Strategy {
   objectIds: string[]
-  /** Parent Portfolio ids from portfolio_children (DAG — multi-parent allowed).
+  /** Parent Portfolio ids from strategy_children (DAG — multi-parent allowed).
    *  Empty = a top-level Portfolio, shown at the root of the list. */
   parentIds: string[]
 }
@@ -2299,7 +2299,7 @@ export type IntentVerdict = 'supported' | 'rejected'
 
 export interface Intent {
   id: string
-  portfolio_id: string
+  strategy_id: string
   parent_intent_id: string | null
   kind: IntentKind
   /** measure only — the number the condition names. */
@@ -2334,7 +2334,7 @@ export interface Intent {
 
 export interface IntentInsert {
   id?: string
-  portfolio_id: string
+  strategy_id: string
   parent_intent_id?: string | null
   kind?: IntentKind
   target_value?: number | null

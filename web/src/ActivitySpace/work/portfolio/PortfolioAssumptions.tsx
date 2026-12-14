@@ -177,7 +177,7 @@ export function PortfolioAssumptions({
     try {
       const parent = await ensureRoot();
       await createIntent({
-        portfolio_id: portfolioId,
+        strategy_id: portfolioId,
         parent_intent_id: parent,
         kind: 'assumption',
         title: said,

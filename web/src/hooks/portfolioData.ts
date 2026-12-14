@@ -24,14 +24,14 @@ import type {
   IntentPrediction,
   IntentResource,
   IntentUpdate,
-  Portfolio,
-  PortfolioChild,
-  PortfolioComment,
-  PortfolioCommentInsert,
-  PortfolioInsert,
-  PortfolioObject,
-  PortfolioUpdate,
-  PortfolioWithObjects,
+  Strategy,
+  StrategyChild,
+  StrategyComment,
+  StrategyCommentInsert,
+  StrategyInsert,
+  StrategyObject,
+  StrategyUpdate,
+  StrategyWithObjects,
   Worker,
 } from '@/types/database';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -138,22 +138,22 @@ export async function fetchPortfolioElements(objectIds: readonly string[]): Prom
 // switch, sidebar navigation) and six surfaces read the list at once — one
 // key means one fetch, instant revisits from the cache (and from IndexedDB on
 // a cold load), and one realtime channel instead of one per instance.
-const PORTFOLIOS_QUERY_KEY = ['portfolios'] as const;
+const PORTFOLIOS_QUERY_KEY = ['strategies'] as const;
 
-async function fetchPortfolios(): Promise<PortfolioWithObjects[]> {
+async function fetchPortfolios(): Promise<StrategyWithObjects[]> {
   const [{ data: portfolios, error: sErr }, { data: links, error: lErr }, { data: nesting, error: nErr }] =
     await Promise.all([
-      supabase.from('portfolios').select('*').order('created_at', { ascending: false }),
-      supabase.from('portfolio_objects').select('*'),
-      supabase.from('portfolio_children').select('*'),
+      supabase.from('strategies').select('*').order('created_at', { ascending: false }),
+      supabase.from('strategy_objects').select('*'),
+      supabase.from('strategy_children').select('*'),
     ]);
   if (sErr) throw sErr;
   if (lErr) throw lErr;
   if (nErr) throw nErr;
   return assemblePortfolios(
-    (portfolios || []) as Portfolio[],
-    (links || []) as PortfolioObject[],
-    (nesting || []) as PortfolioChild[],
+    (portfolios || []) as Strategy[],
+    (links || []) as StrategyObject[],
+    (nesting || []) as StrategyChild[],
   );
 }
 
@@ -161,7 +161,7 @@ function invalidatePortfolios() {
   void getQueryClient().invalidateQueries({ queryKey: PORTFOLIOS_QUERY_KEY });
 }
 
-const EMPTY_PORTFOLIOS: PortfolioWithObjects[] = [];
+const EMPTY_PORTFOLIOS: StrategyWithObjects[] = [];
 
 export function usePortfolios() {
   const query = useQuery({ queryKey: PORTFOLIOS_QUERY_KEY, queryFn: fetchPortfolios });
@@ -190,9 +190,9 @@ export function usePortfoliosInSpace() {
 }
 
 export async function createPortfolio(
-  input: PortfolioInsert,
+  input: StrategyInsert,
   objectIds: string[] = [],
-): Promise<Portfolio> {
+): Promise<Strategy> {
   // strategies.created_by is NOT NULL — stamp the signed-in user so callers
   // don't have to pass it (a missed `created_by` previously 23502'd out of the
   // insert with "null value in column created_by ... violates not-null
@@ -200,41 +200,41 @@ export async function createPortfolio(
   const createdBy = input.created_by ?? await getCurrentUserId();
   if (!createdBy) throw new Error('Not signed in');
   const { data, error } = await supabase
-    .from('portfolios')
+    .from('strategies')
     // The Space it is created in.
     .insert({ ...input, created_by: createdBy, activity_space_id: input.activity_space_id ?? getActiveSpaceId() })
     .select()
     .single();
   if (error) throw error;
-  const portfolio = data as Portfolio;
+  const portfolio = data as Strategy;
   if (objectIds.length > 0) {
-    const rows = objectIds.map((object_id) => ({ portfolio_id: portfolio.id, object_id }));
-    const { error: linkErr } = await supabase.from('portfolio_objects').insert(rows);
+    const rows = objectIds.map((object_id) => ({ strategy_id: portfolio.id, object_id }));
+    const { error: linkErr } = await supabase.from('strategy_objects').insert(rows);
     if (linkErr) {
       // Take the half-made Portfolio back out, so trying again does not
       // leave two of it.
-      await supabase.from('portfolios').delete().eq('id', portfolio.id);
+      await supabase.from('strategies').delete().eq('id', portfolio.id);
       throw linkErr;
     }
   }
   return portfolio;
 }
 
-export async function updatePortfolio(id: string, updates: PortfolioUpdate): Promise<Portfolio> {
+export async function updatePortfolio(id: string, updates: StrategyUpdate): Promise<Strategy> {
   const { data, error } = await supabase
-    .from('portfolios')
+    .from('strategies')
     .update({ ...updates, updated_at: new Date().toISOString() })
     .eq('id', id)
     .select()
     .single();
   if (error) throw error;
-  return data as Portfolio;
+  return data as Strategy;
 }
 
 export async function deletePortfolio(id: string): Promise<void> {
   // RLS lets only the creator delete, and a refused delete matches no rows
   // rather than erroring — ask for the ids so the refusal is visible.
-  const { data, error } = await supabase.from('portfolios').delete().eq('id', id).select('id');
+  const { data, error } = await supabase.from('strategies').delete().eq('id', id).select('id');
   if (error) throw error;
   if (!data?.length) throw new Error("Only the Portfolio's owner can delete it.");
   invalidatePortfolios();
@@ -242,8 +242,8 @@ export async function deletePortfolio(id: string): Promise<void> {
 
 /** Adds one Object to a Portfolio (a link that already exists is kept). */
 export async function linkObjectToPortfolio(portfolioId: string, objectId: string): Promise<void> {
-  const { error } = await supabase.from('portfolio_objects')
-    .upsert({ portfolio_id: portfolioId, object_id: objectId }, { onConflict: 'portfolio_id,object_id', ignoreDuplicates: true });
+  const { error } = await supabase.from('strategy_objects')
+    .upsert({ strategy_id: portfolioId, object_id: objectId }, { onConflict: 'strategy_id,object_id', ignoreDuplicates: true });
   if (error) throw error;
   invalidatePortfolios();
 }
@@ -252,8 +252,8 @@ export async function linkObjectToPortfolio(portfolioId: string, objectId: strin
 export async function unlinkObjectFromPortfolio(portfolioId: string, objectId: string): Promise<void> {
   // A link RLS refuses to drop (an Object viewer's) matches no row; say so
   // rather than let the page show it gone until the next refetch.
-  const { data, error } = await supabase.from('portfolio_objects').delete()
-    .eq('portfolio_id', portfolioId).eq('object_id', objectId).select('object_id');
+  const { data, error } = await supabase.from('strategy_objects').delete()
+    .eq('strategy_id', portfolioId).eq('object_id', objectId).select('object_id');
   if (error) throw error;
   if (!data?.length) throw new Error(translate('Some Objects could not be unlinked from this Portfolio.'));
   invalidatePortfolios();
@@ -283,7 +283,7 @@ export async function placePortfolio(
     for (const { sid, i } of writes) {
       // A refused write matches no row instead of failing. Siblings someone else
       // made keep their place; the one moved must be the mover's.
-      const { data, error } = await supabase.from('portfolios').update({ order_index: i }).eq('id', sid).select('id');
+      const { data, error } = await supabase.from('strategies').update({ order_index: i }).eq('id', sid).select('id');
       if (error) throw error;
       if (sid === id && !data?.length) throw new Error('refused');
     }
@@ -298,17 +298,17 @@ export async function placePortfolio(
 // current Portfolio's ancestors so that is rarely reached.
 export async function addPortfolioChild(parentPortfolioId: string, childPortfolioId: string): Promise<void> {
   const { error } = await supabase
-    .from('portfolio_children')
-    .insert({ parent_portfolio_id: parentPortfolioId, child_portfolio_id: childPortfolioId });
+    .from('strategy_children')
+    .insert({ parent_strategy_id: parentPortfolioId, child_strategy_id: childPortfolioId });
   if (error) throw error;
 }
 
 export async function removePortfolioChild(parentPortfolioId: string, childPortfolioId: string): Promise<void> {
   const { error } = await supabase
-    .from('portfolio_children')
+    .from('strategy_children')
     .delete()
-    .eq('parent_portfolio_id', parentPortfolioId)
-    .eq('child_portfolio_id', childPortfolioId);
+    .eq('parent_strategy_id', parentPortfolioId)
+    .eq('child_strategy_id', childPortfolioId);
   if (error) throw error;
 }
 
@@ -327,37 +327,37 @@ export async function movePortfolio(id: string, to: { parentId: string | null },
 //
 // Same shape as element comments, and deliberately the same call signatures,
 // so the two threads stay one concept with two homes. Delivery to the Inbox
-// is a database trigger (notify_portfolio_comment), not a call from here — a
+// is a database trigger (notify_strategy_comment), not a call from here — a
 // comment written over the API has to notify too, and that is the only place
 // both paths pass through.
 
-async function fetchPortfolioComments(portfolioId: string): Promise<PortfolioComment[]> {
+async function fetchPortfolioComments(portfolioId: string): Promise<StrategyComment[]> {
   const { data, error } = await supabase
-    .from('portfolio_comments')
+    .from('strategy_comments')
     .select('*')
-    .eq('portfolio_id', portfolioId)
+    .eq('strategy_id', portfolioId)
     .order('created_at', { ascending: true });
   if (error) throw error;
-  return (data || []) as PortfolioComment[];
+  return (data || []) as StrategyComment[];
 }
 
-export async function createPortfolioComment(input: PortfolioCommentInsert): Promise<PortfolioComment> {
+export async function createPortfolioComment(input: StrategyCommentInsert): Promise<StrategyComment> {
   const { data, error } = await supabase
-    .from('portfolio_comments')
+    .from('strategy_comments')
     .insert(input)
     .select('*')
     .single();
   if (error) throw error;
-  return data as PortfolioComment;
+  return data as StrategyComment;
 }
 
 export async function deletePortfolioComment(id: string): Promise<void> {
-  const { error } = await supabase.from('portfolio_comments').delete().eq('id', id);
+  const { error } = await supabase.from('strategy_comments').delete().eq('id', id);
   if (error) throw error;
 }
 
 const PORTFOLIO_COMMENTS_PREFIX = ['strategy-comments'] as const;
-const NO_PORTFOLIO_COMMENTS: PortfolioComment[] = [];
+const NO_PORTFOLIO_COMMENTS: StrategyComment[] = [];
 
 /**
  * One Portfolio's thread, live. The realtime subscription is the point: the
@@ -382,9 +382,9 @@ export function usePortfolioComments(portfolioId: string | null) {
   });
   const reload = useCallback(() => { void qc.invalidateQueries({ queryKey: key }); }, [qc, key]);
   const setComments = useCallback(
-    (update: PortfolioComment[] | ((prev: PortfolioComment[]) => PortfolioComment[])) => {
+    (update: StrategyComment[] | ((prev: StrategyComment[]) => StrategyComment[])) => {
       void qc.cancelQueries({ queryKey: key });
-      qc.setQueryData<PortfolioComment[]>(key, (prev) =>
+      qc.setQueryData<StrategyComment[]>(key, (prev) =>
         typeof update === 'function' ? update(prev ?? NO_PORTFOLIO_COMMENTS) : update,
       );
     },
@@ -442,7 +442,7 @@ async function fetchPortfolioIntentBundle(portfolioId: string): Promise<IntentBu
   const { data: intentRows, error: iErr } = await supabase
     .from('intents')
     .select('*')
-    .eq('portfolio_id', portfolioId)
+    .eq('strategy_id', portfolioId)
     .order('order_index', { ascending: true })
   if (iErr) throw iErr
   const allIntents = (intentRows || []) as Intent[]

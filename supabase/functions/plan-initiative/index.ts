@@ -259,14 +259,14 @@ Deno.serve(async (req: Request) => {
   const { data: { user } } = await db.auth.getUser(jwt);
   if (!user) return json({ error: "session expired or invalid" }, 401);
 
-  const { data: initiative } = await db.from("portfolios").select("id, name, description, activity_space_id, definition_id").eq("id", initiativeId).maybeSingle();
+  const { data: initiative } = await db.from("strategies").select("id, name, description, activity_space_id, definition_id").eq("id", initiativeId).maybeSingle();
   if (!initiative) return json({ error: "Portfolio not found" }, 404);
   if (!(await clayAllowed(db, initiative.activity_space_id))) return json(PLAN_REFUSAL, 403);
 
   const [intentsRes, linksRes] = await Promise.all([
     db.from("intents").select("id, kind, title, subtitle, target_value, actual_value, unit, direction, status, verdict")
-      .eq("portfolio_id", initiativeId).is("superseded_by_intent_id", null).neq("kind", "master").order("order_index"),
-    db.from("portfolio_objects").select("object_id").eq("portfolio_id", initiativeId),
+      .eq("strategy_id", initiativeId).is("superseded_by_intent_id", null).neq("kind", "master").order("order_index"),
+    db.from("strategy_objects").select("object_id").eq("strategy_id", initiativeId),
   ]);
   const intents = (intentsRes.data ?? []) as Row[];
   const objectIds = ((linksRes.data ?? []) as { object_id: string }[]).map((l) => l.object_id);
@@ -315,7 +315,7 @@ Deno.serve(async (req: Request) => {
   try {
     const { data: conRows, error: conError } = await db.from("planning_constraints")
       .select("id, draft_id, constraint_text, signature, derived_from, activated_at")
-      .eq("status", "active").eq("target_portfolio_id", initiativeId)
+      .eq("status", "active").eq("target_strategy_id", initiativeId)
       .order("activated_at", { ascending: true });
     if (!conError && conRows?.length) {
       constraintsSection = strategyConstraintSection((conRows as { id: string; draft_id: string; constraint_text: string; signature: string; derived_from: string; activated_at: string }[])

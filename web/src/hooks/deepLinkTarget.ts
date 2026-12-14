@@ -7,7 +7,7 @@ import { deepLinkScreen, type DeepLink, type DeepLinkTarget } from '@/lib/deepLi
  *  is not theirs to see — the two are not told apart. */
 export async function resolveDeepLink(link: Exclude<DeepLink, { kind: 'inbox' }>): Promise<DeepLinkTarget | null> {
   if (link.kind === 'strategy') {
-    const { data } = await supabase.from('portfolios').select('id, activity_space_id').eq('id', link.id).maybeSingle();
+    const { data } = await supabase.from('strategies').select('id, activity_space_id').eq('id', link.id).maybeSingle();
     if (!data) return null;
     return { spaceId: data.activity_space_id ?? null, ...deepLinkScreen(link, {}) };
   }

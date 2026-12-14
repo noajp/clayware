@@ -3,7 +3,7 @@
 //
 // The Portfolio had a "Frameworks" slot that was three free-text boxes in
 // localStorage: Goal, Gap, Current State. It could hold one framework, it had
-// no column in `portfolios`, and — the part that matters — nothing it said was
+// no column in `strategies`, and — the part that matters — nothing it said was
 // connected to anything. A goal typed there and a measure recorded twenty
 // pixels below it could contradict each other forever.
 //
@@ -62,7 +62,7 @@ export interface Objective {
 /**
  * The Objective cascade under one Portfolio.
  *
- * Depth-first through `portfolio_children`, so a reader sees a parent and the
+ * Depth-first through `strategy_children`, so a reader sees a parent and the
  * Portfolios it decomposes into in the order they nest. Cycles cannot render —
  * the table permits a DAG and nothing stops a loop being written — so a
  * Portfolio already on the path is not descended into a second time.

@@ -47,7 +47,7 @@ export function canManageObject(mine: MyStanding, object: ManagedObject): boolea
 
 /**
  * How many of a Portfolio's linked Objects are in use. The links
- * (portfolio_objects) keep archived Objects; counts shown next to the list of
+ * (strategy_objects) keep archived Objects; counts shown next to the list of
  * Objects count only the ones the list shows (`activeIds`).
  */
 export function countActiveObjects(objectIds: readonly string[], activeIds: ReadonlySet<string>): number {

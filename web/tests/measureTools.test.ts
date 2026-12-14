@@ -9,7 +9,7 @@ describe('Portfolio measure Copilot boundaries', () => {
     expect(validateMeasurePatch({actual_value:null},false)).toEqual({actual_value:null,measured_at:null});
   });
   it('rejects nonfinite numbers, wrong kinds, reassigned parents and Portfolios', () => {
-    for (const patch of [{target_value:NaN},{actual_value:Infinity},{actual_value:'12'},{kind:'decision'},{portfolio_id:id},{parent_intent_id:id},{created_by:id}]) expect(()=>validateMeasurePatch(patch,false)).toThrow();
+    for (const patch of [{target_value:NaN},{actual_value:Infinity},{actual_value:'12'},{kind:'decision'},{strategy_id:id},{parent_intent_id:id},{created_by:id}]) expect(()=>validateMeasurePatch(patch,false)).toThrow();
     expect(()=>validateMeasurePatch({title:'Goal',target_value:100},true)).toThrow();
     expect(validateMeasurePatch({title:'Goal',target_value:0,direction:'at_most'},true)).toEqual({title:'Goal',target_value:0,direction:'at_most'});
   });
@@ -21,7 +21,7 @@ describe('Portfolio measure Copilot boundaries', () => {
     const db = {from:(table: string)=>{expect(table).toBe('intents');return {update:(patch: unknown)=>{written=patch;return query;}};}};
     await runMeasureTool(db as never,{action:'update',strategyId:id,id,patch:{unit:'件'}});
     expect(written).toEqual({unit:'件'});
-    expect(filters).toEqual([['id',id],['portfolio_id',id],['kind','measure']]);
+    expect(filters).toEqual([['id',id],['strategy_id',id],['kind','measure']]);
     // The reading-history trigger labels Copilot's writes by this header.
     expect(headers).toEqual([['x-alcon-reading-source','copilot']]);
   });

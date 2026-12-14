@@ -111,7 +111,7 @@ export function PortfolioCommentsPanel({
     const content = getCachedConvertEmoticons() ? convertEmoticons(trimmed) : trimmed;
     try {
       const created = await createPortfolioComment({
-        portfolio_id: portfolioId,
+        strategy_id: portfolioId,
         author_id: user?.id ?? null,
         author_kind: 'human',
         author_name: formatDisplayName(profile?.display_name, user?.email, getCachedDisplayNames()),

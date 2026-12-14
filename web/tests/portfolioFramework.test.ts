@@ -7,7 +7,7 @@
 //
 //   - an Objective with no key results is named as such, because that is the
 //     one claim the Measures list cannot make about itself
-//   - the cascade follows portfolio_children and survives a cycle, which the
+//   - the cascade follows strategy_children and survives a cycle, which the
 //     table permits and nothing prevents being written
 //   - the Gap track is scaled per measure, never across measures, and a zero
 //     target ("zero unclosed corrections") does not divide by nothing

@@ -29,7 +29,7 @@ export interface MemoryRow {
   topic_key: string | null;
   fingerprint: string | null;
   element_id: string | null;
-  portfolio_id: string | null;
+  strategy_id: string | null;
   integration_name: string | null;
   origin: MemoryOrigin;
   created_by: string | null;

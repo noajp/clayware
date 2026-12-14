@@ -21,13 +21,13 @@ interface TableRow { id: string; name: string }
 export async function strategyOfElement(db: SupabaseClient, elementId: string): Promise<{ strategyId: string } | null> {
   const { data: el } = await db.from("elements").select("object_id").eq("id", elementId).maybeSingle();
   if (!el?.object_id) return null;
-  const { data: link } = await db.from("portfolio_objects").select("portfolio_id").eq("object_id", el.object_id).limit(1).maybeSingle();
-  return link?.portfolio_id ? { strategyId: link.portfolio_id as string } : null;
+  const { data: link } = await db.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id).limit(1).maybeSingle();
+  return link?.strategy_id ? { strategyId: link.strategy_id as string } : null;
 }
 
 /** Lines for the run's context: the Portfolio's Tables the starter can see. */
 export async function strategyTableLines(db: SupabaseClient, strategyId: string): Promise<string[]> {
-  const { data: tables } = await db.from("tables").select("id, name").eq("portfolio_id", strategyId).eq("status", "active").order("created_at").limit(20);
+  const { data: tables } = await db.from("tables").select("id, name").eq("strategy_id", strategyId).eq("status", "active").order("created_at").limit(20);
   const list = (tables ?? []) as TableRow[];
   if (!list.length) return [];
   const ids = list.map((t) => t.id);
@@ -44,7 +44,7 @@ export async function strategyTableLines(db: SupabaseClient, strategyId: string)
 }
 
 async function findTable(db: SupabaseClient, strategyId: string, name: string): Promise<TableRow | null> {
-  const { data } = await db.from("tables").select("id, name").eq("portfolio_id", strategyId).eq("name", name).eq("status", "active").limit(1).maybeSingle();
+  const { data } = await db.from("tables").select("id, name").eq("strategy_id", strategyId).eq("name", name).eq("status", "active").limit(1).maybeSingle();
   return (data as TableRow | null) ?? null;
 }
 
@@ -103,7 +103,7 @@ export async function saveRecords(db: SupabaseClient, admin: SupabaseClient, sco
   const created = !table;
   if (!table) {
     const { data, error } = await db.from("tables")
-      .insert({ name, portfolio_id: scope.strategyId, created_by: scope.userId, description: "エージェントが Portfolio の対象を保存する表" })
+      .insert({ name, strategy_id: scope.strategyId, created_by: scope.userId, description: "エージェントが Portfolio の対象を保存する表" })
       .select("id, name").single();
     if (error || !data) throw new Error(`表を作れませんでした: ${error?.message ?? ""}`);
     table = data as TableRow;

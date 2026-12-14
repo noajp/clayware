@@ -13,8 +13,8 @@ import type { ConstraintDraft, PlanningConstraint } from '@/types/database';
 // table, so what the queue shows can only have been derived and
 // activated, never authored here.
 
-const DRAFT_COLUMNS = 'id, activity_space_id, scope, target_definition_id, target_portfolio_id, constraint_text, derived_from, signature, evidence_outcome_ids, cluster, calibration_candidate_id, structure_hash, binding_hash, target_version, status, offered_at, decided_by, decided_at, activated_constraint_id, expires_at, created_at, updated_at';
-const CONSTRAINT_COLUMNS = 'id, activity_space_id, scope, target_definition_id, target_portfolio_id, constraint_text, draft_id, signature, derived_from, baseline_rate, baseline_outcomes, baseline_with, effect_status, effect, status, activated_by, activated_at, retired_by, retired_at, retire_reason, created_at, updated_at';
+const DRAFT_COLUMNS = 'id, activity_space_id, scope, target_definition_id, target_strategy_id, constraint_text, derived_from, signature, evidence_outcome_ids, cluster, calibration_candidate_id, structure_hash, binding_hash, target_version, status, offered_at, decided_by, decided_at, activated_constraint_id, expires_at, created_at, updated_at';
+const CONSTRAINT_COLUMNS = 'id, activity_space_id, scope, target_definition_id, target_strategy_id, constraint_text, draft_id, signature, derived_from, baseline_rate, baseline_outcomes, baseline_with, effect_status, effect, status, activated_by, activated_at, retired_by, retired_at, retire_reason, created_at, updated_at';
 
 export interface ConstraintDraftRow extends ConstraintDraft {
   targetName: string;
@@ -43,19 +43,19 @@ export function useSpaceConstraintQueue(spaceId: string | null) {
       const drafts = (draftsRes.data ?? []) as ConstraintDraft[];
       const nameOf = new Map<string, string>();
       const defIds = [...new Set(drafts.map((d) => d.target_definition_id).filter((x): x is string => !!x))];
-      const stratIds = [...new Set(drafts.map((d) => d.target_portfolio_id).filter((x): x is string => !!x))];
+      const stratIds = [...new Set(drafts.map((d) => d.target_strategy_id).filter((x): x is string => !!x))];
       if (defIds.length) {
         const { data } = await supabase.from('definitions').select('id, name').in('id', defIds);
         for (const d of (data ?? []) as { id: string; name: string }[]) nameOf.set(d.id, d.name);
       }
       if (stratIds.length) {
-        const { data } = await supabase.from('portfolios').select('id, name').in('id', stratIds);
+        const { data } = await supabase.from('strategies').select('id, name').in('id', stratIds);
         for (const s of (data ?? []) as { id: string; name: string }[]) nameOf.set(s.id, s.name);
       }
       return {
         drafts: drafts.map((d) => ({
           ...d,
-          targetName: (d.target_definition_id ? nameOf.get(d.target_definition_id) : d.target_portfolio_id ? nameOf.get(d.target_portfolio_id) : undefined) ?? '',
+          targetName: (d.target_definition_id ? nameOf.get(d.target_definition_id) : d.target_strategy_id ? nameOf.get(d.target_strategy_id) : undefined) ?? '',
         })),
         constraints: (constraintsRes.data ?? []) as PlanningConstraint[],
       };

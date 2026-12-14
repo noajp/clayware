@@ -43,9 +43,9 @@ export function attachmentOwnerOf(subject: { kind: string; id: string | null }):
   const kind = ({ element: 'element', object: 'object', initiative: 'strategy' } as Record<string, AttachmentOwnerKind>)[subject.kind];
   return kind && subject.id ? { kind, id: subject.id } : null;
 }
-type OwnerColumn = 'element_id' | 'object_id' | 'portfolio_id' | 'folder_id';
+type OwnerColumn = 'element_id' | 'object_id' | 'strategy_id' | 'folder_id';
 const OWNER_COLUMN: Record<AttachmentOwnerKind, OwnerColumn> = {
-  element: 'element_id', object: 'object_id', strategy: 'portfolio_id', folder: 'folder_id',
+  element: 'element_id', object: 'object_id', strategy: 'strategy_id', folder: 'folder_id',
 };
 
 export interface Attachment {
@@ -61,11 +61,11 @@ export interface Attachment {
   previous_id: string | null;
   element_id: string | null;
   object_id: string | null;
-  portfolio_id: string | null;
+  strategy_id: string | null;
   folder_id: string | null;
 }
 
-const COLUMNS = 'id, path, name, size, mime_type, uploaded_by, created_at, deleted_at, previous_id, element_id, object_id, portfolio_id, folder_id';
+const COLUMNS = 'id, path, name, size, mime_type, uploaded_by, created_at, deleted_at, previous_id, element_id, object_id, strategy_id, folder_id';
 const EMPTY: Attachment[] = [];
 
 /** Pure. What a file is attached to (exactly one owner column is set). */
@@ -453,7 +453,7 @@ export async function indexSpaceFiles(spaceId: string): Promise<void> {
 }
 
 /** A file found by its name, what it is attached to, or its words. */
-export interface FoundFile extends Pick<Attachment, 'id' | 'name' | 'mime_type' | 'element_id' | 'object_id' | 'portfolio_id' | 'folder_id'> {
+export interface FoundFile extends Pick<Attachment, 'id' | 'name' | 'mime_type' | 'element_id' | 'object_id' | 'strategy_id' | 'folder_id'> {
   owner_label: string | null;
   element_object_id: string | null;
   /** For a file on an Element: its quotable id (ELE_OBJ-017); null otherwise. */

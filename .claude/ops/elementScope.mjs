@@ -13,7 +13,7 @@
 // to be exercised.
 
 // What turns a comment into feedback rather than chatter: it names the agent.
-// Mirrors ADR 0012's rule for portfolio_comments (ORDER), applied here to a
+// Mirrors ADR 0012's rule for strategy_comments (ORDER), applied here to a
 // second table for the same reason — element_comments has a `mentions
 // uuid[]` column too, but the composer's mention picker filters to
 // `type === 'human' && user_id` on both tables (ElementCommentsPanel.tsx,

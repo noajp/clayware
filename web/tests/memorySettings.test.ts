@@ -16,7 +16,7 @@ describe('the fingerprint twin', () => {
     kind: 'fact', title: '請求書は税込で送る', gist: '', body: '税込で送る。',
     topic: '請求書', integrationName: null, elementId: null, strategyId: null,
   };
-  const row = { topic_key: '請求書', title: '請求書は税込で送る', element_id: null, portfolio_id: null, integration_name: null };
+  const row = { topic_key: '請求書', title: '請求書は税込で送る', element_id: null, strategy_id: null, integration_name: null };
 
   it('keys a Space copy exactly as the store keys the candidate', () => {
     expect(webFingerprintOf(row, 'space', 'sp1', 'u1')).toBe(store.fingerprintOf(candidate, 'space', 'sp1', 'u1'));

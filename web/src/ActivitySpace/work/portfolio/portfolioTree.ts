@@ -1,6 +1,6 @@
 // The Portfolio list's shapes, kept pure so the rules are testable:
 // - which Portfolios belong on this Space's pages,
-// - the Portfolio tree (Portfolios nest through portfolio_children, as a
+// - the Portfolio tree (Portfolios nest through strategy_children, as a
 //   DAG: one Portfolio may sit under several parents, and then shows under
 //   each of them).
 

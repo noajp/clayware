@@ -1,7 +1,7 @@
 // Who may change a Portfolio, decided once.
 //
-// The write rule on `portfolios` (alcon_internal.user_can_edit_portfolio):
-// its creator, its members and up (portfolio_members, through the Portfolios
+// The write rule on `strategies` (alcon_internal.user_can_edit_strategy):
+// its creator, its members and up (strategy_members, through the Portfolios
 // it is nested in too), the owners and admins of its Vision, and the owners
 // of its Space. Who manages it (invites, roles, deleting) is narrower: its
 // owners and admins, its Vision's, and its Space's owners. RLS enforces both,
@@ -9,7 +9,7 @@
 // matched 0 rows, the optimistic UI kept the change, and the loss showed only
 // on reload (ELE_STR-021). Pure, so the rule is testable and cannot drift
 // between the title, the Object picker and the child links — and
-// portfolio_children's INSERT needs it true for the child as well as the parent.
+// strategy_children's INSERT needs it true for the child as well as the parent.
 
 const ROLE_RANK: Record<string, number> = { owner: 4, admin: 3, member: 2, viewer: 1 };
 

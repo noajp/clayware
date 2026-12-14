@@ -41,7 +41,7 @@ import {
   type StrategyWithObjects,
   type Worker,
 } from '@/hooks/useSupabase';
-import type { PortfolioDelegation } from '@/types/database';
+import type { StrategyDelegation } from '@/types/database';
 import { setPortfolioDefinition } from '@/hooks/definitionData';
 import { ObjectIcon } from '@/Frame/icons';
 import { PortfolioIntentProvider } from '@/ActivitySpace/work/portfolio/PortfolioIntent';
@@ -127,8 +127,8 @@ function PortfolioBoard({ surface, defaults, subjectId, host, zones, children }:
 }
 
 // =============================================================
-// PortfolioShell — a Portfolio's page,
-// in tabs: Overview (title, description, files, what
+// PortfolioShell — a Portfolio's page (its table keeps the `strategies`
+// name), in tabs: Overview (title, description, files, what
 // the work produced, the discussion, and the Properties island), Portfolios
 // and Objects (the ones inside it — each a tab only while there are some),
 // Board (the work of this Portfolio and every Portfolio
@@ -351,7 +351,7 @@ function PortfolioDetailView({
     spaceId: portfolio.activity_space_id ?? null,
     objects: allObjects.filter((o) => selectedIds.has(o.id)),
     delegation: portfolio.delegation ?? 'manual',
-    onDelegationChange: async (delegation: PortfolioDelegation) => { await updatePortfolio(portfolio.id, { delegation }); onSaved(); },
+    onDelegationChange: async (delegation: StrategyDelegation) => { await updatePortfolio(portfolio.id, { delegation }); onSaved(); },
     definitionId: portfolio.definition_id ?? null,
     onDefinitionChange: async (id: string | null) => { await setPortfolioDefinition(portfolio.id, id); onSaved(); },
     onChanged: () => { void refetchObjects(); onSaved(); },
@@ -422,7 +422,7 @@ function PortfolioDetailView({
     }
     return path;
   }, [allPortfolios, portfolio.id, portfolio.parentIds]);
-  // What the "Add Portfolios" card lists. portfolio_children's INSERT policy
+  // What the "Add Portfolios" card lists. strategy_children's INSERT policy
   // needs the caller to be able to edit the child as well as the parent, so a
   // colleague's Portfolio — readable Space-wide — is offered only to those
   // who edit it; one already in here is listed whoever owns it.

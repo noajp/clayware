@@ -50,15 +50,15 @@ export async function bindBasis(
   if (wellFormed.length === 0) return { bound, refused };
 
   const [intents, links] = await Promise.all([
-    db.from("intents").select("id, kind, portfolio_id, superseded_by_intent_id").in("id", wellFormed),
-    db.from("portfolio_objects").select("portfolio_id").eq("object_id", element.objectId),
+    db.from("intents").select("id, kind, strategy_id, superseded_by_intent_id").in("id", wellFormed),
+    db.from("strategy_objects").select("strategy_id").eq("object_id", element.objectId),
   ]);
   if (intents.error || links.error) {
     const reason = (intents.error ?? links.error)!.message;
     return { bound, refused: [...refused, ...wellFormed.map((id) => ({ id, reason }))] };
   }
-  const found = new Map(((intents.data ?? []) as { id: string; kind: string; portfolio_id: string; superseded_by_intent_id: string | null }[]).map((r) => [r.id, r]));
-  const strategies = new Set(((links.data ?? []) as { portfolio_id: string }[]).map((l) => l.portfolio_id));
+  const found = new Map(((intents.data ?? []) as { id: string; kind: string; strategy_id: string; superseded_by_intent_id: string | null }[]).map((r) => [r.id, r]));
+  const strategies = new Set(((links.data ?? []) as { strategy_id: string }[]).map((l) => l.strategy_id));
 
   for (const id of wellFormed) {
     const intent = found.get(id);
@@ -66,7 +66,7 @@ export async function bindBasis(
     if (!intent) { refused.push({ id, reason: "no such intent" }); continue; }
     if (intent.superseded_by_intent_id) { refused.push({ id, reason: "replaced by a newer version" }); continue; }
     if (!relationship) { refused.push({ id, reason: "a Portfolio's root is not a reason" }); continue; }
-    if (!strategies.has(intent.portfolio_id)) { refused.push({ id, reason: "the Element's Object is not part of that Portfolio" }); continue; }
+    if (!strategies.has(intent.strategy_id)) { refused.push({ id, reason: "the Element's Object is not part of that Portfolio" }); continue; }
     // One row per intent: RLS (only those who can edit the Portfolio bind to
     // it) refuses one without taking the others down with it.
     const { error } = await db.from("intent_bindings").insert({

@@ -128,7 +128,7 @@ function DraftLine({ kind, written, block }: { kind: FrameKind; written: string;
     const order = Math.max(0, ...(intent.data?.subs ?? []).map((s) => s.order_index ?? 0)) + 1;
     const now = new Date().toISOString();
     const provisional: Intent = {
-      id, portfolio_id: intent.portfolioId, parent_intent_id: intent.data?.master?.id ?? null, kind, title,
+      id, strategy_id: intent.portfolioId, parent_intent_id: intent.data?.master?.id ?? null, kind, title,
       target_value: null, actual_value: null, unit: null, measured_at: null, direction: null, slug: null, subtitle: null,
       captured_dimensions: [], uncaptured_dimensions: [], abandoned: null, horizon: null, status: 'on_track',
       decided_by_name: null, decided_by_role: null, decided_at: null, superseded_by_intent_id: null, verdict: null,
@@ -138,7 +138,7 @@ function DraftLine({ kind, written, block }: { kind: FrameKind; written: string;
     block?.update(boundFrameSpec(id));
     try {
       const parent = await intent.ensureRoot();
-      await createIntent({ id, portfolio_id: intent.portfolioId, parent_intent_id: parent, kind, title, status: 'on_track', order_index: order });
+      await createIntent({ id, strategy_id: intent.portfolioId, parent_intent_id: parent, kind, title, status: 'on_track', order_index: order });
       intent.refetch();
     } catch (e) {
       // Not written: the row leaves the bundle and the line goes back to a

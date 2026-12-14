@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 const dispatch = await import(new URL('../../supabase/functions/clay/dispatch.ts', import.meta.url).pathname);
 
 const subject = (over: Record<string, unknown> = {}) => ({
-  element_id: null, portfolio_id: null, ai_session_id: null, mode: 'execute', ...over,
+  element_id: null, strategy_id: null, ai_session_id: null, mode: 'execute', ...over,
 });
 
 describe('driverForRun (the heartbeat)', () => {
@@ -18,7 +18,7 @@ describe('driverForRun (the heartbeat)', () => {
 
   it('a subject column always outranks the heartbeat mode', () => {
     expect(dispatch.driverForRun(subject({ element_id: 'e1', mode: 'heartbeat' }))).toBe('execute');
-    expect(dispatch.driverForRun(subject({ portfolio_id: 's1', mode: 'heartbeat' }))).toBe('converse');
+    expect(dispatch.driverForRun(subject({ strategy_id: 's1', mode: 'heartbeat' }))).toBe('converse');
     expect(dispatch.driverForRun(subject({ integration_draft_id: 'd1', mode: 'heartbeat' }))).toBe('draft');
     expect(dispatch.driverForRun(subject({ ai_session_id: 'a1', mode: 'heartbeat' }))).toBe('chat');
   });

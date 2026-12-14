@@ -800,7 +800,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
             const { data } = await userDb.from("objects").select("id, name").eq("id", id).maybeSingle();
             if (data?.id) verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
           } else if (kind === "strategy") {
-            const { data } = await userDb.from("portfolios").select("id, name").eq("id", id).maybeSingle();
+            const { data } = await userDb.from("strategies").select("id, name").eq("id", id).maybeSingle();
             if (data?.id) verifiedRefs.push({ kind, id: data.id, title: String(data.name ?? "") });
           } else if (kind === "file") {
             const { data } = await userDb.from("files").select("id, name").eq("id", id).maybeSingle();
@@ -1911,8 +1911,8 @@ export async function loadConversationContext(userDb: SupabaseClient, run: Run, 
   if (!r.ok) throw new Error(`Portfolio を読めませんでした: ${r.error}`);
   const d = r.data as { id: string; name: string; description: string | null; intents: { id: string; kind: string | null; title: string; status: string | null }[]; objects: { id: string; name: string }[]; childInitiativeIds: string[] };
   const [{ data: row }, { data: children }, { data: elements }, { data: integrations }, { data: allIntegrations }] = await Promise.all([
-    userDb.from("portfolios").select("created_by, definition_id").eq("id", strategyId).maybeSingle(),
-    d.childInitiativeIds.length ? userDb.from("portfolios").select("name").in("id", d.childInitiativeIds) : Promise.resolve({ data: [] }),
+    userDb.from("strategies").select("created_by, definition_id").eq("id", strategyId).maybeSingle(),
+    d.childInitiativeIds.length ? userDb.from("strategies").select("name").in("id", d.childInitiativeIds) : Promise.resolve({ data: [] }),
     d.objects.length ? userDb.from("elements").select("title, status").in("object_id", d.objects.map((o) => o.id)).is("parent_id", null).limit(300) : Promise.resolve({ data: [] }),
     run.activity_space_id
       ? userDb.from("integrations").select("name, kind, delegation").eq("activity_space_id", run.activity_space_id).eq("enabled", true).in("kind", ["mcp", "http"])

@@ -6,7 +6,7 @@ import { translate } from '@/Function/i18n/I18nProvider';
 import { selectIn } from '@/hooks/chunkedIn';
 import { getQueryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
-import type { ClaywareObject, Element, ElementUpdate, Intent, Phase, PhaseInsert, PhaseStatus, PhaseUpdate, Portfolio } from '@/types/database';
+import type { ClaywareObject, Element, ElementUpdate, Intent, Phase, PhaseInsert, PhaseStatus, PhaseUpdate, Strategy } from '@/types/database';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { onlyActiveObjects } from '@/Function/shared/objectArchive';
@@ -99,19 +99,19 @@ async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]
   if (bindings.length === 0) return []
 
   const intents = await selectIn<
-    Pick<Intent, 'id' | 'title' | 'abandoned' | 'decided_by_name' | 'decided_at' | 'portfolio_id'>
+    Pick<Intent, 'id' | 'title' | 'abandoned' | 'decided_by_name' | 'decided_at' | 'strategy_id'>
   >(
     bindings.map((b) => b.intent_id),
     (chunk) => supabase
       .from('intents')
-      .select('id, title, abandoned, decided_by_name, decided_at, portfolio_id')
+      .select('id, title, abandoned, decided_by_name, decided_at, strategy_id')
       .in('id', chunk),
   )
   const byIntent = new Map(intents.map((i) => [i.id, i]))
 
-  const portfolios = await selectIn<Pick<Portfolio, 'id' | 'name'>>(
-    [...new Set(intents.map((i) => i.portfolio_id))],
-    (chunk) => supabase.from('portfolios').select('id, name').in('id', chunk),
+  const portfolios = await selectIn<Pick<Strategy, 'id' | 'name'>>(
+    [...new Set(intents.map((i) => i.strategy_id))],
+    (chunk) => supabase.from('strategies').select('id, name').in('id', chunk),
   )
   const byPortfolio = new Map(portfolios.map((s) => [s.id, s]))
 
@@ -129,8 +129,8 @@ async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]
         abandoned: intent.abandoned,
         decidedByName: intent.decided_by_name,
         decidedAt: intent.decided_at,
-        portfolioId: intent.portfolio_id,
-        portfolioName: byPortfolio.get(intent.portfolio_id)?.name ?? 'Portfolio',
+        portfolioId: intent.strategy_id,
+        portfolioName: byPortfolio.get(intent.strategy_id)?.name ?? 'Portfolio',
       }]
     })
     // Newest call first — the latest one is why the dates are what they are

@@ -380,7 +380,7 @@ function fakeAdmin(store: Store) {
         if (table === 'constraint_drafts') {
           const clash = rows.some((r) => (r.status === 'draft' || r.status === 'awaiting_review')
             && ((row.target_definition_id != null && r.target_definition_id === row.target_definition_id)
-              || (row.target_portfolio_id != null && r.target_portfolio_id === row.target_portfolio_id)));
+              || (row.target_strategy_id != null && r.target_strategy_id === row.target_strategy_id)));
           if (clash) return { data: null, error: { code: '23505', message: 'duplicate key' } };
         }
         rows.push({ id: `gen${++gen}`, created_at: daysAgo(0), updated_at: daysAgo(0), ...row });
@@ -426,7 +426,7 @@ const seedDerivationWorld = (taintedRun: string | null = null): Store => {
   for (let i = 1; i <= 4; i++) {
     store.run_outcomes.push({
       id: `o${i}`, run_id: `r${i}`, activity_space_id: 's1', definition_id: 'd1',
-      portfolio_id: null, human_signal: 'none', finished_at: daysAgo(i),
+      strategy_id: null, human_signal: 'none', finished_at: daysAgo(i),
     });
     store.agent_runs.push({
       id: `r${i}`, verdict: verdictV2(i <= 3 ? [GAP] : []), finish_detail: { claims: [], unconfirmed: [] },
@@ -488,7 +488,7 @@ describe('deriveConstraintDrafts — the tick derivation', () => {
     const store = seedDerivationWorld();
     store.constraint_drafts.push({
       id: 'old1', activity_space_id: 's1', scope: 'definition', target_definition_id: 'd9',
-      target_portfolio_id: null, status: 'awaiting_review', expires_at: daysAgo(1),
+      target_strategy_id: null, status: 'awaiting_review', expires_at: daysAgo(1),
     });
     const admin = fakeAdmin(store) as never;
     const out = await cd.deriveConstraintDrafts(admin, NOW, phraser);
@@ -502,14 +502,14 @@ describe('evaluateConstraintEffects — the tick measurement', () => {
     const store = seedDerivationWorld();
     store.planning_constraints.push({
       id: 'c1', activity_space_id: 's1', scope: 'definition', target_definition_id: 'd1',
-      target_portfolio_id: null, signature: `gap:${cd.normalizeGapText(GAP)}`, derived_from: 'verifier_gap',
+      target_strategy_id: null, signature: `gap:${cd.normalizeGapText(GAP)}`, derived_from: 'verifier_gap',
       baseline_rate: 0.75, effect_status: 'measuring', effect: {}, status: 'active',
       activated_at: daysAgo(10),
     });
     for (let i = 1; i <= 5; i++) {
       store.run_outcomes.push({
         id: `u${i}`, run_id: `ru${i}`, activity_space_id: 's1', definition_id: 'd1',
-        portfolio_id: null, human_signal: 'none', finished_at: daysAgo(i),
+        strategy_id: null, human_signal: 'none', finished_at: daysAgo(i),
         evidence: { constraint_ids: ['c1'] },
       });
       store.agent_runs.push({
