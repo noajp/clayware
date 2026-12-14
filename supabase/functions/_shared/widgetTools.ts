@@ -147,7 +147,7 @@ async function findBoard(db: SupabaseClient, key: unknown) {
 async function spaceTableFilter(db: SupabaseClient, spaceId: string): Promise<string> {
   const parts = [`activity_space_id.eq.${spaceId}`];
   const { data: auth } = await db.auth.getUser();
-  if (auth?.user?.id) parts.push(`and(activity_space_id.is.null,strategy_id.is.null,folder_id.is.null,created_by.eq.${auth.user.id})`);
+  if (auth?.user?.id) parts.push(`and(activity_space_id.is.null,portfolio_id.is.null,folder_id.is.null,created_by.eq.${auth.user.id})`);
   return parts.join(',');
 }
 
@@ -166,7 +166,7 @@ async function boardsInSpace(db: SupabaseClient, spaceId: string, rows: BoardRow
     const found: string[] = [];
     for (let i = 0; i < ids.length; i += 200) {
       const chunk = ids.slice(i, i + 200);
-      const query = kind === 'initiative' ? db.from('strategies').select('id').in('id', chunk).eq('activity_space_id', spaceId)
+      const query = kind === 'initiative' ? db.from('portfolios').select('id').in('id', chunk).eq('activity_space_id', spaceId)
         : inSpace(db.from(kind === 'object' ? 'objects' : 'elements').select(spaceSelect(kind as 'object' | 'element', 'id', spaceId)).in('id', chunk), kind as 'object' | 'element', spaceId);
       const data = await result(query) as {id:string}[] | null;
       found.push(...(data ?? []).map((r) => r.id));

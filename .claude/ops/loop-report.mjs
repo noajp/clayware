@@ -208,17 +208,17 @@ if (post && !INITIATIVE) {
   process.exit(1)
 }
 if (post) {
-  const [initiative] = await rest(`strategies?name=eq.${encodeURIComponent(INITIATIVE)}&select=id`)
+  const [initiative] = await rest(`portfolios?name=eq.${encodeURIComponent(INITIATIVE)}&select=id`)
   if (!initiative) {
     console.log(`\nFATAL Initiative 「${INITIATIVE}」が見つからないので投稿できません`)
     process.exit(1)
   }
   // author_id stays null: the FK points at auth.users, and the AI worker is not
   // one. author_kind + author_name are what the board renders.
-  await rest('strategy_comments', {
+  await rest('portfolio_comments', {
     method: 'POST',
     body: JSON.stringify({
-      strategy_id: initiative.id,
+      portfolio_id: initiative.id,
       author_kind: 'ai_agent',
       author_name: post.author,
       content: post.content,

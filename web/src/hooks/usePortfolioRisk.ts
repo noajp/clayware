@@ -129,9 +129,9 @@ async function loadPortfolioRisk(
 ): Promise<PortfolioRiskData> {
   const now = new Date();
   const { data: links, error: linkErr } = await supabase
-    .from('strategy_objects')
+    .from('portfolio_objects')
     .select('object_id')
-    .eq('strategy_id', portfolioId);
+    .eq('portfolio_id', portfolioId);
   if (linkErr) throw linkErr;
 
   const objectIds = ((links ?? []) as { object_id: string }[]).map((l) => l.object_id);

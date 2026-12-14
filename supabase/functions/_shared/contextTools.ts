@@ -229,7 +229,7 @@ export async function runContextTool(
         const limit = clampLimit(input.limit, 10, 50);
         const p = quoteFilterValue(likePattern(query));
         const or = (cols: string[]) => cols.map((c) => `${c}.ilike.${p}`).join(",");
-        let strategies = db.from("strategies").select("id, name, status, updated_at");
+        let strategies = db.from("portfolios").select("id, name, status, updated_at");
         if (spaceId) strategies = strategies.eq("activity_space_id", spaceId);
         // Notes are kept to the Space after the read: what is the Space's is
         // decided by where a notebook is placed, not by a column on the Note.

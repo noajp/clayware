@@ -83,15 +83,15 @@ describe('Space-scoped Decision Lab data', () => {
   beforeEach(() => {
     fixture.failures.clear();
     fixture.tables = {
-      strategies: [{ id: 'initiative', name: 'Launch' }, { id: 'child', name: 'Delivery' }, { id: 'grandchild', name: 'Readiness' }],
-      strategy_children: [
-        { parent_strategy_id: 'initiative', child_strategy_id: 'child' },
-        { parent_strategy_id: 'child', child_strategy_id: 'grandchild' },
-        { parent_strategy_id: 'grandchild', child_strategy_id: 'initiative' },
+      portfolios: [{ id: 'initiative', name: 'Launch' }, { id: 'child', name: 'Delivery' }, { id: 'grandchild', name: 'Readiness' }],
+      portfolio_children: [
+        { parent_portfolio_id: 'initiative', child_portfolio_id: 'child' },
+        { parent_portfolio_id: 'child', child_portfolio_id: 'grandchild' },
+        { parent_portfolio_id: 'grandchild', child_portfolio_id: 'initiative' },
       ],
-      strategy_objects: [
-        { id: 'scope-link', strategy_id: 'grandchild', object_id: 'scope' },
-        { id: 'foreign-scope-link', strategy_id: 'initiative', object_id: 'foreign' },
+      portfolio_objects: [
+        { id: 'scope-link', portfolio_id: 'grandchild', object_id: 'scope' },
+        { id: 'foreign-scope-link', portfolio_id: 'initiative', object_id: 'foreign' },
       ],
       objects: [
         { id: 'scope', name: 'Launch', activity_space_id: 'space' },
@@ -166,7 +166,7 @@ describe('Space-scoped Decision Lab data', () => {
   });
 
   it('rejects a Portfolio belonging only to a different Space', async () => {
-    fixture.tables.strategy_objects = [{ id: 'foreign-link', strategy_id: 'initiative', object_id: 'foreign' }];
+    fixture.tables.portfolio_objects = [{ id: 'foreign-link', portfolio_id: 'initiative', object_id: 'foreign' }];
     await expect(fetchDecisionLabData('initiative', 'space')).rejects.toThrow('no visible Objects in the current Space');
   });
 });

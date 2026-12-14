@@ -278,14 +278,14 @@ export async function setCustomColumnValue(
 //
 // A Space's Object fields show on every Object in it, its Portfolio fields on
 // every Portfolio: no placement. An Object's value keys by object_id, a
-// Portfolio's by strategy_id.
+// Portfolio's by portfolio_id.
 // ============================================
 
 /** What a record field is filled in on. */
 export type RecordKind = 'object' | 'portfolio';
 
-function recordKey(kind: RecordKind): 'object_id' | 'strategy_id' {
-  return kind === 'object' ? 'object_id' : 'strategy_id';
+function recordKey(kind: RecordKind): 'object_id' | 'portfolio_id' {
+  return kind === 'object' ? 'object_id' : 'portfolio_id';
 }
 
 /** The Space's fields for Objects or Portfolios, with every value the reader
@@ -331,7 +331,7 @@ export async function setRecordFieldValue(
   if (readError) throw readError;
   const { data, error } = existing
     ? await supabase.from('custom_column_values').update({ value }).eq('id', existing.id).select().single()
-    : await supabase.from('custom_column_values').insert(kind === 'object' ? { column_id: columnId, object_id: recordId, value } : { column_id: columnId, strategy_id: recordId, value }).select().single();
+    : await supabase.from('custom_column_values').insert(kind === 'object' ? { column_id: columnId, object_id: recordId, value } : { column_id: columnId, portfolio_id: recordId, value }).select().single();
   if (error) throw error;
   invalidateCustomColumnLists();
   return data as CustomColumnValue;

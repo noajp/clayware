@@ -11,7 +11,7 @@ const turnMod = await import(new URL('../../supabase/functions/_shared/copilotTu
 const attachments = await import(new URL('../../supabase/functions/_shared/attachments.ts', import.meta.url).pathname);
 
 const subject = (over: Record<string, unknown> = {}) => ({
-  element_id: null, strategy_id: null, ai_session_id: null, mode: 'execute', ...over,
+  element_id: null, portfolio_id: null, ai_session_id: null, mode: 'execute', ...over,
 });
 
 describe('driverForRun (one driver per subject)', () => {
@@ -22,8 +22,8 @@ describe('driverForRun (one driver per subject)', () => {
   });
 
   it('a Portfolio’s run is its conversation', () => {
-    expect(dispatch.driverForRun(subject({ strategy_id: 'st1', mode: 'converse' }))).toBe('converse');
-    expect(dispatch.driverForRun(subject({ strategy_id: 'st1', ai_session_id: 's1', mode: 'copilot' }))).toBe('converse');
+    expect(dispatch.driverForRun(subject({ portfolio_id: 'st1', mode: 'converse' }))).toBe('converse');
+    expect(dispatch.driverForRun(subject({ portfolio_id: 'st1', ai_session_id: 's1', mode: 'copilot' }))).toBe('converse');
   });
 
   it('a session’s run is the chat — by its session, or by its mode once the session is gone', () => {

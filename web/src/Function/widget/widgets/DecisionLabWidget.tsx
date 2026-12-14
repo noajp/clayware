@@ -63,7 +63,7 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
     const parentId = await portfolio.ensureRoot();
     if (!alive.current) throw new Error(t('The Portfolio changed. Reopen Decision Lab.'));
     await recordDecisionLabDecision({
-      id: pending.decisionId, strategy_id: portfolio.portfolioId, parent_intent_id: parentId,
+      id: pending.decisionId, portfolio_id: portfolio.portfolioId, parent_intent_id: parentId,
       kind: 'decision', slug: 'decision-lab', title: record.title, subtitle: record.subtitle,
       abandoned: record.abandoned, decided_at: pending.at, status: 'on_track',
       order_index: (portfolio.data?.subs.length ?? 0) + 1,

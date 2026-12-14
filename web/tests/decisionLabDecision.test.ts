@@ -47,7 +47,7 @@ import { recordDecisionLabDecision } from '@/hooks/decisionLabDecision';
 
 function decision(extra: Partial<IntentInsert> = {}): IntentInsert & { id: string } {
   return {
-    id: 'stable-decision', strategy_id: 'initiative', parent_intent_id: 'root-intent',
+    id: 'stable-decision', portfolio_id: 'initiative', parent_intent_id: 'root-intent',
     kind: 'decision', title: 'Focus launch', subtitle: 'Why: customer commitment',
     abandoned: 'Other work finishes two days later.', slug: 'decision-lab',
     status: 'on_track', decided_at: '2026-09-07T00:00:00.000Z', order_index: 1, ...extra,
@@ -140,7 +140,7 @@ describe('Decision Lab decision persistence', () => {
   });
 
   it.each([
-    ['strategy_id', 'other-initiative'],
+    ['portfolio_id', 'other-initiative'],
     ['parent_intent_id', 'other-parent'],
     ['subtitle', 'A different decision rationale'],
     ['title', 'A different adopted plan'],

@@ -113,7 +113,7 @@ export function useSpaceDefaultHarness(spaceId: string | null) {
 
 /** The definition a Portfolio's Elements follow (null: none). */
 export async function setPortfolioDefinition(portfolioId: string, definitionId: string | null): Promise<void> {
-  const { error } = await supabase.from('strategies').update({ definition_id: definitionId }).eq('id', portfolioId);
+  const { error } = await supabase.from('portfolios').update({ definition_id: definitionId }).eq('id', portfolioId);
   if (error) throw error;
 }
 

@@ -75,8 +75,8 @@ export function FrameworkOkrWidget({ host }: { host: WidgetHost }) {
     const rootMeasures = (portfolio?.data?.subs ?? []).filter((i) => isMeasure(i.kind));
     const byPortfolio = new Map<string, ReturnType<typeof toMeasureInput>[]>();
     for (const row of [...rootMeasures, ...descendantMeasures]) {
-      byPortfolio.set(row.strategy_id, [
-        ...(byPortfolio.get(row.strategy_id) ?? []),
+      byPortfolio.set(row.portfolio_id, [
+        ...(byPortfolio.get(row.portfolio_id) ?? []),
         toMeasureInput(row),
       ]);
     }
