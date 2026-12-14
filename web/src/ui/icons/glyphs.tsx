@@ -252,7 +252,7 @@ const FOLDER_OUTLINE = 'M3.1 5v6.15a1.25 1.25 0 0 0 1.25 1.25h7.3a1.25 1.25 0 0 
 // front's top edge, rounded into the sides. Drawn a little finer than the
 // other line marks, so the edge keeps clear of the top at 16px.
 export const FolderLine = glyph('FolderLine', {
-  line: <path strokeWidth={1.2} d="M3.13 3.69H5.79Q6.34 3.69 6.67 4.02L7.12 4.46Q7.45 4.8 8 4.8H12.87Q13.75 4.8 13.75 5.68V11.43Q13.75 12.31 12.87 12.31H3.13Q2.25 12.31 2.25 11.43V4.57Q2.25 3.69 3.13 3.69ZM2.25 7.49Q2.25 6.6 3.13 6.6H12.87Q13.75 6.6 13.75 7.49" />,
+  line: <path strokeWidth={1.2} d="M3.13 3.69H5.79Q6.34 3.69 6.67 4.02L7.12 4.46Q7.45 4.8 8 4.8H12.87Q13.75 4.8 13.75 5.68V11.43Q13.75 12.31 12.87 12.31H3.13Q2.25 12.31 2.25 11.43V4.57Q2.25 3.69 3.13 3.69ZM2.25 7.89Q2.25 7 3.13 7H12.87Q13.75 7 13.75 7.89" />,
 });
 export const FolderInput = glyph('FolderInput', {
   line: <><path d={FOLDER_OUTLINE} /><path d="M6.1 8.85h3.7M8.45 7.5l1.4 1.35-1.4 1.35" strokeWidth={1.3} /></>,
