@@ -200,7 +200,7 @@ function chunksOf(ids: readonly string[]): string[][] {
 /** Every read that shows an Object or its Elements, once it is gone. */
 export function refreshAfterObjectLeft(): void {
   const qc = getQueryClient();
-  for (const key of ['explorer', 'archived-objects', 'my-elements', 'nowWork', 'action-targets', 'portfolios']) {
+  for (const key of ['explorer', 'archived-objects', 'my-elements', 'nowWork', 'action-targets', 'strategies']) {
     void qc.invalidateQueries({ queryKey: [key] });
   }
 }

@@ -20,8 +20,8 @@ interface Store {
   run_outcomes: Row[];
   agent_actions: Row[];
   elements: Row[];
-  portfolio_objects: Row[];
-  portfolios: Row[];
+  strategy_objects: Row[];
+  strategies: Row[];
   definitions: Row[];
   element_activity: Row[];
   promotion_drafts: Row[];
@@ -29,8 +29,8 @@ interface Store {
 }
 
 const emptyStore = (): Store => ({
-  agent_runs: [], run_outcomes: [], agent_actions: [], elements: [], portfolio_objects: [],
-  portfolios: [], definitions: [], element_activity: [], promotion_drafts: [], outcome_rollups: [],
+  agent_runs: [], run_outcomes: [], agent_actions: [], elements: [], strategy_objects: [],
+  strategies: [], definitions: [], element_activity: [], promotion_drafts: [], outcome_rollups: [],
 });
 
 type Filter = { col: string; op: 'eq' | 'in' | 'notnull' | 'gt' | 'gte' | 'lt'; val?: unknown };
@@ -146,36 +146,36 @@ function makeStore(): Store {
     { id: 'el-1', definition_id: 'def-1', object_id: 'obj-1' },
     { id: 'el-2', definition_id: null, object_id: null },
   );
-  s.portfolio_objects.push({ portfolio_id: 'st-1', object_id: 'obj-1' });
-  s.portfolios.push({ id: 'st-1', definition_id: null });
+  s.strategy_objects.push({ strategy_id: 'st-1', object_id: 'obj-1' });
+  s.strategies.push({ id: 'st-1', definition_id: null });
   s.agent_runs.push(
     { // run-1: execute, verdict pass, one held reading; accepted later.
-      id: 'run-1', element_id: 'el-1', portfolio_id: null, activity_space_id: 'space-1', mode: 'execute',
+      id: 'run-1', element_id: 'el-1', strategy_id: null, activity_space_id: 'space-1', mode: 'execute',
       status: 'awaiting_review', verdict: verdict({ revisions: 1 }), cost_usd: 1.5,
       finished_at: '2026-11-08T10:00:00.000Z', rehearsal: false, integration_draft_id: null, promotion_draft_id: null, ai_session_id: null,
       proposed_readings: [{ measureId: 'msr-1', value: 4, applied: false, appliedAt: null, appliedBy: null, heldReason: 'awaiting-acceptance' }],
     },
     { // run-2: execute, verdict fail; a person rejected a write mid-run.
-      id: 'run-2', element_id: 'el-1', portfolio_id: null, activity_space_id: 'space-1', mode: 'execute',
+      id: 'run-2', element_id: 'el-1', strategy_id: null, activity_space_id: 'space-1', mode: 'execute',
       status: 'completed', verdict: verdict({ result: 'fail', gaps: ['根拠が不足'], revisions: 3, reason: 'revisions-exhausted' }), cost_usd: 0.25,
       finished_at: '2026-11-07T09:00:00.000Z', rehearsal: false, integration_draft_id: null, promotion_draft_id: null, ai_session_id: null,
       proposed_readings: null,
     },
     { // run-3: a Copilot chat; no verdict, no Element, no human acts.
-      id: 'run-3', element_id: null, portfolio_id: null, activity_space_id: 'space-1', mode: 'copilot',
+      id: 'run-3', element_id: null, strategy_id: null, activity_space_id: 'space-1', mode: 'copilot',
       status: 'completed', verdict: null, cost_usd: 0.1,
       finished_at: '2026-11-08T12:00:00.000Z', rehearsal: false, integration_draft_id: null, promotion_draft_id: null, ai_session_id: 'sess-1',
       proposed_readings: null,
     },
     { // run-4: a failed run in another Space; no finish stood.
-      id: 'run-4', element_id: 'el-2', portfolio_id: null, activity_space_id: 'space-2', mode: 'execute',
+      id: 'run-4', element_id: 'el-2', strategy_id: null, activity_space_id: 'space-2', mode: 'execute',
       status: 'failed', verdict: null, cost_usd: 0,
       finished_at: '2026-11-05T09:00:00.000Z', rehearsal: false, integration_draft_id: null, promotion_draft_id: null, ai_session_id: null,
       proposed_readings: null,
     },
     { // run-5: execute, verdict pass; its promotion is rolled back later.
       // Finished 15 days out: inside the 28d window, outside the 7d one.
-      id: 'run-5', element_id: 'el-1', portfolio_id: null, activity_space_id: 'space-1', mode: 'execute',
+      id: 'run-5', element_id: 'el-1', strategy_id: null, activity_space_id: 'space-1', mode: 'execute',
       status: 'completed', verdict: verdict(), cost_usd: 0.5,
       finished_at: '2026-10-25T09:00:00.000Z', rehearsal: false, integration_draft_id: null, promotion_draft_id: null, ai_session_id: null,
       proposed_readings: null,
@@ -212,7 +212,7 @@ describe('collectOutcomes', () => {
 
     const o1 = outcomeOf(s, 'run-1')!;
     expect(o1).toMatchObject({
-      element_id: 'el-1', portfolio_id: 'st-1', activity_space_id: 'space-1', driver: 'execute',
+      element_id: 'el-1', strategy_id: 'st-1', activity_space_id: 'space-1', driver: 'execute',
       definition_id: 'def-1', definition_version: 3, outcome: 'completed',
       verdict_result: 'pass', verdict_reason: null, revisions: 1, cost_usd: 1.5,
       approvals_asked: 1, approvals_approved: 1, approvals_rejected: 0, approvals_policy: 1,
@@ -396,7 +396,7 @@ describe('machineHalfOf', () => {
   it('an unchecked v1 verdict still pairs: outcome and revisions survive, claims are not invented', () => {
     const half = oc.machineHalfOf({
       run: {
-        id: 'r', element_id: 'el', portfolio_id: null, activity_space_id: 'sp', mode: 'execute', status: 'completed',
+        id: 'r', element_id: 'el', strategy_id: null, activity_space_id: 'sp', mode: 'execute', status: 'completed',
         verdict: { v: 1, result: 'unchecked', source: 'none', model: null, gaps: [], revisions: 2, checkedAt: null, outcome: 'completed', reason: 'verify-unavailable', evidence: { verifyStepIdx: null, artifactIds: [] } },
         proposed_readings: null, cost_usd: '0.75', finished_at: '2026-11-08T00:00:00.000Z', rehearsal: false,
       },
@@ -406,9 +406,9 @@ describe('machineHalfOf', () => {
   });
 
   it('driver kinds mirror the engine dispatch', () => {
-    const base = { element_id: null, portfolio_id: null, integration_draft_id: null, promotion_draft_id: null, ai_session_id: null, mode: 'execute' };
+    const base = { element_id: null, strategy_id: null, integration_draft_id: null, promotion_draft_id: null, ai_session_id: null, mode: 'execute' };
     expect(oc.driverKindOf({ ...base, element_id: 'e' })).toBe('execute');
-    expect(oc.driverKindOf({ ...base, portfolio_id: 's' })).toBe('converse');
+    expect(oc.driverKindOf({ ...base, strategy_id: 's' })).toBe('converse');
     expect(oc.driverKindOf({ ...base, ai_session_id: 'x' })).toBe('chat');
     expect(oc.driverKindOf({ ...base, mode: 'heartbeat' })).toBe('heartbeat');
     expect(oc.driverKindOf(base)).toBe('execute');

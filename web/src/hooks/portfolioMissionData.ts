@@ -187,7 +187,7 @@ async function liveReasons(portfolioId: string, ids: readonly string[]): Promise
   const out = new Map<string, 'tests' | 'delivers'>();
   if (ids.length === 0) return out;
   const { data, error } = await supabase.from('intents').select('id, kind')
-    .eq('portfolio_id', portfolioId).in('id', [...new Set(ids)]).is('superseded_by_intent_id', null);
+    .eq('strategy_id', portfolioId).in('id', [...new Set(ids)]).is('superseded_by_intent_id', null);
   // Unread is not "no reasons": approving without them would file work that
   // cannot say why it exists, so the approval fails and can be retried.
   if (error) throw new Error(error.message);
@@ -208,8 +208,8 @@ export async function applyPortfolioPlan(input: ApplyPlanInput): Promise<ApplyPl
     if (o.objectId) { objectFor.set(o.key, o.objectId); continue; }
     try {
       const created = await createObject({ name: o.name, activity_space_id: input.spaceId });
-      const { error } = await supabase.from('portfolio_objects')
-        .upsert({ portfolio_id: input.portfolioId, object_id: created.id }, { onConflict: 'portfolio_id,object_id', ignoreDuplicates: true });
+      const { error } = await supabase.from('strategy_objects')
+        .upsert({ strategy_id: input.portfolioId, object_id: created.id }, { onConflict: 'strategy_id,object_id', ignoreDuplicates: true });
       if (error) throw new Error(error.message);
       objectFor.set(o.key, created.id);
     } catch {
@@ -221,7 +221,7 @@ export async function applyPortfolioPlan(input: ApplyPlanInput): Promise<ApplyPl
     if (o.measureId) { measureFor.set(o.key, o.measureId); continue; }
     if (!input.rootIntentId) continue;
     try {
-      const intent = await createIntent({ portfolio_id: input.portfolioId, parent_intent_id: input.rootIntentId, kind: 'measure', title: o.title });
+      const intent = await createIntent({ strategy_id: input.portfolioId, parent_intent_id: input.rootIntentId, kind: 'measure', title: o.title });
       measureFor.set(o.key, intent.id);
     } catch {
       failed.push(o.title);

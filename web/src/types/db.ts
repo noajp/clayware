@@ -25,7 +25,7 @@ import type {
   IntentEscalationTrigger, IntentKind, IntentLineageKind, IntentNextActionStatus, IntentPredictionRole,
   IntentRelationship, IntentStatus, IntentVerdict, InvitationRole, InvitationStatus, MeasureDirection,
   MeasureReadingSource, NotificationKind, ObjectMemberRole, ObjectTabType, PersonalAccessTokenAccess,
-  PhaseStatus, PortfolioDelegation, PortfolioScopePreset, PortfolioStatus, WorkerAvailabilityKind, WorkerSkillLevel,
+  PhaseStatus, StrategyDelegation, StrategyScope, StrategyStatus, WorkerAvailabilityKind, WorkerSkillLevel,
   Element, ElementComment, IssuedPersonalAccessToken,
   IntegrationDraftStatus, DraftRequestContext, DraftDrop, DraftChangeEvent,
   PromotionDraftStatus, PromotionBinding, PromotionMaterialSource, PromotionDraftEvent,
@@ -82,9 +82,9 @@ interface ColumnOverrides {
   notifications: { kind: NotificationKind }
   custom_columns: { column_type: CustomColumnType; options: CustomColumnOptions; applies_to: FieldTarget }
   object_tabs: { tab_type: ObjectTabType }
-  portfolios: { status: PortfolioStatus; scope: PortfolioScopePreset; delegation: PortfolioDelegation }
+  strategies: { status: StrategyStatus; scope: StrategyScope; delegation: StrategyDelegation }
   visions: { privacy: 'workspace' | 'private' }
-  portfolio_comments: { author_kind: CommentAuthorKind }
+  strategy_comments: { author_kind: CommentAuthorKind }
   object_comments: { author_kind: CommentAuthorKind }
   phases: { status: PhaseStatus }
   tables: { status: DataTableStatus }
@@ -336,16 +336,16 @@ interface RowChecks {
   custom_column_values: Compatible<TableRow<'custom_column_values'>, H.CustomColumnValue>
   custom_column_placements: Compatible<TableRow<'custom_column_placements'>, H.CustomColumnPlacement>
   object_tabs: Compatible<TableRow<'object_tabs'>, H.ObjectTab>
-  portfolios: Compatible<TableRow<'portfolios'>, H.Portfolio>
-  portfolio_objects: Compatible<TableRow<'portfolio_objects'>, H.PortfolioObject>
-  portfolio_comments: Compatible<TableRow<'portfolio_comments'>, H.PortfolioComment>
+  strategies: Compatible<TableRow<'strategies'>, H.Strategy>
+  strategy_objects: Compatible<TableRow<'strategy_objects'>, H.StrategyObject>
+  strategy_comments: Compatible<TableRow<'strategy_comments'>, H.StrategyComment>
   object_comments: Compatible<TableRow<'object_comments'>, H.ObjectComment>
   phases: Compatible<TableRow<'phases'>, H.Phase>
   tables: Compatible<TableRow<'tables'>, H.DataTable>
   table_columns: Compatible<TableRow<'table_columns'>, H.DataTableColumn>
   table_rows: Compatible<TableRow<'table_rows'>, H.DataTableRow>
   table_cells: Compatible<TableRow<'table_cells'>, H.DataTableCell>
-  portfolio_children: Compatible<TableRow<'portfolio_children'>, H.PortfolioChild>
+  strategy_children: Compatible<TableRow<'strategy_children'>, H.StrategyChild>
   intents: Compatible<TableRow<'intents'>, H.Intent>
   intent_bindings: Compatible<TableRow<'intent_bindings'>, H.IntentBinding>
   intent_audits: Compatible<TableRow<'intent_audits'>, H.IntentAudit>

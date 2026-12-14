@@ -32,9 +32,9 @@ function notification(over: Partial<Notification> = {}): Notification {
     kind: 'comment',
     element_id: 'el-1',
     comment_id: 'c-9',
-    portfolio_id: null,
+    strategy_id: null,
     intent_id: null,
-    portfolio_comment_id: null,
+    strategy_comment_id: null,
     object_id: null,
     title: 'Claude commented on Wire the Inbox',
     body: 'progress',
@@ -160,7 +160,7 @@ describe('a notification is something you can follow', () => {
   });
 
   it('still follows a Portfolio notification into the Portfolio', async () => {
-    feed = [notification({ element_id: null, comment_id: null, portfolio_id: 's-1', title: 'Ana commented on Q3' })];
+    feed = [notification({ element_id: null, comment_id: null, strategy_id: 's-1', title: 'Ana commented on Q3' })];
     const onViewChange = vi.fn();
     const onNavigate = vi.fn();
     render(<InboxView onViewChange={onViewChange} onNavigate={onNavigate} />);
@@ -224,7 +224,7 @@ describe('the sidebar list tells the shell only when the reader opened', () => {
   it('reports an Element notification as opened, and a routed one as not', () => {
     feed = [
       notification({ id: 'el', title: 'Claude commented on Wire the Inbox' }),
-      notification({ id: 'st', element_id: null, comment_id: null, portfolio_id: 's-1', title: 'Ana commented on Q3' }),
+      notification({ id: 'st', element_id: null, comment_id: null, strategy_id: 's-1', title: 'Ana commented on Q3' }),
     ];
     const onOpen = vi.fn();
     const onViewChange = vi.fn();
@@ -244,7 +244,7 @@ describe('the sidebar list tells the shell only when the reader opened', () => {
 describe('an invitation is answered in the reader, and only there does it become a membership', () => {
   function invitation(over: Partial<MembershipInvitation> = {}): MembershipInvitation {
     return {
-      id: 'inv-1', activity_space_id: 'sp-1', object_id: null, portfolio_id: null,
+      id: 'inv-1', activity_space_id: 'sp-1', object_id: null, strategy_id: null,
       invitee_id: USER_ID, invited_by: 'user-2', role: 'member',
       scope_name: 'Acme', inviter_name: 'Ana', status: 'pending',
       created_at: new Date().toISOString(), responded_at: null,

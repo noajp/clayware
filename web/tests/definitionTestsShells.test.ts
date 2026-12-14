@@ -96,7 +96,7 @@ function world() {
     elements: [{ id: 'el-1', definition_id: DEF, object_id: 'obj-1', title: '朝の仕分け' }],
     definitions: [{ id: DEF, name: '問い合わせ仕分け', body: '# 目的\n仕分ける', enabled: true }],
     strategies: [],
-    portfolio_objects: [],
+    strategy_objects: [],
     integrations: [
       {
         id: GMAIL, name: 'Gmail', preset: 'gmail', kind: 'http', auth_type: 'token', endpoint: 'https://gmail.example',

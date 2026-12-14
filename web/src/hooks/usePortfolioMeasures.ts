@@ -11,7 +11,7 @@ export function usePortfolioMeasures(portfolioIds: string[]) {
   const query = useQuery({
     queryKey: ['initiative-measures', ids],
     queryFn: () => selectIn<Intent>(ids, (chunk) => supabase
-      .from('intents').select('*').in('portfolio_id', chunk)
+      .from('intents').select('*').in('strategy_id', chunk)
       .eq('kind', 'measure').order('order_index', { ascending: true })),
     enabled: ids.length > 0,
   });

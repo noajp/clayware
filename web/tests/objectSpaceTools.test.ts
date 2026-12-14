@@ -72,10 +72,10 @@ describe('createObject', () => {
     expect(inserts).toHaveLength(2);
   });
   it('is made in the Portfolio’s Space', async () => {
-    const { db, inserts } = fakeDb({ portfolios: { activity_space_id: A } });
+    const { db, inserts } = fakeDb({ strategies: { activity_space_id: A } });
     expect((await create(db, { initiativeId: PORTFOLIO, name: 'x' })).ok).toBe(true);
     expect(inserts[0].row).toMatchObject({ activity_space_id: A });
-    const other = fakeDb({ portfolios: { activity_space_id: B } });
+    const other = fakeDb({ strategies: { activity_space_id: B } });
     expect((await create(other.db, { initiativeId: PORTFOLIO, name: 'x' }, { entry: 'panel', spaceId: A })).ok).toBe(false);
     expect(other.inserts).toEqual([]);
   });
@@ -116,7 +116,7 @@ describe('who may be given an Object’s work', () => {
 describe('linkObjectToInitiative', () => {
   const link = (db: unknown) => runStrategyWriteTool(db, 'linkObjectToInitiative', { initiativeId: PORTFOLIO, objectId: OBJECT });
   it('reads the Space from the Object’s row', async () => {
-    const rows = (space: string) => ({ portfolios: { id: PORTFOLIO, name: 'P', activity_space_id: A, definition_id: null }, objects: { id: OBJECT, activity_space_id: space } });
+    const rows = (space: string) => ({ strategies: { id: PORTFOLIO, name: 'P', activity_space_id: A, definition_id: null }, objects: { id: OBJECT, activity_space_id: space } });
     expect((await link(fakeDb(rows(A)).db)).ok).toBe(true);
     expect((await link(fakeDb(rows(B)).db)).ok).toBe(false);
   });

@@ -15,19 +15,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PortfolioComment } from '@/types/database';
+import type { StrategyComment } from '@/types/database';
 
 const USER_ID = 'user-1';
 const OTHER_ID = 'user-2';
 
 const createPortfolioComment = vi.fn();
 const deletePortfolioComment = vi.fn();
-let thread: PortfolioComment[] = [];
+let thread: StrategyComment[] = [];
 
-function comment(over: Partial<PortfolioComment> = {}): PortfolioComment {
+function comment(over: Partial<StrategyComment> = {}): StrategyComment {
   return {
     id: 'c1',
-    portfolio_id: 's1',
+    strategy_id: 's1',
     parent_id: null,
     author_id: USER_ID,
     author_kind: 'human',
@@ -100,7 +100,7 @@ describe('Portfolio comments', () => {
 
     await vi.waitFor(() => expect(createPortfolioComment).toHaveBeenCalledTimes(1));
     expect(createPortfolioComment.mock.calls[0][0]).toMatchObject({
-      portfolio_id: 's1',
+      strategy_id: 's1',
       author_id: USER_ID,
       author_kind: 'human',
       content: 'the assumption no longer holds',

@@ -313,27 +313,27 @@ export async function readHeartbeatSignals(userDb: SupabaseClient, spaceId: stri
 
   // ── Constraint drafts waiting for review (B6) ──
   const constraintDraftRows = await guard(
-    userDb.from("constraint_drafts").select("id, constraint_text, target_definition_id, target_portfolio_id, created_at, expires_at")
+    userDb.from("constraint_drafts").select("id, constraint_text, target_definition_id, target_strategy_id, created_at, expires_at")
       .eq("activity_space_id", spaceId).eq("status", "awaiting_review")
       .order("created_at", { ascending: true }).limit(20),
-    [] as { id: string; constraint_text: string | null; target_definition_id: string | null; target_portfolio_id: string | null; created_at: string; expires_at: string | null }[],
+    [] as { id: string; constraint_text: string | null; target_definition_id: string | null; target_strategy_id: string | null; created_at: string; expires_at: string | null }[],
   );
   if (constraintDraftRows.length) {
     const nameOf = new Map<string, string>();
     const defIds = [...new Set(constraintDraftRows.map((d) => d.target_definition_id).filter((x): x is string => !!x))];
-    const stratIds = [...new Set(constraintDraftRows.map((d) => d.target_portfolio_id).filter((x): x is string => !!x))];
+    const stratIds = [...new Set(constraintDraftRows.map((d) => d.target_strategy_id).filter((x): x is string => !!x))];
     if (defIds.length) {
       const defs = await guard(userDb.from("definitions").select("id, name").in("id", defIds), [] as { id: string; name: string }[]);
       for (const d of defs) nameOf.set(d.id, d.name);
     }
     if (stratIds.length) {
-      const strats = await guard(userDb.from("portfolios").select("id, name").in("id", stratIds), [] as { id: string; name: string }[]);
+      const strats = await guard(userDb.from("strategies").select("id, name").in("id", stratIds), [] as { id: string; name: string }[]);
       for (const s of strats) nameOf.set(s.id, s.name);
     }
     signals.push(...constraintDraftSignals(constraintDraftRows.map((d) => ({
       id: d.id,
       text: d.constraint_text ?? "",
-      targetName: (d.target_definition_id ? nameOf.get(d.target_definition_id) : d.target_portfolio_id ? nameOf.get(d.target_portfolio_id) : undefined) ?? "対象",
+      targetName: (d.target_definition_id ? nameOf.get(d.target_definition_id) : d.target_strategy_id ? nameOf.get(d.target_strategy_id) : undefined) ?? "対象",
       createdAt: d.created_at,
       expiresAt: d.expires_at,
     }))));

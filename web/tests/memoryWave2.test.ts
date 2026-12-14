@@ -23,7 +23,7 @@ const row = (id: string, over: Record<string, unknown> = {}) => ({
   topic_key: null,
   fingerprint: null,
   element_id: null,
-  portfolio_id: null,
+  strategy_id: null,
   integration_name: null,
   origin: 'person',
   created_by: 'u1',

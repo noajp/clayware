@@ -65,8 +65,8 @@ describe('the guide', () => {
 
   it('returns the principles with the caller’s top Portfolios and harnesses', async () => {
     const tables: Record<string, Row[]> = {
-      portfolios: [{ id: 's1', name: '国内で一番選ばれる', description: null, status: 'active' }, { id: 's2', name: '代理店を増やす', description: null, status: 'active' }],
-      portfolio_children: [{ parent_portfolio_id: 's1', child_portfolio_id: 's2' }],
+      strategies: [{ id: 's1', name: '国内で一番選ばれる', description: null, status: 'active' }, { id: 's2', name: '代理店を増やす', description: null, status: 'active' }],
+      strategy_children: [{ parent_strategy_id: 's1', child_strategy_id: 's2' }],
       definitions: [{ id: 'h1', name: '営業の進め方', body: '## 目的\n- 商談を前に進める', activity_space_id: null, enabled: true }],
     };
     const from = (table: string) => {

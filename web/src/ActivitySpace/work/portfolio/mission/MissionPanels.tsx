@@ -1,7 +1,7 @@
 'use client';
 
 import type { MissionData } from '@/hooks/portfolioMissionData';
-import type { PortfolioDelegation } from '@/types/database';
+import type { StrategyDelegation } from '@/types/database';
 import {
   type ActionState, type MissionBindingRow, type MissionElementRow, type MissionMeasureRow,
 } from './missionModel';
@@ -24,8 +24,8 @@ export interface MissionContext {
   /** False until the runs and dependencies are read; until then nothing counts as ready. */
   missionLoaded: boolean;
   /** How far the Portfolio's AI work goes on its own. */
-  delegation: PortfolioDelegation;
-  setDelegation: (d: PortfolioDelegation) => Promise<void>;
+  delegation: StrategyDelegation;
+  setDelegation: (d: StrategyDelegation) => Promise<void>;
   /** The definition the Portfolio's Elements follow. */
   definitionId: string | null;
   setDefinition: (id: string | null) => Promise<void>;

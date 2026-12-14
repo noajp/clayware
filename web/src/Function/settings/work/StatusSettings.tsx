@@ -50,10 +50,10 @@ export function StatusSettings({ scope }: { scope: StatusScope }) {
       return n === 0 ? t('Not in use') : n === 1 ? t('1 Element') : t('{n} Elements', { n });
     }
     const c = counts[keyOf(s)];
-    if (scope !== 'work' || !c || (c.objects === 0 && c.portfolios === 0)) return t('Not in use');
+    if (scope !== 'work' || !c || (c.objects === 0 && c.strategies === 0)) return t('Not in use');
     const parts: string[] = [];
     if (c.objects > 0) parts.push(c.objects === 1 ? t('1 Object') : t('{n} Objects', { n: c.objects }));
-    if (c.portfolios > 0) parts.push(c.portfolios === 1 ? t('1 Portfolio') : t('{n} Portfolios', { n: c.portfolios }));
+    if (c.strategies > 0) parts.push(c.strategies === 1 ? t('1 Portfolio') : t('{n} Portfolios', { n: c.strategies }));
     return parts.join(' · ');
   };
 

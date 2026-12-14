@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { assemblePortfolios } from '@/hooks/portfolioObjects';
-import type { Portfolio, PortfolioChild, PortfolioObject } from '@/types/database';
+import type { Strategy, StrategyChild, StrategyObject } from '@/types/database';
 
 // assemblePortfolios is the one path that turns rows into a Portfolio's
 // Object set (ADR 0017). The contract: objectIds comes from the
-// portfolio_objects junction and from nothing else. Rows written before the
+// strategy_objects junction and from nothing else. Rows written before the
 // junction became the single source may still carry `object_ids` inside the
 // scope jsonb; the DB keeps them (forward-only, no migration), and this test
 // pins that they are ignored even when they disagree with the junction.
 
-function portfolio(id: string, scope: Record<string, unknown> = {}): Portfolio {
+function portfolio(id: string, scope: Record<string, unknown> = {}): Strategy {
   return {
     id,
     name: id,
     description: null,
     status: 'active',
     // The jsonb column is untyped at the wire; a stray key rides in as-is.
-    scope: scope as Portfolio['scope'],
+    scope: scope as Strategy['scope'],
     delegation: 'manual',
     definition_id: null,
     color: null,
@@ -29,12 +29,12 @@ function portfolio(id: string, scope: Record<string, unknown> = {}): Portfolio {
   };
 }
 
-function link(portfolio_id: string, object_id: string): PortfolioObject {
-  return { id: `${portfolio_id}:${object_id}`, portfolio_id, object_id, created_at: '2026-08-31T00:00:00Z' };
+function link(strategy_id: string, object_id: string): StrategyObject {
+  return { id: `${strategy_id}:${object_id}`, strategy_id, object_id, created_at: '2026-08-31T00:00:00Z' };
 }
 
-function edge(parent_portfolio_id: string, child_portfolio_id: string): PortfolioChild {
-  return { parent_portfolio_id, child_portfolio_id, order_index: 0, created_at: '2026-08-31T00:00:00Z' };
+function edge(parent_strategy_id: string, child_strategy_id: string): StrategyChild {
+  return { parent_strategy_id, child_strategy_id, order_index: 0, created_at: '2026-08-31T00:00:00Z' };
 }
 
 describe('assembleStrategies', () => {
@@ -66,7 +66,7 @@ describe('assembleStrategies', () => {
     expect(out[0].objectIds).toEqual([]);
   });
 
-  it('derives parentIds from portfolio_children, multi-parent allowed', () => {
+  it('derives parentIds from strategy_children, multi-parent allowed', () => {
     const out = assemblePortfolios(
       [portfolio('root'), portfolio('child')],
       [],

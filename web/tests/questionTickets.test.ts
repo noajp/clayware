@@ -289,7 +289,7 @@ describe('the answer entry (dispatch)', () => {
 
 describe('questionTicketView (the Inbox card’s reading)', () => {
   const row = (over: Record<string, unknown> = {}) => ({
-    id: 't1', activity_space_id: 's1', run_id: 'r1', element_id: 'e1', portfolio_id: null,
+    id: 't1', activity_space_id: 's1', run_id: 'r1', element_id: 'e1', strategy_id: null,
     question: '税込ですか？', options: [{ label: '税込' }, { label: '税別' }],
     context: { decision: '総額が決まります', links: [{ label: '見積もり案' }] },
     tried: '表を確認した', status: 'open' as const, answer: null, answered_by: null, answered_at: null,

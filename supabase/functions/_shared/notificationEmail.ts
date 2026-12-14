@@ -89,7 +89,7 @@ type Admin = any;
 const BATCH = 25;
 
 /** The Element, Object or Portfolio a notification points at, by name. */
-async function targetOf(admin: Admin, n: { element_id?: string | null; object_id?: string | null; portfolio_id?: string | null }): Promise<NotificationEmailInput["target"]> {
+async function targetOf(admin: Admin, n: { element_id?: string | null; object_id?: string | null; strategy_id?: string | null }): Promise<NotificationEmailInput["target"]> {
   if (n.element_id) {
     const { data } = await admin.from("elements").select("title").eq("id", n.element_id).maybeSingle();
     return data?.title ? { type: "element", title: data.title, id: n.element_id } : null;
@@ -98,9 +98,9 @@ async function targetOf(admin: Admin, n: { element_id?: string | null; object_id
     const { data } = await admin.from("objects").select("name").eq("id", n.object_id).maybeSingle();
     return data?.name ? { type: "object", title: data.name, id: n.object_id } : null;
   }
-  if (n.portfolio_id) {
-    const { data } = await admin.from("portfolios").select("name").eq("id", n.portfolio_id).maybeSingle();
-    return data?.name ? { type: "strategy", title: data.name, id: n.portfolio_id } : null;
+  if (n.strategy_id) {
+    const { data } = await admin.from("strategies").select("name").eq("id", n.strategy_id).maybeSingle();
+    return data?.name ? { type: "strategy", title: data.name, id: n.strategy_id } : null;
   }
   return null;
 }
@@ -121,7 +121,7 @@ export async function deliverNotificationEmails(admin: Admin, env: EmailEnv): Pr
     }
     try {
       const { data: n } = await admin.from("notifications")
-        .select("kind, title, body, actor_id, actor_name, element_id, object_id, portfolio_id, is_read").eq("id", row.notification_id).maybeSingle();
+        .select("kind, title, body, actor_id, actor_name, element_id, object_id, strategy_id, is_read").eq("id", row.notification_id).maybeSingle();
       // Gone, or already read in the app before the email went out: nothing to tell.
       if (!n || n.is_read) { await mark({ status: "skipped", last_error: n ? "既読" : "通知がない" }); out.skipped += 1; continue; }
       const { data: user } = await admin.auth.admin.getUserById(row.recipient_id);

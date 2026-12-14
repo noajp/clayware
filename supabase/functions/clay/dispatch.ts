@@ -9,7 +9,7 @@
 /** The run's subject, as the dispatch reads it. */
 export interface RunSubject {
   element_id: string | null;
-  portfolio_id: string | null;
+  strategy_id: string | null;
   ai_session_id: string | null;
   integration_draft_id?: string | null;
   promotion_draft_id?: string | null;
@@ -28,7 +28,7 @@ export type DriverKind = "execute" | "converse" | "chat" | "draft" | "promote" |
 
 export function driverForRun(run: RunSubject): DriverKind {
   if (run.element_id) return "execute";
-  if (run.portfolio_id) return "converse";
+  if (run.strategy_id) return "converse";
   if (run.integration_draft_id) return "draft";
   if (run.promotion_draft_id) return "promote";
   if (run.ai_session_id || run.mode === "copilot") return "chat";

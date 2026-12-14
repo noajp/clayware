@@ -245,7 +245,7 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
           id: `tmp-${Date.now()}`,
           comment_id: commentId,
           element_id: null,
-          portfolio_id: null,
+          strategy_id: null,
           object_id: null,
           user_id: user.id,
           emoji,

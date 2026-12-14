@@ -61,7 +61,7 @@ export function usePortfolioIntent(portfolioId: string, portfolioName: string, c
     enabled: !!portfolioId,
     staleTime: 60_000,
     queryFn: async (): Promise<{ createdBy: string | null; spaceId: string | null; visionId: string | null }> => {
-      const { data, error } = await supabase.from('portfolios').select('created_by, activity_space_id, vision_id').eq('id', portfolioId).maybeSingle();
+      const { data, error } = await supabase.from('strategies').select('created_by, activity_space_id, vision_id').eq('id', portfolioId).maybeSingle();
       if (error) throw error;
       return {
         createdBy: (data?.created_by as string | null) ?? null,
@@ -99,7 +99,7 @@ export function usePortfolioIntent(portfolioId: string, portfolioName: string, c
     if (master) return master.id;
     if (!pending.current) {
       pending.current = createIntent({
-        portfolio_id: portfolioId,
+        strategy_id: portfolioId,
         parent_intent_id: null,
         kind: 'master',
         title: portfolioName,

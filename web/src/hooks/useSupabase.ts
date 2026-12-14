@@ -21,7 +21,7 @@ export type {
   Notification,
   NotificationKind,
   Phase,
-  PortfolioWithObjects as StrategyWithObjects,
+  StrategyWithObjects,
   Worker,
   WorkerAvailability,
   WorkerAvailabilityKind,

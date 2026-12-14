@@ -329,7 +329,7 @@ async function updateMemoryVerb(
   if (!body) return { ok: false, error: "新しい body が必要です。" };
 
   const { data: existing, error: readErr } = await db.from("memories")
-    .select("id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, element_id, portfolio_id, integration_name")
+    .select("id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, element_id, strategy_id, integration_name")
     .eq("id", id)
     .eq("status", "active")
     .maybeSingle();
@@ -339,7 +339,7 @@ async function updateMemoryVerb(
   const old = existing as {
     id: string; layer: string; kind: string; scope: "space" | "personal";
     activity_space_id: string | null; user_id: string | null; title: string; gist: string;
-    topic_key: string | null; element_id: string | null; portfolio_id: string | null; integration_name: string | null;
+    topic_key: string | null; element_id: string | null; strategy_id: string | null; integration_name: string | null;
   };
   const nextTitle = typeof input.title === "string" && input.title.trim() ? input.title.trim().slice(0, 120) : old.title;
   const nextGist = typeof input.gist === "string" && input.gist.trim() ? input.gist.trim().slice(0, 200) : old.gist;
@@ -378,7 +378,7 @@ async function updateMemoryVerb(
     topic_key: old.topic_key,
     fingerprint: old.topic_key ? null : fingerprintOf(candidate, old.scope, old.activity_space_id, old.scope === "personal" ? actor.userId : null),
     element_id: old.element_id,
-    portfolio_id: old.portfolio_id,
+    strategy_id: old.strategy_id,
     integration_name: old.integration_name,
     origin: "person",
     created_by: actor.userId,

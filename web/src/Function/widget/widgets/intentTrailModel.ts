@@ -156,8 +156,8 @@ export function intentTrailRows(
           : null,
       relationships: acc.rels,
       via,
-      portfolioId: intent.portfolio_id,
-      portfolioName: portfolioNames.get(intent.portfolio_id) ?? null,
+      portfolioId: intent.strategy_id,
+      portfolioName: portfolioNames.get(intent.strategy_id) ?? null,
     });
   }
 

@@ -549,7 +549,7 @@ export async function startElementRuns(deps: DelegationDeps, requests: StartRequ
         downstreamCount = count ?? 0;
         if (downstreamCount > 0 && strategyId) {
           const { data: strat } = await deps.db
-            .from("portfolios")
+            .from("strategies")
             .select("delegation")
             .eq("id", strategyId)
             .maybeSingle()

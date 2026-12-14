@@ -75,7 +75,7 @@ function useAllFollows() {
           ? supabase.from('objects').select('id, name, activity_space_id').in('id', objectIds)
           : Promise.resolve({ data: [], error: null }),
         portfolioIds.length
-          ? supabase.from('portfolios').select('id, name, activity_space_id').in('id', portfolioIds)
+          ? supabase.from('strategies').select('id, name, activity_space_id').in('id', portfolioIds)
           : Promise.resolve({ data: [], error: null }),
         visionIds.length
           ? supabase.from('visions').select('id, name, activity_space_id').in('id', visionIds)

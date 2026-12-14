@@ -277,7 +277,7 @@ export async function toggleReaction(params: {
 }): Promise<'added' | 'removed'> {
   const { userId, emoji, elementId, commentId, portfolioId, objectId, visionId } = params;
   let q = supabase.from('element_reactions').select('id').eq('user_id', userId).eq('emoji', emoji);
-  q = elementId ? q.eq('element_id', elementId) : portfolioId ? q.eq('portfolio_id', portfolioId)
+  q = elementId ? q.eq('element_id', elementId) : portfolioId ? q.eq('strategy_id', portfolioId)
     : objectId ? q.eq('object_id', objectId)
     : visionId ? q.eq('vision_id', visionId) : q.eq('comment_id', commentId!);
   const { data: existing } = await q.maybeSingle();
@@ -290,7 +290,7 @@ export async function toggleReaction(params: {
     emoji,
     element_id: elementId ?? null,
     comment_id: commentId ?? null,
-    portfolio_id: portfolioId ?? null,
+    strategy_id: portfolioId ?? null,
     object_id: objectId ?? null,
     vision_id: visionId ?? null,
   });
@@ -304,7 +304,7 @@ export function usePortfolioReactions(portfolioId: string) {
   const query = useQuery({
     queryKey: key,
     queryFn: async (): Promise<ElementReaction[]> => {
-      const { data, error } = await supabase.from('element_reactions').select('*').eq('portfolio_id', portfolioId);
+      const { data, error } = await supabase.from('element_reactions').select('*').eq('strategy_id', portfolioId);
       if (error) throw error;
       return (data ?? []) as ElementReaction[];
     },

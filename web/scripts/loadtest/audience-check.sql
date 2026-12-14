@@ -41,9 +41,9 @@ begin
   insert into public.strategies (name, created_by, vision_id, activity_space_id) values ('P0', pg_temp.u('owner'), v, s1) returning id into p0;
   insert into public.strategies (name, created_by, vision_id, activity_space_id) values ('P1', pg_temp.u('owner'), v, s1) returning id into p1;
   insert into ids values ('p0', p0), ('p1', p1);
-  insert into public.portfolio_children (parent_portfolio_id, child_portfolio_id) values (p0, p1);
-  insert into public.portfolio_objects (portfolio_id, object_id) values (p1, (select id from ids where tag='x2'));
-  insert into public.portfolio_members (portfolio_id, user_id, role) values (p0, pg_temp.u('pmember'), 'viewer');
+  insert into public.strategy_children (parent_strategy_id, child_strategy_id) values (p0, p1);
+  insert into public.strategy_objects (strategy_id, object_id) values (p1, (select id from ids where tag='x2'));
+  insert into public.strategy_members (strategy_id, user_id, role) values (p0, pg_temp.u('pmember'), 'viewer');
   perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.u('other_owner'), 'role', 'authenticated')::text, true);
   insert into public.activity_spaces (name, created_by) values ('S2', pg_temp.u('other_owner')) returning id into s2;
   insert into ids values ('s2', s2);

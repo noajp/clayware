@@ -339,22 +339,22 @@ async function loadIntent(userDb: SupabaseClient, elementId: string): Promise<In
   if (!el) throw new Error("Element not found");
   const [subs, links] = await Promise.all([
     userDb.from("elements").select("title, status").eq("parent_id", elementId).order("order_index").order("seq_number"),
-    el.object_id ? userDb.from("portfolio_objects").select("portfolio_id").eq("object_id", el.object_id) : Promise.resolve({ data: [] }),
+    el.object_id ? userDb.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id) : Promise.resolve({ data: [] }),
   ]);
   // Read with the person's JWT, so RLS decides which Initiatives they see.
-  const strategyIds = ((links.data ?? []) as { portfolio_id: string }[]).map((l) => l.portfolio_id).slice(0, 3);
+  const strategyIds = ((links.data ?? []) as { strategy_id: string }[]).map((l) => l.strategy_id).slice(0, 3);
   const [strategies, intents] = strategyIds.length
     ? await Promise.all([
-      userDb.from("portfolios").select("id, name, description").in("id", strategyIds),
-      userDb.from("intents").select("portfolio_id, kind, title, subtitle, target_value, unit, direction")
-        .in("portfolio_id", strategyIds).is("superseded_by_intent_id", null).order("order_index"),
+      userDb.from("strategies").select("id, name, description").in("id", strategyIds),
+      userDb.from("intents").select("strategy_id, kind, title, subtitle, target_value, unit, direction")
+        .in("strategy_id", strategyIds).is("superseded_by_intent_id", null).order("order_index"),
     ])
     : [{ data: [] }, { data: [] }];
-  type IntentRow = { portfolio_id: string; kind: string | null; title: string; subtitle: string | null; target_value: number | null; unit: string | null; direction: string | null };
+  type IntentRow = { strategy_id: string; kind: string | null; title: string; subtitle: string | null; target_value: number | null; unit: string | null; direction: string | null };
   const intentRows = (intents.data ?? []) as IntentRow[];
   const initiatives: IntentContext["initiatives"] = ((strategies.data ?? []) as { id: string; name: string; description: string | null }[]).map((s) => ({
     name: s.name, description: s.description,
-    intents: intentRows.filter((x) => x.portfolio_id === s.id && x.title?.trim()).slice(0, 20).map((x) => ({
+    intents: intentRows.filter((x) => x.strategy_id === s.id && x.title?.trim()).slice(0, 20).map((x) => ({
       kind: x.kind, title: x.title, subtitle: x.subtitle,
       target: x.target_value != null ? `${x.direction ?? ""} ${x.target_value}${x.unit ?? ""}`.trim() : null,
     })),

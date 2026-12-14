@@ -9,7 +9,7 @@ import { useCurrentUserId } from '@/providers/authContext';
 import { normalizeDirection } from '@/types/database';
 import type {
   ClaywareObject, Element, ElementAssignee, ElementEdge, ElementObject,
-  ElementWithDetails, Portfolio, PortfolioChild, PortfolioObject, Worker, WorkerAvailability,
+  ElementWithDetails, Strategy, StrategyChild, StrategyObject, Worker, WorkerAvailability,
 } from '@/types/database';
 import { onlyActiveObjects } from '@/Function/shared/objectArchive';
 
@@ -42,7 +42,7 @@ export async function fetchDecisionLabData(
   signal: AbortSignal = new AbortController().signal,
 ): Promise<DecisionLabData> {
   const { data: portfolio, error: portfolioError } = await supabase
-    .from('portfolios').select('*').eq('id', portfolioId).abortSignal(signal).single<Portfolio>();
+    .from('strategies').select('*').eq('id', portfolioId).abortSignal(signal).single<Strategy>();
   if (portfolioError) throw new Error(`Unable to read Portfolio: ${portfolioError.message}`);
   if (!portfolio) throw new Error('This Portfolio is no longer visible.');
 
@@ -51,21 +51,21 @@ export async function fetchDecisionLabData(
   const portfolioIds = new Set([portfolioId]);
   let frontier = [portfolioId];
   while (frontier.length > 0) {
-    const nesting = await readAllIn<PortfolioChild>('Portfolio children', frontier, (chunk, from, to) => supabase
-      .from('portfolio_children').select('*', { count: 'exact' }).in('parent_portfolio_id', chunk)
-      .order('parent_portfolio_id').order('child_portfolio_id').range(from, to).abortSignal(signal),
-    (row) => `${row.parent_portfolio_id}:${row.child_portfolio_id}`);
-    const unreadIds = [...new Set(nesting.map((row) => row.child_portfolio_id))].filter((id) => !portfolioIds.has(id));
+    const nesting = await readAllIn<StrategyChild>('Portfolio children', frontier, (chunk, from, to) => supabase
+      .from('strategy_children').select('*', { count: 'exact' }).in('parent_strategy_id', chunk)
+      .order('parent_strategy_id').order('child_strategy_id').range(from, to).abortSignal(signal),
+    (row) => `${row.parent_strategy_id}:${row.child_strategy_id}`);
+    const unreadIds = [...new Set(nesting.map((row) => row.child_strategy_id))].filter((id) => !portfolioIds.has(id));
     const children = await readAllIn<{ id: string }>('Child Portfolios', unreadIds, (chunk, from, to) => supabase
-      .from('portfolios').select('id', { count: 'exact' }).in('id', chunk)
+      .from('strategies').select('id', { count: 'exact' }).in('id', chunk)
       .order('id').range(from, to).abortSignal(signal), rowId);
     frontier = children.map((row) => row.id);
     for (const id of frontier) portfolioIds.add(id);
   }
 
   const [portfolioLinks, objects, spaceMembers] = await Promise.all([
-    readAllIn<PortfolioObject>('Portfolio Objects', [...portfolioIds], (chunk, from, to) => supabase
-      .from('portfolio_objects').select('*', { count: 'exact' }).in('portfolio_id', chunk)
+    readAllIn<StrategyObject>('Portfolio Objects', [...portfolioIds], (chunk, from, to) => supabase
+      .from('strategy_objects').select('*', { count: 'exact' }).in('strategy_id', chunk)
       .order('id').range(from, to).abortSignal(signal), rowId),
     readAllPages<ClaywareObject>('Space Objects', (from, to) => onlyActiveObjects(supabase
       .from('objects').select('*', { count: 'exact' }).eq('activity_space_id', spaceId))

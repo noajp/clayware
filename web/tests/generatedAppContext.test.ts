@@ -14,9 +14,9 @@ beforeEach(() => {
     objects: [{ id: 'object', name: 'A', phase_id: null }],
     elements: [{ id: 'a', object_id: 'object', title: 'Primary' }, { id: 'b', object_id: 'other', title: 'Multi-home' }, { id: 'c', object_id: 'other', title: 'Unrelated' }],
     element_objects: [{ object_id: 'object', element_id: 'a' }, { object_id: 'object', element_id: 'b' }],
-    portfolio_objects: [{ object_id: 'object', portfolio_id: 'strategy' }],
-    portfolios: [{ id: 'strategy', name: 'Purpose' }, { id: 'unrelated', name: 'Unrelated' }],
-    intents: [{ id: 'intent', portfolio_id: 'strategy', title: 'Outcome', actual_value: null, superseded_by_intent_id: 'new' }],
+    strategy_objects: [{ object_id: 'object', strategy_id: 'strategy' }],
+    strategies: [{ id: 'strategy', name: 'Purpose' }, { id: 'unrelated', name: 'Unrelated' }],
+    intents: [{ id: 'intent', strategy_id: 'strategy', title: 'Outcome', actual_value: null, superseded_by_intent_id: 'new' }],
     intent_bindings: [{ id: 'binding', intent_id: 'intent', target_id: 'object', target_type: 'object', relationship_type: 'delivers' }],
     phases: [],
   };

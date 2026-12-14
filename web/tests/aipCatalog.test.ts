@@ -152,7 +152,7 @@ describe('the tool catalog', () => {
     const db = { from: (t: string) => { tables.push(t); return { delete: () => chain }; } };
     const r = await catalog.runCatalogTool(db as never, 'deleteInitiative', { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' }, { agent: 'x', userId: null }, { entry: 'panel' });
     expect(r.ok).toBe(true);
-    expect(tables).toEqual(['portfolios']);
+    expect(tables).toEqual(['strategies']);
   });
 });
 

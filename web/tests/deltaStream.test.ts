@@ -162,9 +162,9 @@ describe('applyWorkspaceDelta', () => {
   it('a strategy comment lands on its thread', () => {
     const qc = seed();
     qc.setQueryData(['strategy-comments', 'st1'], []);
-    applyWorkspaceDelta(qc, ctx, delta('portfolio_comments', 'INSERT', { id: 'sc1', portfolio_id: 'st1', content: 'x' }));
+    applyWorkspaceDelta(qc, ctx, delta('strategy_comments', 'INSERT', { id: 'sc1', strategy_id: 'st1', content: 'x' }));
     expect(qc.getQueryData<unknown[]>(['strategy-comments', 'st1'])!.length).toBe(1);
-    applyWorkspaceDelta(qc, ctx, delta('portfolio_comments', 'DELETE', {}, { id: 'sc1' }));
+    applyWorkspaceDelta(qc, ctx, delta('strategy_comments', 'DELETE', {}, { id: 'sc1' }));
     expect(qc.getQueryData<unknown[]>(['strategy-comments', 'st1'])!.length).toBe(0);
   });
 
