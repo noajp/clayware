@@ -20,18 +20,18 @@ import {
 } from '@/hooks/useSupabase';
 import { createQuickAddElements, toQuickAddTemplates } from '@/Function/shared/element/quickAdd';
 import { withCurrentWorkers } from '@/Function/shared/assignableWorkers';
-import { useElementSelection } from '@/ActivitySpace/work/execution/element/useElementSelection';
-import { BulkActionBar } from '@/ActivitySpace/work/execution/element/BulkActionBar';
-import { DeletedElementsDialog } from '@/ActivitySpace/work/execution/object/DeletedElementsDialog';
+import { useElementSelection } from '@/ActivitySpace/work/element/useElementSelection';
+import { BulkActionBar } from '@/ActivitySpace/work/element/BulkActionBar';
+import { DeletedElementsDialog } from '@/ActivitySpace/work/object/DeletedElementsDialog';
 import { bulkSetAssignee } from '@/hooks/bulkAssign';
 import type {
   Worker,
 } from '@/types/database';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
-import { ElementDetailView } from '@/ActivitySpace/work/execution/element/ElementDetailView';
+import { ElementDetailView } from '@/ActivitySpace/work/element/ElementDetailView';
 import { ELEMENT_DETAIL_EVENT, clearElementDetail, pendingElementDetail } from '@/Function/shared/element/elementDetailRequest';
-import { QuickAddElementPopup, type NewElementInput } from '@/ActivitySpace/work/execution/element/QuickAddElementPopup';
-import { ElementsList } from '@/ActivitySpace/work/execution/element/ElementsList';
+import { QuickAddElementPopup, type NewElementInput } from '@/ActivitySpace/work/element/QuickAddElementPopup';
+import { ElementsList } from '@/ActivitySpace/work/element/ElementsList';
 import type { ColumnId, DataColumn } from '@/Function/shared/listTable/useListColumns';
 import { ELEMENT_DEFAULT_VISIBLE } from '@/Function/shared/listConfig';
 import { Button } from '@/ui/button';

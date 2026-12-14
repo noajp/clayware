@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plannerSources } from '@/ActivitySpace/work/strategy/initiative/mission/missionModel';
+import { plannerSources } from '@/ActivitySpace/work/portfolio/mission/missionModel';
 // Deno dependencies belong to the Edge runtime, not the web compiler graph.
 const sources = await import(new URL('../../supabase/functions/plan-initiative/sources.ts', import.meta.url).pathname);
 

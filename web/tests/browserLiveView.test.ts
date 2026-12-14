@@ -54,7 +54,7 @@ describe('browser live view', () => {
   });
 
   it('shows the frame and controls on the run', () => {
-    expect(read('web/src/ActivitySpace/work/execution/element/agent/AgentRunPanel.tsx')).toContain('<BrowserLiveView runId={run.id} />');
+    expect(read('web/src/ActivitySpace/work/element/agent/AgentRunPanel.tsx')).toContain('<BrowserLiveView runId={run.id} />');
     const ui = read('web/src/Function/shared/BrowserLiveView.tsx');
     expect(ui).toContain('queue_browser_live_input');
     expect(ui).toContain('set_browser_live_control');

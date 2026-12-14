@@ -1,7 +1,7 @@
 'use client';
 
-import { InitiativeDecisions } from '@/ActivitySpace/work/strategy/initiative/InitiativeDecisions';
-import { useInitiativeIntentContext } from '@/ActivitySpace/work/strategy/initiative/InitiativeIntent';
+import { InitiativeDecisions } from '@/ActivitySpace/work/portfolio/InitiativeDecisions';
+import { useInitiativeIntentContext } from '@/ActivitySpace/work/portfolio/InitiativeIntent';
 import type { WidgetHost } from '../types';
 
 /** Decisions — one of the Portfolio's hand-written Intent sections. Reads through

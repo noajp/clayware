@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conversationItems, workTally } from '@/ActivitySpace/work/strategy/initiative/conversationModel';
+import { conversationItems, workTally } from '@/ActivitySpace/work/portfolio/conversationModel';
 
 const OPENING_SEPARATOR = '\n---\n';
 const strategyTools = await import(new URL('../../supabase/functions/_shared/strategyTools.ts', import.meta.url).pathname);

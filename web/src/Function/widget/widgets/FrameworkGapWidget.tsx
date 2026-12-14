@@ -2,13 +2,13 @@
 
 import { InitiativeMeasureEditor } from './InitiativeMeasureEditor';
 import { useMemo } from 'react';
-import { useInitiativeIntentContext } from '@/ActivitySpace/work/strategy/initiative/InitiativeIntent';
-import { isMeasure } from '@/ActivitySpace/work/strategy/initiative/initiativeMeasureModel';
+import { useInitiativeIntentContext } from '@/ActivitySpace/work/portfolio/InitiativeIntent';
+import { isMeasure } from '@/ActivitySpace/work/portfolio/initiativeMeasureModel';
 import {
   formatMeasureValue,
   measureStateLabel,
   targetLabel,
-} from '@/ActivitySpace/work/strategy/initiative/initiativeMeasureModel';
+} from '@/ActivitySpace/work/portfolio/initiativeMeasureModel';
 import { useWidgetEmpty, useWidgetMeta } from '../WidgetFrame';
 import { gapRows, toMeasureInput, type GapRow } from './strategyFrameworkModel';
 import { useI18n } from '@/Function/i18n/I18nProvider';

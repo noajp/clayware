@@ -29,7 +29,7 @@ import {
   type Measure,
   type MeasureInput,
   type MeasureTally,
-} from '@/ActivitySpace/work/strategy/initiative/initiativeMeasureModel';
+} from '@/ActivitySpace/work/portfolio/initiativeMeasureModel';
 
 /** One Portfolio, as the OKR lens sees it. */
 export interface ObjectiveInput {

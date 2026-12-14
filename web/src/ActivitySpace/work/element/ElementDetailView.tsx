@@ -1,0 +1,1369 @@
+'use client';
+
+import { IslandHeader } from '@/Function/shared/MainIsland';
+import { runsInClaudeCode } from '@/Function/team/agentModel';
+import { handOverLabels } from '@/ActivitySpace/work/portfolio/mission/missionModel';
+import { markElementCommentsRead } from '@/hooks/notificationData';
+import { PageActionRow } from '@/Function/shared/PageActionRow';
+import { AiWorkingMark } from '@/Function/shared/element/AiWorkingMark';
+import { useQuery } from '@tanstack/react-query';
+import { useCurrentUserId } from '@/providers/authContext';
+import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
+import { Button } from '@/ui/button';
+import { ElementDependencies } from './ElementDependencies';
+import { CheckInDialog } from './checkIn/CheckInDialog';
+import { FONT } from '@/shared/designTokens';
+import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react';
+import { Calendar, User, Link2, Plus, Tag, ChevronLeft, Check } from '@/ui/icons';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  MenuCheck,
+} from '@/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/ui/dialog';
+import { Calendar as DateCalendar } from '@/ui/calendar';
+import { getCachedWeekStartsOn, usePreference } from '@/Function/settings/preferencesStore';
+import type { DateRange } from 'react-day-picker';
+import type { ElementWithDetails, Worker } from '@/hooks/useSupabase';
+import { isAgentRunOpen } from '@/AIP/ai/agentData';
+import { AgentRunPanel, DelegateToAiForm } from './agent';
+import { ClaudeCodeStatus, claudeCodeBlockMessage } from './ClaudeCodeStatus';
+import { useClaudeCodeScope } from '@/hooks/claudeCodeScopeData';
+import { useRegisterPageCommand } from '@/Function/shared/pageCommands';
+import {
+  updateElement,
+  fetchElementWithDetails,
+  fetchAssignableWorkers,
+  addElementAssignee,
+  removeElementAssignee,
+  noticeAssignmentFailed,
+  setCustomColumnValue,
+  noticePropertyValueFailed,
+  noticeElementSaveFailed,
+  isElementSaveRefused,
+  notifyAboutElement,
+  useAgentRun,
+  fetchObjectLabels,
+  toggleReaction,
+} from '@/hooks/useSupabase';
+import {
+  useElementReactions,
+  useElementEdges,
+  useElementMemberObjects,
+  useElementCustomColumns,
+} from '@/hooks/elementDetailQueries';
+import { CustomColumnCell } from '@/Function/property/CustomColumnCell';
+import type { Json } from '@/types/database';
+import { getElementProgress } from '@/Function/shared/ElementProgressMark';
+import { ElementStatusMark, useElementStatusName } from '@/Function/shared/ElementStatusMark';
+import { workerTriggerLabel } from '@/Function/shared/workerReach';
+import { AssigneeMenuContent } from '@/Function/shared/AssigneeMenu';
+import { liveLease, holderLabel, formatRemaining } from '@/Function/shared/element/lease';
+import { useNow } from '@/Function/shared/useNow';
+import { clearUnsavedDraft, pendingDraft, readUnsavedDraft, stashUnsavedDraft } from '@/Function/shared/element/unsavedDraft';
+import { Fingerprint, Copy, Bot, Play, Contrast } from '@/ui/icons';
+import { ElementTypeIcon } from '@/Frame/icons';
+import { labelColor, labelColorKey, spaceLabelNames, useLabelColors, setLabelColorLocal } from '@/Function/shared/labelColor';
+import { setSpaceLabelColor, useSpaceSettings } from '@/hooks/spaceSettingsData';
+import { LabelPaletteRows } from '@/Function/shared/LabelPaletteRows';
+import { MenuShell } from '@/Function/shared/menu';
+import { RailCard } from '@/Function/shared/RailCard';
+import {
+  useBoard,
+  WidgetSurface,
+  WidgetZone,
+  ELEMENT_DETAIL_BOARD,
+  type WidgetHost,
+  type Zone,
+} from '@/Function/widget';
+
+/** The Element rail is the only zone its board renders. */
+const ELEMENT_ZONES: Zone[] = ['rail'];
+import { RailRow } from '@/Function/shared/RailRow';
+import { ObjectIcon } from '@/Frame/icons';
+import { DetailPage, PageSection, PageTitleField } from '@/Function/shared/PageHead';
+import { AddRelatedMenuItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { DescriptionEditor } from '@/Function/shared/DescriptionEditor';
+import { useObjects } from '@/hooks/useSupabase';
+import { useSpaceTypes } from '@/hooks/useSpaceTypes';
+import { useI18n } from '@/Function/i18n/I18nProvider';
+import { StatusPicker } from '@/Function/shared/StatusPicker';
+import { CodeChangesSection } from '@/ActivitySpace/work/element/codeChanges/CodeChangesSection';
+import { SubElementsSection } from './SubElementsSection';
+import { ElementCommentsPanel } from './ElementCommentsPanel';
+import { ElementApprovalMenu } from './ElementApprovalMenu';
+import { ApprovalRequestBanner } from './ApprovalRequestBanner';
+import { ElementActionsMenu } from './ElementActionsMenu';
+import { ACTION_LABEL, ActionPicker } from '@/Function/shared/elementAction';
+import { isElementAction, type ElementAction } from '@/Function/shared/elementActionKinds';
+import { FileImportActions, canImport } from './FileImportActions';
+import { useEscapeLayer } from '@/Function/shared/keyboard';
+import { LinkedNoteEmbed } from '@/ActivitySpace/work/artifacts/notebook/LinkedNoteEmbed';
+import { ActivityFeed } from './ActivityFeed';
+import { logActivity, useElementActivityLog, invalidateElementActivity, mergeActivity, type ActivityKind } from '@/hooks/elementActivity';
+import { useAuthContext } from '@/providers/AuthProvider';
+import { formatElementDate, parseDateOnly, toDateOnlyString } from '@/Function/shared/dateUtils';
+import { TypeMark, useTypeIcons } from '@/Function/shared/elementTypeIcon';
+import { PropertiesToggle, usePropertiesRail } from '@/Function/shared/PropertiesToggle';
+
+interface ElementDetailViewProps {
+  /** A notification reader stacks supplementary properties below the activity. */
+  layout?: 'full' | 'reader';
+  element: ElementWithDetails;
+  objectName?: string;
+  objectPath?: { id: string; name: string }[];
+  onBack: () => void;
+  onRefresh?: () => void;
+  /** Where the path's first mark goes: back to where this Element was
+   *  opened from. */
+  onNavigateRoot: () => void;
+  onNavigateObject?: (objectId: string) => void;
+  /** Open a Portfolio on the Portfolio surface — the return leg of the round
+   *  trip, taken from the Why this exists widget. Optional because
+   *  some hosts (Inbox, My Elements) have no Portfolio surface to hand off to;
+   *  the widget then names the Portfolio without a link. */
+  onOpenStrategy?: (strategyId: string) => void;
+  /** Opened from a notification about one comment — see ElementCommentsPanel. */
+  focusCommentId?: string | null;
+  coordinationSpaceId?: string | null;
+  onOpenElement?: (elementId: string) => void;
+  /** The host's own controls, in this header before Delegate to AI — the
+   *  Inbox's read and archive, so the reader keeps one header row. */
+  headerActions?: ReactNode;
+}
+
+/** Dependencies can be followed from every detail host, including Inbox and Calendar. */
+/** A chip under the title, in the Label chips' form (listTable LabelChip). */
+const TITLE_CHIP = 'inline-flex h-[22px] items-center gap-1.5 rounded-full border border-[var(--border-default)] px-2 text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-muted/40 hover:text-foreground data-[state=open]:bg-muted/40';
+
+export function ElementDetailView(props: ElementDetailViewProps) {
+  const userId = useCurrentUserId();
+  const activeSpace = useActiveSpaceId();
+  const spaceId = props.coordinationSpaceId === undefined ? activeSpace : props.coordinationSpaceId;
+  return <ElementDetailRoute key={`${userId}:${spaceId}:${props.element.id}`} {...props} coordinationSpaceId={spaceId} />;
+}
+
+function ElementDetailRoute(props: ElementDetailViewProps) {
+  const userId = useCurrentUserId();
+  const [trail, setTrail] = useState<string[]>([]);
+  const relatedId = trail.at(-1);
+  const related = useQuery({
+    queryKey: ['coordination-element', userId, props.coordinationSpaceId, relatedId],
+    queryFn: () => fetchElementWithDetails(relatedId!), enabled: !!relatedId,
+  });
+  const { t } = useI18n();
+  const back = () => setTrail(current => current.slice(0, -1));
+  if (relatedId && (related.isPending || !related.data || related.error)) return <div className="p-6">
+    <p role="status" className="text-[13px] text-muted-foreground">{related.isPending ? t('Loading Element…') : t('This Element is unavailable.')}</p>
+    <Button className="mt-3" onClick={back}>{t('Back')}</Button>
+  </div>;
+  const element = relatedId ? related.data! : props.element;
+  return <ElementDetailBody {...props} key={element.id} element={element}
+    objectPath={relatedId ? undefined : props.objectPath}
+    focusCommentId={relatedId ? undefined : props.focusCommentId}
+    onBack={relatedId ? back : props.onBack}
+    onOpenElement={props.onOpenElement ?? (id => setTrail(current => [...current, id]))}
+    onRefresh={() => { if (relatedId) void related.refetch(); props.onRefresh?.(); }} />;
+}
+
+// ============================================
+// Types for local-only features (until DB tables exist)
+// ============================================
+// Activity entries live in elementActivity.ts (element_activity, live over the delta stream). The
+// detail screen renders both the persisted log + a derived "created"
+// entry pulled from element.created_at.
+
+// ============================================
+// Relative time formatter
+// ============================================
+
+// ============================================
+// Main Component
+// ============================================
+function ElementDetailBody({
+  element,
+  layout = 'full',
+  objectPath,
+  onBack,
+  onRefresh,
+  onNavigateRoot,
+  onNavigateObject,
+  onOpenStrategy,
+  focusCommentId,
+  coordinationSpaceId,
+  onOpenElement,
+  headerActions,
+}: ElementDetailViewProps) {
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const weekStartsOn = usePreference(getCachedWeekStartsOn);
+
+  // The rail's board. Only the return leg lives on it for now — Properties,
+  // Labels and Activity below are still hand-placed islands.
+  const board = useBoard('element-detail', ELEMENT_DETAIL_BOARD, element.id);
+  const host = useMemo<WidgetHost>(
+    () => ({
+      subject: { kind: 'element', id: element.id },
+      elements: [element],
+      onRefresh,
+      onNavigate: onOpenStrategy
+        ? (nav) => { if (nav.strategyId) onOpenStrategy(nav.strategyId); }
+        : undefined,
+    }),
+    [element, onRefresh, onOpenStrategy],
+  );
+  const [title, setTitle] = useState(element.title);
+  const [description, setDescription] = useState(element.description || '');
+  const { t } = useI18n();
+  // A description put back from an unsaved draft is what the editor starts
+  // from instead of the saved one; any change from outside clears it again.
+  const [restoredDescription, setRestoredDescription] = useState<string | null>(null);
+
+  // What was typed but did not save (offline, refused) — kept in this
+  // browser so it can be put back and saved again rather than lost to the
+  // rollback, including when the failure happened as the view closed.
+  // Kept per signed-in user, and only when the write could have landed: a
+  // refused one would be refused again.
+  const viewerId = useCurrentUserId();
+  const [unsavedRev, setUnsavedRev] = useState(0);
+  const unsaved = useMemo(() => readUnsavedDraft(viewerId, element.id), [viewerId, element.id, unsavedRev]); // eslint-disable-line react-hooks/exhaustive-deps -- unsavedRev re-reads the store
+  const keepUnsaved = (error: unknown, field: 'title' | 'description', text: string, base: string) => {
+    if (isElementSaveRefused(error)) return;
+    stashUnsavedDraft(viewerId, element.id, field, text, base);
+    setUnsavedRev((n) => n + 1);
+  };
+  const forgetUnsaved = (fields?: ('title' | 'description')[]) => {
+    clearUnsavedDraft(viewerId, element.id, fields);
+    setUnsavedRev((n) => n + 1);
+  };
+  const offeredDraft = pendingDraft(unsaved, { title: element.title, description: element.description || '' });
+
+  // Esc goes back to the list this Element was opened from — one level.
+  // Anything open above the page (a picker, a field
+  // ending its own edit) takes the key first; the page gets the next one.
+  // The root ref keeps an Escape typed into a field elsewhere (the sidebar's
+  // rename, say) from counting as this page's.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEscapeLayer(true, onBack, rootRef);
+
+  // Reactions on this Element — cached per Element, refreshed on toggle.
+  const { reactions, refresh: refreshReactions } = useElementReactions(element.id);
+
+  // Edges — cached per Element.
+  const allEdges = useElementEdges(element.id);
+  const edges = { incoming: allEdges.incoming.filter(edge => edge.edge_type !== 'depends_on'),
+    outgoing: allEdges.outgoing.filter(edge => edge.edge_type !== 'depends_on') };
+
+  // Workers assignable to this Element (its Space's people and AI). Already
+  // assigned Workers keep their names through element.assignees.
+  const [allWorkers, setAllWorkers] = useState<Worker[]>([]);
+  const [, setShowAssigneeDropdown] = useState(false);
+
+  // Custom columns — element-centric: the union of Properties placed on every
+  // list this Element is homed in (primary Object + element_objects junction
+  // homes), Asana's "task detail shows the fields of every project it's in".
+  // Which list the panel was opened from doesn't matter. Cached per Element.
+  const { customColumns, reload: reloadCustomColumns } = useElementCustomColumns(element.id, element.object_id);
+
+  // The Space's Element types — the option list for the required `type`.
+  const { data: explorer } = useObjects();
+  const homeObject = explorer.objects.find((o) => o.id === element.object_id);
+  const { elementTypes, addElementType } = useSpaceTypes(homeObject?.activity_space_id);
+
+  const handleTypeChange = async (newType: string | null) => {
+    try {
+      await updateElement(element.id, { type: newType });
+      onRefresh?.();
+    } catch (e) { noticeElementSaveFailed(e); }
+  };
+
+  const handleCreateType = async (name: string) => {
+    try {
+      await addElementType(name);
+    } catch (e) { noticeElementSaveFailed(e); }
+  };
+
+  const elementAction = isElementAction(element.action) ? element.action : null;
+  const handleActionChange = async (action: ElementAction | null) => {
+    try {
+      await updateElement(element.id, { action });
+      onRefresh?.();
+    } catch (e) { noticeElementSaveFailed(e); }
+  };
+
+  const handleLabelsChange = async (labels: string[]) => {
+    try {
+      await updateElement(element.id, { labels });
+      onRefresh?.();
+    } catch (e) { noticeElementSaveFailed(e); }
+  };
+
+  // Auth context for notifications + comment authorship
+  const { user, profile } = useAuthContext();
+
+  // Opening the Element reads its comments: the lists' unread mark clears.
+  useEffect(() => {
+    if (user?.id) void markElementCommentsRead(user.id, element.id);
+  }, [user?.id, element.id]);
+
+  // Emoji picker → element_reactions toggle. Quick set mirrors the
+  // comments panel so users see a familiar palette.
+  const handleEmojiPick = async (emoji: string) => {
+    if (!user?.id) return;
+    try {
+      const action = await toggleReaction({ userId: user.id, emoji, elementId: element.id });
+      log('note', action === 'added' ? `Reacted ${emoji}` : `Removed reaction ${emoji}`);
+      await refreshReactions();
+    } catch (e) {
+      noticeElementSaveFailed(e);
+    }
+  };
+
+  // Comments are now DB-backed via ElementCommentsPanel.
+
+  // AI agent execution — Symphony-style autonomous run for this Element.
+  // (The quick-start button was removed; the run still surfaces in comments.)
+  const agent = useAgentRun(element.id);
+  // Whether Claude Code's dispatcher can take this Element (its Space).
+  const claudeScope = useClaudeCodeScope(element.object_id);
+  const aiWorkers = useMemo(() => allWorkers.filter((w) => w.type === 'ai_agent'), [allWorkers]);
+  // Preselect the assigned AI only when it is one this Element can be handed to.
+  const assignedAiWorkerId = useMemo(
+    () => (element.assignees || [])
+      .map((a) => a.worker)
+      .find((w) => w?.type === 'ai_agent' && aiWorkers.some((ai) => ai.id === w.id))?.id ?? null,
+    [element.assignees, aiWorkers],
+  );
+  // Run again keeps the previous run's AI only while this Element can still be
+  // handed to it (agent_runs refuses any other); otherwise the assigned AI.
+  const rerunWorkerId = (previous: string | null | undefined) =>
+    previous && aiWorkers.some((ai) => ai.id === previous) ? previous : assignedAiWorkerId;
+  // Handing the Element to an AI Worker with instructions — opened from the
+  // Element's "…" menu or ⌘K, never a standing button (AI on demand). It
+  // starts from the previous run's AI and instructions; while a run is open
+  // it says so and starts nothing.
+  const [delegateOpen, setDelegateOpen] = useState(false);
+  const agentBusy = isAgentRunOpen(agent.run);
+  const previousPrompt = agent.run && agent.run.mode !== 'reply' ? agent.run.prompt : null;
+  useRegisterPageCommand({
+    id: 'element-delegate-to-ai', label: 'Delegate to AI…', icon: Bot,
+    keywords: ['agent', 'ai', 'claude', 'run', 'delegate', 'エージェント', '委ねる', '実行'],
+    run: () => setDelegateOpen(true),
+  });
+  // When a run finishes it moves the Element to "review" and posts its
+  // deliverable as a comment — refresh the parent so the status updates.
+  // (The comments panel re-reads its thread as the run moves on: refreshKey.)
+  const agentWasActive = useRef(false);
+  useEffect(() => {
+    if (agent.isActive) {
+      agentWasActive.current = true;
+    } else if (agentWasActive.current) {
+      agentWasActive.current = false;
+      onRefresh?.();
+    }
+  }, [agent.isActive, onRefresh]);
+
+  // Activity log — element_activity rows plus a synthetic "created" line.
+  // Changes to the Element itself (status, title, description,
+  // dates, estimate, people, moves) are written by database triggers; log()
+  // below records only what the database cannot see (sub-elements, reactions,
+  // Notes).
+  const { data: activityEntries } = useElementActivityLog(element.id);
+  const activityLog = useMemo(
+    () => mergeActivity(activityEntries ?? [], element),
+    [activityEntries, element],
+  );
+
+  const author = (profile?.display_name || user?.email?.split('@')[0] || 'You');
+  const log = (kind: ActivityKind, detail: string) => {
+    void logActivity(element.id, kind, detail, author).catch((e) => console.error('Failed to record activity:', e));
+  };
+
+  // Member Objects — every Object this Element is homed under (primary FK +
+  // element_objects multi-homing). Rows click through to the Object.
+  const memberObjects = useElementMemberObjects(element.id, element.object_id);
+
+  // Lease — who holds this Element right now (el_TRJ-012). Read-only here:
+  // the lease is taken and returned through .claude/ops/lease.mjs, never from the UI.
+  // The branch is the quotable half, so it copies on click.
+  const lease = liveLease(element, useNow());
+  const [branchCopied, setBranchCopied] = useState(false);
+  const copyBranch = async (branch: string) => {
+    try {
+      await navigator.clipboard.writeText(branch);
+      setBranchCopied(true);
+      setTimeout(() => setBranchCopied(false), 1200);
+    } catch (e) {
+      console.error('Failed to copy branch', e);
+    }
+  };
+
+  // Active left tab
+
+  const statusName = useElementStatusName();
+
+  // Sync with prop changes
+  useEffect(() => {
+    setTitle(element.title);
+    setDescription(element.description || '');
+    setRestoredDescription(null);
+  }, [element.id, element.title, element.description]);
+
+  useEffect(() => { fetchAssignableWorkers({ elementId: element.id }).then(setAllWorkers).catch(console.error); }, [element.id]);
+  const handleCustomChange = useCallback(async (columnId: string, value: Json) => {
+    try {
+      await setCustomColumnValue(columnId, element.id, value);
+      reloadCustomColumns();
+    } catch (e) {
+      noticePropertyValueFailed(e);
+    }
+  }, [element.id, reloadCustomColumns]);
+
+  // What the title / description fields hold versus what was last sent, so
+  // an edit still pending when the view goes away is saved rather than lost.
+  // A detail opened inside a dialog closes on Escape at the document's
+  // capture phase, before the field's own Escape runs, and a field removed
+  // while focused gets no blur — so blur alone cannot be the only save.
+  const sentRef = useRef({ id: element.id, title: element.title, description: element.description || '' });
+  const draftRef = useRef({ title, description });
+  useEffect(() => { draftRef.current = { title, description }; }, [title, description]);
+  // What a close-time save needs after the view is gone: who to credit on
+  // the Activity rail and whom to tell the list changed (a dialog's owner
+  // reads its own query, not the explorer cache updateElement patches).
+  const closeRef = useRef({ author, onRefresh, viewerId });
+  useEffect(() => { closeRef.current = { author, onRefresh, viewerId }; }, [author, onRefresh, viewerId]);
+  useEffect(() => {
+    sentRef.current = { id: element.id, title: element.title, description: element.description || '' };
+  }, [element.id, element.title, element.description]);
+  useEffect(() => () => {
+    const sent = sentRef.current;
+    const draft = draftRef.current;
+    const patch: { title?: string; description?: string | null } = {};
+    if (draft.title.trim() && draft.title.trim() !== sent.title) patch.title = draft.title.trim();
+    if (draft.description !== sent.description) patch.description = draft.description || null;
+    if (!Object.keys(patch).length) return;
+    const { onRefresh: refresh, viewerId: closingViewerId } = closeRef.current;
+    void updateElement(sent.id, patch)
+      .then(() => {
+        // The list first: the save landed, whatever happens to the rail.
+        refresh?.();
+        // The database records the rename and the description change itself.
+        void invalidateElementActivity(sent.id);
+      })
+      .catch((e) => {
+        // Gone from the screen, so keep what was typed for the next opening.
+        if (!isElementSaveRefused(e)) {
+          if (patch.title !== undefined) stashUnsavedDraft(closingViewerId, sent.id, 'title', patch.title, sent.title);
+          if (patch.description !== undefined) stashUnsavedDraft(closingViewerId, sent.id, 'description', patch.description ?? '', sent.description);
+        }
+        noticeElementSaveFailed(e);
+      });
+  }, []);
+
+  // Handlers
+  const handleTitleSave = async (typed = title) => {
+    // An emptied title is not saved; show the saved one again rather than
+    // leaving the field blank until the next navigation.
+    if (!typed.trim()) { setTitle(element.title); return; }
+    if (typed !== element.title) {
+      const next = typed.trim();
+      sentRef.current = { ...sentRef.current, title: next };
+      try {
+        await updateElement(element.id, { title: next });
+        forgetUnsaved(['title']);
+        void invalidateElementActivity(element.id);
+        onRefresh?.();
+      } catch (e) {
+        keepUnsaved(e, 'title', next, element.title);
+        noticeElementSaveFailed(e);
+      }
+    }
+  };
+
+  const handleDescriptionSave = async (next = description) => {
+    if (next !== (element.description || '')) {
+      const description = next;
+      sentRef.current = { ...sentRef.current, description };
+      try {
+        await updateElement(element.id, { description: description || null });
+        forgetUnsaved(['description']);
+        void invalidateElementActivity(element.id);
+        onRefresh?.();
+      } catch (e) {
+        keepUnsaved(e, 'description', description, element.description || '');
+        noticeElementSaveFailed(e);
+      }
+    }
+  };
+
+  // Put an unsaved draft back into the fields and try saving it again.
+  const restoreUnsaved = () => {
+    const draft = offeredDraft;
+    if (!draft) return;
+    if (draft.title !== undefined) {
+      setTitle(draft.title);
+      void handleTitleSave(draft.title);
+    }
+    if (draft.description !== undefined) {
+      setRestoredDescription(draft.description);
+      setDescription(draft.description);
+      void handleDescriptionSave(draft.description);
+    }
+  };
+
+  const handleStatusChange = async (newStatus: string) => {
+    // StatusPicker has already persisted the status change; this just
+    // records the activity-log entry and notifies assignees.
+    try {
+      // The status row is written by the element_activity trigger — from here,
+      // from an agent, or from SQL alike — so ask the rail to look again.
+      void invalidateElementActivity(element.id);
+      // StatusPicker also reports progress-only edits; only a real change is
+      // news. The RPC tells the assignees, bound to the status row just
+      // written (done / blocked come from the notify_element_status trigger).
+      if (newStatus !== element.status) await notifyAboutElement(element.id, 'status_change');
+      onRefresh?.();
+    } catch (e) { noticeElementSaveFailed(e); }
+  };
+
+  const handleDateChange = async (field: 'start_date' | 'due_date', value: string) => {
+    try {
+      await updateElement(element.id, { [field]: value || null });
+      void invalidateElementActivity(element.id);
+      onRefresh?.();
+    } catch (e) { noticeElementSaveFailed(e); }
+  };
+
+  const handleAddAssignee = async (workerId: string) => {
+    try {
+      const worker = allWorkers.find(w => w.id === workerId);
+      await addElementAssignee({ element_id: element.id, worker_id: workerId, role: 'assignee', worker });
+      void invalidateElementActivity(element.id);
+      if (worker?.user_id && worker.user_id !== user?.id) {
+        await notifyAboutElement(element.id, 'assigned', workerId);
+      }
+      setShowAssigneeDropdown(false);
+      onRefresh?.();
+    } catch (e) { noticeAssignmentFailed(e); }
+  };
+
+  const handleRemoveAssignee = async (assigneeId: string) => {
+    try {
+      await removeElementAssignee(assigneeId);
+      void invalidateElementActivity(element.id);
+      onRefresh?.();
+    } catch (e) { noticeAssignmentFailed(e); }
+  };
+
+  // A Note pinned to this Element before (element.note_id) shows below the
+  // description; × in its header clears it.
+  // The "…" menu opens these on the page: each bump opens its editor/picker.
+  const [dependencySignal, setDependencySignal] = useState(0);
+  const [approvalSignal, setApprovalSignal] = useState(0);
+  const handleUnlinkNote = async () => {
+    try {
+      await updateElement(element.id, { note_id: null });
+      log('note', 'Unlinked Note');
+      onRefresh?.();
+    } catch (e) {
+      noticeElementSaveFailed(e);
+    }
+  };
+
+  const [railOpen] = usePropertiesRail('element');
+  return (
+    <div ref={rootRef} className="flex-1 flex flex-col overflow-hidden bg-card">
+      {/* The way back to where this Element was opened from, then its Object
+          and itself, with its "⋯" (duplicate / move / multi-home / delete)
+          and follow star. */}
+      <IslandHeader crumbs={[
+        { id: 'back', label: <ChevronLeft size={14} />, title: t('Back'), onClick: onNavigateRoot },
+        ...(objectPath ?? []).map((seg) => ({ id: seg.id, label: seg.name, onClick: onNavigateObject ? () => onNavigateObject(seg.id) : undefined })),
+        { id: element.id, label: element.title },
+      ]}
+        menu={<ElementActionsMenu element={element} onRefresh={onRefresh} onDeleted={onBack}
+          onAddDependency={() => setDependencySignal((n) => n + 1)}
+          onOpenApproval={() => setApprovalSignal((n) => n + 1)}
+          onDelegateToAi={() => setDelegateOpen(true)} />}
+        follow={{ kind: 'element', id: element.id }}
+        actions={<>
+          {headerActions}
+          <PropertiesToggle page="element" />
+          <Button
+            variant={agentBusy ? 'secondary' : 'primary'}
+            size="sm"
+            type="button"
+            className={agentBusy ? 'rounded-full text-[var(--accent-text)]' : undefined}
+            onClick={() => setDelegateOpen(true)}
+            title={agentBusy ? t('AI is working on this Element') : t('Delegate to AI')}
+          >
+            <Bot size={14} className={agentBusy ? 'animate-pulse' : undefined} />
+            <span className="hidden sm:inline">{agentBusy ? t('AI working…') : t('Delegate to AI')}</span>
+          </Button>
+        </>} />
+      {/* Handing the Element to an AI is a modal dialog, opened
+          directly from the menu item (or ⌘K): focus is trapped by
+          the dialog, so the menu's focus hand-back cannot close it
+          in the frame it opens — the anchored-Popover handoff it
+          replaces could, which read as the item doing nothing. */}
+      <Dialog open={delegateOpen} onOpenChange={setDelegateOpen}>
+        <DialogContent className="max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>{t('Delegate to AI…')}</DialogTitle>
+          </DialogHeader>
+          <DelegateToAiForm aiWorkers={aiWorkers}
+            defaultWorkerId={rerunWorkerId(agent.run?.worker_id)}
+            defaultPrompt={previousPrompt}
+            busy={agentBusy} starting={agent.starting} error={agent.error ?? null}
+            onStart={({ workerId, prompt, planMode }) => agent.start({ workerId, prompt, planMode, triggeredFrom: 'detail' })}
+            onViewRun={() => setDelegateOpen(false)}
+            onStarted={() => setDelegateOpen(false)} />
+        </DialogContent>
+      </Dialog>
+
+      {/* Scrollable body — Linear-style two-column layout */}
+      <div className="flex-1 overflow-auto">
+        {/* Right rail — islands (RailCard): each group a raised card with a
+            quiet heading. Rows hover-highlight and open inline pickers. */}
+        <DetailPage reader={layout === 'reader'} railHidden={!railOpen} rail={<>
+            {/* What this Element is standing on — the decisions and
+                assumptions the Portfolio bound to it. Above Properties for the
+                same reason Portfolio intent sits above them on an Object: why
+                it exists comes before who owns it. */}
+            {/* With nothing on the rail it takes no room, so Properties starts
+                level with the title. */}
+            <WidgetSurface board={board} host={host} zones={ELEMENT_ZONES} addable={false} className="board-collapses">
+              <WidgetZone zone="rail" />
+            </WidgetSurface>
+
+            {/* Properties — required type + built-in structured fields. The
+                "+ add property" affordance lives in the header (top-right),
+                matching the Label island. */}
+            <RailCard title={t('Properties')}>
+              {/* Object membership — which Object(s) this Element belongs to
+                  (object_id primary + element_objects multi-homing). Lives at
+                  the very top of Properties (was its own island); each row is
+                  clickable to open that Object. */}
+              {memberObjects.length === 0 ? (
+                <RailRow
+                  icon={<ObjectIcon size={14} />}
+                  name={t('Object')}
+                  label={t('Not in any Object')}
+                  placeholder
+                  dense
+                />
+              ) : (
+                memberObjects.map((o, i) => {
+                  const rowName = i === 0 ? (memberObjects.length > 1 ? t('Objects') : t('Object')) : '';
+                  const row = (
+                    <RailRow
+                      icon={<ObjectIcon size={14} />}
+                      name={rowName}
+                      label={o.name}
+                      dense
+                    />
+                  );
+                  return onNavigateObject ? (
+                    <button key={o.id} type="button" className="w-full" onClick={() => onNavigateObject(o.id)}>
+                      {row}
+                    </button>
+                  ) : (
+                    <div key={o.id}>{row}</div>
+                  );
+                })
+              )}
+
+              {/* Type — required, user-defined Element kind (Task / Human ...). */}
+              <TypePicker
+                value={element.type}
+                options={elementTypes}
+                onSelect={handleTypeChange}
+                onCreate={handleCreateType}
+              />
+
+              {/* Status */}
+              <StatusPicker
+                element={element}
+                onChanged={handleStatusChange}
+                trigger={
+                  <button className="w-full">
+                    <RailRow
+                      icon={<Contrast size={14} />}
+                      name={t('Status')}
+                      label={statusName(element)}
+                      dense
+                    />
+                  </button>
+                }
+              />
+
+              {/* Action — what the Element asks someone to do. */}
+              <ActionPicker value={elementAction} onChange={(a) => void handleActionChange(a)}
+                trigger={
+                  <button className="w-full">
+                    <RailRow
+                      icon={<Play size={14} />}
+                      name={t('Action')}
+                      label={elementAction ? t(ACTION_LABEL[elementAction]) : t('Set action')}
+                      placeholder={!elementAction}
+                      dense
+                    />
+                  </button>
+                } />
+
+              {/* Due date */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="w-full">
+                    <RailRow
+                      icon={<Calendar size={14} />}
+                      name={t('Date')}
+                      label={
+                        element.start_date || element.due_date
+                          ? `${formatElementDate(element.start_date) ?? '—'} → ${formatElementDate(element.due_date) ?? '—'}`
+                          : t('Start date → Target date')
+                      }
+                      placeholder={!element.start_date && !element.due_date}
+                      dense
+                    />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-auto p-0">
+                  <DateCalendar
+                    mode="range"
+                    numberOfMonths={1}
+                    captionLayout="dropdown"
+                    startMonth={new Date(2020, 0)}
+                    endMonth={new Date(2035, 11)}
+                    defaultMonth={parseDateOnly(element.start_date) ?? parseDateOnly(element.due_date)}
+                    selected={{
+                      from: parseDateOnly(element.start_date),
+                      to: parseDateOnly(element.due_date),
+                    }}
+                    onSelect={(range: DateRange | undefined) => {
+                      handleDateChange('start_date', range?.from ? toDateOnlyString(range.from) : '');
+                      handleDateChange('due_date', range?.to ? toDateOnlyString(range.to) : '');
+                    }}
+                    weekStartsOn={weekStartsOn}
+                  />
+                  <div className="flex items-center justify-between border-t border-border px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleDateChange('start_date', '');
+                        handleDateChange('due_date', '');
+                      }}
+                      className="text-[12px] text-muted-foreground hover:text-foreground"
+                    >
+                      {t('Clear')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDateChange('start_date', toDateOnlyString(new Date()))}
+                      className="text-[12px] text-primary hover:underline"
+                    >
+                      {t('Today')}
+                    </button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {/* Assignees */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="w-full"
+                    aria-label={workerTriggerLabel(t('Assignee'), element.assignees?.map((a) => a.worker ?? null).filter((w): w is NonNullable<typeof w> => !!w) ?? [])}
+                  >
+                    <RailRow
+                      icon={<User size={14} />}
+                      name={t('Assignee')}
+                      label={<span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{element.assignees?.length
+                          ? element.assignees.map(a => a.worker?.name || '?').join(', ')
+                          : t('Assign')}</span>
+                        {/* An AI working on it in the background (a run here, or a session's lease). */}
+                        {(agent.isActive || lease) && <AiWorkingMark lease={lease} />}
+                      </span>}
+                      placeholder={!element.assignees?.length}
+                    />
+                  </button>
+                </DropdownMenuTrigger>
+                <AssigneeMenuContent
+                  align="start"
+                  className="w-48"
+                  assignees={element.assignees}
+                  workers={allWorkers}
+                  element={element}
+                  onAdd={handleAddAssignee}
+                  onRemove={handleRemoveAssignee}
+                />
+              </DropdownMenu>
+
+              {/* Lease — shown only while live; a lapsed lease is nobody. */}
+              {lease && (
+                <RailRow
+                  icon={<Fingerprint size={14} />}
+                  name={t('Lease')}
+                  label={
+                    // The rail is the long form the row chip defers to, so it
+                    // must read without hover: holder and time on one line,
+                    // the branch on its own so neither truncates the other.
+                    <span className="flex flex-col gap-0.5 min-w-0">
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="truncate" title={lease.holder}>{holderLabel(lease.holder)}</span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">{t('{time} left', { time: formatRemaining(lease.remainingMs) })}</span>
+                      </span>
+                      {lease.branch && (
+                        <button
+                          type="button"
+                          onClick={() => copyBranch(lease.branch!)}
+                          title={branchCopied ? t('Copied') : t('Copy {value}', { value: lease.branch })}
+                          aria-label={branchCopied ? t('Branch copied') : t('Copy branch {branch}', { branch: lease.branch })}
+                          className="flex items-center gap-1 min-w-0 self-start rounded px-1 -mx-1 text-muted-foreground hover:text-foreground hover:bg-muted/40 focus-visible:bg-muted/40 transition-colors"
+                        >
+                          <span className="truncate tabular-nums">{lease.branch}</span>
+                          {branchCopied ? <Check className="size-3 shrink-0" /> : <Copy className="size-3 shrink-0" />}
+                        </button>
+                      )}
+                    </span>
+                  }
+                />
+              )}
+
+              {/* What this Element waits for and what it unblocks. */}
+              <ElementDependencies elementId={element.id} spaceId={coordinationSpaceId ?? null}
+                onOpenElement={onOpenElement} onChanged={onRefresh} openSignal={dependencySignal} />
+              {/* Custom Properties (object-scoped). Assignee and Lease
+                  are built-in fields and sit with the others above; this
+                  heading only appears when the Object defines fields of its own. */}
+              {customColumns.length > 0 && (
+                <div className="px-2 pt-4 pb-1 text-[12px] font-medium text-muted-foreground">{t('Custom fields')}</div>
+              )}
+              {customColumns.map((col) => (
+                <div key={col.id} className="flex items-center gap-2 px-2 min-h-8">
+                  <span className="shrink-0 w-24 text-left text-[12px] text-muted-foreground">{col.name}</span>
+                  <div className="flex-1 min-w-0">
+                    <CustomColumnCell
+                      column={col}
+                      elementId={element.id}
+                      value={col.values?.[element.id]?.value ?? null}
+                      onChange={(v) => handleCustomChange(col.id, v)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </RailCard>
+
+            {/* Label — its own island below Properties (labels are free-form
+                tags, not a structured property). The "+" add control lives in
+                the card header (top-right); an empty state reads "No label
+                yet…" instead of a blank body. */}
+            <RailCard
+              title={t('Label')}
+              action={
+                <LabelAddButton labels={element.labels ?? []} onChange={handleLabelsChange} objectId={element.object_id} spaceId={homeObject?.activity_space_id ?? null} />
+              }
+            >
+              {(element.labels?.length ?? 0) === 0 ? (
+                <div className="px-2 h-8 flex items-center text-[13px] text-muted-foreground">{t('No labels')}</div>
+              ) : (
+                <div className="px-2 py-1.5">
+                  <LabelEditor labels={element.labels ?? []} spaceId={homeObject?.activity_space_id ?? null} />
+                </div>
+              )}
+            </RailCard>
+
+            {/* Activity — moved off the main column. Lives in the rail
+                as its own island so the body stays focused on title /
+                description / sub-elements / comments. */}
+            {layout !== 'reader' && <RailCard title={t('History')} padded>
+              <ActivityFeed entries={activityLog} compact />
+            </RailCard>}
+            {/* The standalone "Objects" island was folded into the top of the
+                Properties island (membership reads as the first property). */}
+        </>} head={
+          /* Title & description. An Element's page opens on its title: no icon above it. */
+          <div>
+            <div className="mb-3">
+              <PageTitleField value={title} onChange={setTitle} onCommit={() => { void handleTitleSave(); }}
+                label={t('Element title')} placeholder={t('Element title')} />
+            </div>
+            <ApprovalRequestBanner element={element} onRefresh={onRefresh} />
+            {layout === 'reader' && <div className="mb-5 flex flex-wrap items-center gap-2">
+              {/* Status as a chip, in the Label chips' own form. */}
+              <StatusPicker element={element} onChanged={handleStatusChange} trigger={
+                <button type="button" className={TITLE_CHIP}><ElementStatusMark status={element.status} statusId={element.status_id} progress={getElementProgress(element, customColumns)} size={12} />{statusName(element)}</button>
+              } />
+            </div>}
+            {/* Read and edited in one place: the Markdown is shown formatted and
+                typed into as it is shown, so a click never swaps it for its
+                source. Saved as Markdown when the editor is left. */}
+            {offeredDraft && (
+              <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+                <span className="mr-auto text-[13px]">{t(offeredDraft.description !== undefined
+                  ? 'This Element has a description that was not saved.'
+                  : 'This Element has a title that was not saved.')}{offeredDraft.changedSince && ` ${t('It has been changed since. Saving yours replaces that change.')}`}</span>
+                {offeredDraft.changedSince && (
+                  <div className={`w-full max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background px-2 py-1.5 ${FONT.sm}`}>
+                    {offeredDraft.title !== undefined && <p className="font-medium">{offeredDraft.title}</p>}
+                    {offeredDraft.description !== undefined && <p>{offeredDraft.description}</p>}
+                  </div>
+                )}
+                <Button variant="primary" size="sm" onClick={restoreUnsaved}>{t('Restore and save')}</Button>
+                <Button variant="ghost" size="sm" onClick={() => forgetUnsaved()}>{t('Discard')}</Button>
+              </div>
+            )}
+            <DescriptionEditor key={element.id} value={restoredDescription ?? element.description ?? ''}
+              placeholder={t('Describe this Element…')}
+              onChange={setDescription}
+              onSave={(next) => handleDescriptionSave(next)} />
+          </div>
+        } actions={<>
+          {/* One row under the description, as Linear keeps a single line
+              under an issue: reactions, attaching a file, the "…" of other
+              attachments and (once on) the approval state, as quiet icons.
+              Dependencies and turning approval on are in the Element's "…"
+              menu. Below, each section takes the full width with its own
+              heading — attached files, Sub-elements (always), then
+              Dependencies — so the read order is the breakdown → what it
+              waits on. */}
+          <PageActionRow reactions={reactions} userId={user?.id ?? null} onReact={(e) => void handleEmojiPick(e)}
+            filesOf={{ kind: 'element', id: element.id }}
+            attachmentActions={(f) => (canImport(f.name) ? <FileImportActions file={f} /> : undefined)}
+            moreItems={<AddRelatedMenuItems subject={{ kind: 'element', id: element.id }} />}
+            // Approval — turned on from the "…" menu; once on, its state
+            // icon here opens the panel to record a decision.
+            trailing={<ElementApprovalMenu element={element} onRefresh={onRefresh} openSignal={approvalSignal} />}>
+            {/* Sub-elements — Elements under this one, each with its own page. */}
+            <SubElementsSection element={element} onOpen={(id) => onOpenElement?.(id)} onAdded={(title) => log('subelement', `Added sub-element “${title}”`)} />
+          </PageActionRow>
+        </>}>
+          <ArtifactsSection subject={{ kind: 'element', id: element.id }} canAdd withFiles={false} />
+
+          <CodeChangesSection elementId={element.id} />
+
+          <ClaudeCodeStatus element={element} scope={claudeScope} />
+
+          <AgentRunPanel
+            agent={agent}
+            onRunAgain={() => void agent.start({ workerId: rerunWorkerId(agent.run?.worker_id), triggeredFrom: 'detail' })}
+          />
+          {checkInOpen && <CheckInDialog element={element} onClose={() => setCheckInOpen(false)}
+            onSaved={() => { setCheckInOpen(false); onRefresh?.(); }} />}
+
+          {/* Linked Note — embedded inline once chosen. */}
+          {element.note_id && (
+            <LinkedNoteEmbed
+              noteId={element.note_id}
+              onUnlink={handleUnlinkNote}
+            />
+          )}
+
+          {/* Linked Elements */}
+          {(edges.incoming.length > 0 || edges.outgoing.length > 0) && (
+            <PageSection title={t('Linked Elements')}>
+              <div>
+                {edges.outgoing.map(edge => (
+                  <div key={edge.id} className="flex h-8 items-center gap-2.5 px-2 text-[13px]">
+                    <Link2 size={14} className="shrink-0 text-muted-foreground" />
+                    <span className="truncate font-medium text-foreground">{edge.related_element?.title || t('Unknown')}</span>
+                    <span className="shrink-0 text-[12px] text-muted-foreground">{edge.edge_type.replace('_', ' ')}</span>
+                  </div>
+                ))}
+                {edges.incoming.map(edge => (
+                  <div key={edge.id} className="flex h-8 items-center gap-2.5 px-2 text-[13px]">
+                    <Link2 size={14} className="shrink-0 text-muted-foreground" />
+                    <span className="truncate font-medium text-foreground">{edge.related_element?.title || t('Unknown')}</span>
+                    <span className="shrink-0 text-[12px] text-muted-foreground">{t('{relation} this', { relation: edge.edge_type.replace('_', ' ') })}</span>
+                  </div>
+                ))}
+              </div>
+            </PageSection>
+          )}
+
+          {layout === 'reader' && <section className="space-y-3" aria-label={t('History')}>
+            <h2 className={`${FONT.lg} text-foreground`}>{t('History')}</h2>
+            <ActivityFeed entries={activityLog} compact />
+          </section>}
+
+          {/* The reader keeps changes next to their discussion. */}
+          <div>
+            {/* Comments and shared updates are one thread: a plain comment
+                sends with the button, an update from its ▾. */}
+            <div className="mb-4 flex items-center gap-2">
+              <h2 className={`${FONT.lg} text-foreground`}>{t('Updates')}</h2>
+            </div>
+            <ElementCommentsPanel
+              key={`comments-${element.id}`}
+              sendOptions={[{ label: t('Share an update'), onSelect: () => setCheckInOpen(true) }]}
+              refreshKey={agent.run ? `${agent.run.id}:${agent.run.status}:${agent.run.step_count}` : null}
+              elementId={element.id}
+              workers={allWorkers}
+              focusCommentId={focusCommentId}
+              waitingOnAnswer={element.status === 'blocked'}
+              notHandedMessage={claudeCodeBlockMessage(claudeScope, t)}
+              onAskAgent={async ({ prompt, commentId, workerId }) => {
+                // Named, else the AI that last worked it, else the assigned one.
+                const id = workerId ?? rerunWorkerId(agent.run?.worker_id);
+                // An AI that works in Claude Code is not run here: the Element
+                // is handed to it, and it reads the comment when it picks it up.
+                const worker = aiWorkers.find((w) => w.id === id);
+                if (worker && runsInClaudeCode(worker.ai_config)) {
+                  // Only hand over what the dispatcher will take; otherwise say why.
+                  if (claudeScope.loading || claudeScope.block) return 'not-handed';
+                  try {
+                    // The dispatcher starts Elements a Claude Code Worker is assigned to.
+                    if (!(element.assignees ?? []).some((a) => a.worker?.id === worker.id)) {
+                      await addElementAssignee({ element_id: element.id, worker_id: worker.id, role: 'assignee', worker });
+                    }
+                    await updateElement(element.id, { labels: handOverLabels(element.labels), status: element.status === 'in_progress' ? 'in_progress' : 'todo' });
+                    onRefresh?.();
+                    return 'handed';
+                  } catch {
+                    return 'failed';
+                  }
+                }
+                return agent.start({ mode: 'reply', prompt, replyTo: commentId, workerId: id, triggeredFrom: 'comment' });
+              }}
+            />
+          </div>
+
+          {/* Bottom spacer */}
+          <div className="h-8" />
+        </DetailPage>
+      </div>
+
+    </div>
+  );
+}
+
+// ============================================
+// Type picker — the Element's required `type`.
+// Lists the Space's types; lets the user add a new one inline.
+// ============================================
+function TypePicker({
+  value, options, onSelect, onCreate,
+}: {
+  value: string | null;
+  options: string[];
+  onSelect: (type: string | null) => void;
+  onCreate: (name: string) => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const typeIcons = useTypeIcons('element');
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const query = draft.trim();
+  // Element types display with an uppercase first letter.
+  const normalized = query ? query.charAt(0).toUpperCase() + query.slice(1) : '';
+  const filtered = options.filter((o) => o.toLowerCase().includes(query.toLowerCase()));
+  const canCreate = query.length > 0 && !options.some((o) => o.toLowerCase() === query.toLowerCase());
+
+  const pick = (type: string | null) => {
+    onSelect(type);
+    setOpen(false);
+    setDraft('');
+  };
+  const create = async () => {
+    if (!normalized || busy) return;
+    setBusy(true);
+    try {
+      await onCreate(normalized);
+      onSelect(normalized);
+      setOpen(false);
+      setDraft('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setDraft(''); }}>
+      <PopoverTrigger asChild>
+        <button className="w-full">
+          <RailRow
+            name={t('Type')}
+            icon={<ElementTypeIcon size={14} />}
+            label={value ?? t('Set type')}
+            placeholder={!value}
+            dense
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-56 p-1.5">
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) create(); }}
+          placeholder={t('Search or add type…')}
+          className="w-full px-2 py-1.5 mb-1 text-[13px] bg-muted/50 rounded-md placeholder:text-muted-foreground/70 border-none"
+          autoFocus
+        />
+        <div className="max-h-52 overflow-y-auto">
+          {filtered.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => pick(opt)}
+              className="w-full flex items-center gap-2 px-2 py-1.5 text-[13px] text-foreground/90 rounded-md hover:bg-muted/40 text-left transition-colors"
+            >
+              <TypeMark type={opt} icons={typeIcons} size={14} />
+              <span className="flex-1 truncate">{opt}</span>
+              {value === opt && <MenuCheck />}
+            </button>
+          ))}
+          {canCreate && (
+            <button
+              type="button"
+              onClick={create}
+              disabled={busy}
+              className="w-full flex items-center gap-2 px-2 py-1.5 text-[13px] text-foreground/90 rounded-md hover:bg-muted/40 text-left transition-colors disabled:opacity-50"
+            >
+              <Plus className="size-3.5 text-muted-foreground shrink-0" />
+              <span className="truncate">{t('Add “{name}”', { name: normalized })}</span>
+            </button>
+          )}
+          {filtered.length === 0 && !canCreate && (
+            <div className="px-2 py-2 text-[12px] text-muted-foreground text-center">
+              {options.length === 0 ? t('Type a name to add the first one') : t('No match')}
+            </div>
+          )}
+        </div>
+        {value && (
+          <>
+            <div className="h-px bg-border my-1" />
+            <button
+              type="button"
+              onClick={() => pick(null)}
+              className="w-full px-2 py-1.5 text-[12px] text-muted-foreground rounded-md hover:bg-muted/40 text-left transition-colors"
+            >
+              {t('Clear type')}
+            </button>
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// ============================================
+// Label editor — free-form string labels on an Element.
+// Chips with remove + a free-text input to add.
+// ============================================
+function LabelEditor({
+  labels, spaceId,
+}: {
+  labels: string[];
+  /** The Space the Element is of, whose colours its labels wear. */
+  spaceId: string | null;
+}) {
+  useLabelColors(); // re-render when a colour is picked
+  if (labels.length === 0) return null;
+  return (
+    // -ml-[5px] aligns the chip's Tag mark centre with the Properties
+    // icon column above (the chip's own px-2 pushes the icon right by
+    // 5px otherwise).
+    <div className="flex flex-wrap gap-1 -ml-[5px]">
+      {labels.map((label) => (
+        <EditableLabelChip key={label} label={label} spaceId={spaceId} />
+      ))}
+    </div>
+  );
+}
+
+// A label chip whose coloured Tag mark opens a colour picker
+// ("Pick a color for label"). Colours are the Space's; who may not change
+// them sees the mark alone.
+function EditableLabelChip({ label, spaceId: of }: { label: string; spaceId: string | null }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const { spaceId, canEdit } = useSpaceSettings(of);
+  const pick = async (colorKey: string) => {
+    setOpen(false);
+    if (!spaceId) return;
+    const previous = labelColorKey(label, spaceId);
+    setLabelColorLocal(spaceId, label, colorKey); // optimistic
+    try {
+      await setSpaceLabelColor(spaceId, label, colorKey);
+    } catch (e) {
+      if (previous) setLabelColorLocal(spaceId, label, previous);
+      noticeElementSaveFailed(e);
+    }
+  };
+  const mark = <Tag size={10} style={{ color: labelColor(label, spaceId) }} />;
+  return (
+    <span
+      className="inline-flex items-center gap-1 shrink-0 max-w-[140px] px-2 py-0.5 rounded-full text-[11px] font-medium text-foreground/90 bg-muted/60 ring-1 ring-border/60"
+      title={label}
+    >
+      {!canEdit ? <span className="shrink-0 inline-flex items-center justify-center">{mark}</span> : (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button type="button" aria-label={t('Label color')} className="shrink-0 inline-flex items-center justify-center rounded hover:bg-muted/40 transition-colors">
+            {mark}
+          </button>
+        </PopoverTrigger>
+        <MenuShell align="start">
+          <LabelPaletteRows selected={labelColorKey(label, spaceId) ?? null} onPick={pick} />
+        </MenuShell>
+      </Popover>
+      )}
+      <span className="truncate">{label}</span>
+    </span>
+  );
+}
+
+// "+" button at the right of the Label row — opens a Linear-style picker. It
+// suggests every label the Object's Elements already carry plus every label
+// the Space holds a colour for (toggle to assign / unassign), and lets you
+// create a new one. A label's colour is the Space's (Settings › Labels); who
+// may not change that creates the label without picking one.
+function LabelAddButton({
+  labels, onChange, objectId, spaceId: of,
+}: {
+  labels: string[];
+  onChange: (labels: string[]) => void;
+  objectId?: string | null;
+  spaceId: string | null;
+}) {
+  const { t } = useI18n();
+  const { spaceId, canEdit } = useSpaceSettings(of);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [pool, setPool] = useState<string[]>([]);
+  // Two-step create: name → colour. `pending` holds the new label's name
+  // between the two steps; when null the popover shows the filter/assign list.
+  const [pending, setPending] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !objectId) return;
+    fetchObjectLabels(objectId).then(setPool).catch(console.error);
+  }, [open, objectId]);
+
+  // Settings › Labels can create a label before any Element carries it; it has
+  // to be pickable from here or that creation is moot. Re-renders when the
+  // Space's catalogue changes.
+  useLabelColors();
+  const candidates = [...pool];
+  for (const name of spaceLabelNames(spaceId)) {
+    if (!candidates.some((l) => l.toLowerCase() === name.toLowerCase())) candidates.push(name);
+  }
+  candidates.sort((a, b) => a.localeCompare(b));
+
+  const q = draft.trim().toLowerCase();
+  const isAssigned = (l: string) => labels.some((x) => x.toLowerCase() === l.toLowerCase());
+  const suggestions = candidates.filter((l) => !q || l.toLowerCase().includes(q));
+  const exactExists =
+    candidates.some((l) => l.toLowerCase() === q) || labels.some((l) => l.toLowerCase() === q);
+
+  const reset = () => { setDraft(''); setPending(null); };
+
+  const toggle = (label: string) => {
+    if (isAssigned(label)) onChange(labels.filter((l) => l.toLowerCase() !== label.toLowerCase()));
+    else onChange([...labels, label]);
+  };
+
+  const assignNew = (name: string) => {
+    if (!isAssigned(name)) onChange([...labels, name]);
+    setPool((p) => (p.some((l) => l.toLowerCase() === name.toLowerCase()) ? p : [...p, name]));
+    reset();
+  };
+
+  // Step 2 — colour chosen: assign the label + keep its colour in the
+  // Space, then return to the list.
+  const commitColor = (colorKey: string) => {
+    if (!pending) return;
+    const name = pending;
+    if (spaceId) {
+      const previous = labelColorKey(name, spaceId);
+      setLabelColorLocal(spaceId, name, colorKey); // optimistic
+      setSpaceLabelColor(spaceId, name, colorKey).catch((e) => {
+        if (previous) setLabelColorLocal(spaceId, name, previous);
+        noticeElementSaveFailed(e);
+      });
+    }
+    assignNew(name);
+  };
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={t('Add label')}
+          className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-md text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground transition-colors"
+        >
+          <Plus size={14} strokeWidth={2.5} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-60 p-1.5">
+        {pending ? (
+          // ── Step 2: pick a colour ──────────────────────────────
+          <>
+            <div className="flex items-center gap-1.5 px-1 pb-1.5 mb-1 border-b border-border/60">
+              <button
+                type="button"
+                onClick={() => setPending(null)}
+                className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-md text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground"
+                aria-label={t('Back')}
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <span className="text-[12px] text-muted-foreground truncate">
+                {t('Pick a colour')} · <span className="text-foreground/80">{pending}</span>
+              </span>
+            </div>
+            <div className="max-h-56 overflow-auto">
+              <LabelPaletteRows onPick={commitColor} />
+            </div>
+          </>
+        ) : (
+          // ── Step 1: filter / assign existing, or create ──────────
+          <>
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={t('Add labels…')}
+              className="w-full px-2 py-1 text-[13px] bg-muted/40 rounded-md placeholder:text-muted-foreground/70 border-none"
+              autoFocus
+            />
+            <div className="mt-1 max-h-56 overflow-auto">
+              {suggestions.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => toggle(l)}
+                  className="w-full flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/40 text-[13px] text-left"
+                >
+                  <Tag size={12} className="shrink-0" style={{ color: labelColor(l, spaceId) }} />
+                  <span className="truncate flex-1">{l}</span>
+                  {isAssigned(l) && <MenuCheck />}
+                </button>
+              ))}
+              {q && !exactExists && (
+                <button
+                  type="button"
+                  onClick={() => (canEdit ? setPending(draft.trim()) : assignNew(draft.trim()))}
+                  className="w-full flex items-center gap-2 px-2 py-1 rounded-md hover:bg-muted/40 text-[13px] text-left text-muted-foreground"
+                >
+                  <Plus size={12} className="shrink-0" />
+                  <span className="truncate flex-1">{t('Create new label')}</span>
+                  <span className="text-foreground/70 truncate">“{draft.trim()}”</span>
+                </button>
+              )}
+              {suggestions.length === 0 && !q && (
+                <div className="px-2 py-1.5 text-[12px] text-muted-foreground/70">{t('No labels yet')}</div>
+              )}
+            </div>
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+

@@ -3,7 +3,7 @@
 // nests them), each with the Objects it holds — and then every Object no
 // Portfolio holds. An Object may sit in several Portfolios and shows in each.
 
-import { buildInitiativeTree, type InitiativeMember, type InitiativeNode } from '@/ActivitySpace/work/strategy/initiative/initiativeTree';
+import { buildInitiativeTree, type InitiativeMember, type InitiativeNode } from '@/ActivitySpace/work/portfolio/initiativeTree';
 
 export interface TreeObject { id: string; name: string; activity_space_id?: string | null; order_index?: number | null }
 export interface TreePortfolio extends InitiativeMember { vision_id?: string | null }

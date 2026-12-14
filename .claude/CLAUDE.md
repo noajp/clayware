@@ -62,7 +62,7 @@ cd web && npm run dispatch   # Element を Claude Code に渡す常駐（claywar
 `web/src/` の下：
 
 - `Frame/` 外枠（ModeRail・サイドバー・CommandPalette・MainContent・`viewRegistry.ts`）
-- `ActivitySpace/` 画面。Space の三つの分類ごとに1フォルダ：`action/`（`inbox`）、`work/`（`strategy` `execution` `artifacts` `table` `people` `profile`）、`sustainment/`。Agent の会話の画面は `AIP/ai/` に置く
+- `ActivitySpace/` 画面。Space の三つの分類ごとに1フォルダ：`action/`（`inbox`）、`work/`（Vision → Portfolio → Object → Element の順に `vision` `portfolio` `object` `element`、それらが共通に使う `shared`、ほかに `artifacts` `table` `people` `profile`）、`sustainment/`。Agent の会話の画面は `AIP/ai/` に置く
 - `AIP/` AI の部品（`harness` `connectors` `ai`）
 - `Function/` 画面を支える仕組みと、画面をまたぐモデル（`widget` `property` `settings` `space` `shared` など）
 - `hooks/` Supabase の読み書きはすべてここ

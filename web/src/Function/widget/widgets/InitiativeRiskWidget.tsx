@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { InitiativeRiskView } from '@/ActivitySpace/work/strategy/initiative/InitiativeRisk';
+import { InitiativeRiskView } from '@/ActivitySpace/work/portfolio/InitiativeRisk';
 import { useInitiativeRisk } from '@/hooks/useInitiativeRisk';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
@@ -14,7 +14,7 @@ import { WidgetHeaderAction, useWidgetMeta } from '../WidgetFrame';
 import type { WidgetHost } from '../types';
 import { displayIdOf } from '@/Function/shared/element/displayId';
 
-const ElementDetailView = dynamic(() => import('@/ActivitySpace/work/execution/element/ElementDetailView').then((m) => m.ElementDetailView), {
+const ElementDetailView = dynamic(() => import('@/ActivitySpace/work/element/ElementDetailView').then((m) => m.ElementDetailView), {
   loading: () => <p className="p-4 text-[13px] leading-5 text-muted-foreground">{translate('Loading Element…')}</p>,
 });
 

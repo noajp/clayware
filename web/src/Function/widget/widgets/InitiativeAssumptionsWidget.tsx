@@ -1,7 +1,7 @@
 'use client';
 
-import { InitiativeAssumptions } from '@/ActivitySpace/work/strategy/initiative/InitiativeAssumptions';
-import { useInitiativeIntentContext } from '@/ActivitySpace/work/strategy/initiative/InitiativeIntent';
+import { InitiativeAssumptions } from '@/ActivitySpace/work/portfolio/InitiativeAssumptions';
+import { useInitiativeIntentContext } from '@/ActivitySpace/work/portfolio/InitiativeIntent';
 import type { WidgetHost } from '../types';
 
 /** Assumptions — one of the Portfolio's hand-written Intent sections. Reads through

@@ -70,7 +70,7 @@ function varsIn(value: string): string[] {
 /** Files that converged onto the shared tables in this Element. */
 const CONVERGED = [
   'Function/shared/ElementProgressMark.tsx',
-  'ActivitySpace/work/execution/object/timeline/GanttView.tsx',
+  'ActivitySpace/work/object/timeline/GanttView.tsx',
   'Function/widget/widgets/KpiCardsWidget.tsx',
   'hooks/useDashboardData.ts',
 ];

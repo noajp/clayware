@@ -6,7 +6,7 @@ import { MainIsland, type IslandCrumb } from '@/Function/shared/MainIsland';
 import { unitPath } from '@/Function/team/orgUnits';
 import { useOrgUnits } from '@/hooks/orgUnitData';
 import { useTeamRoster } from '@/hooks/useTeamRoster';
-import { ElementDrilldown } from '@/ActivitySpace/work/execution/element/ElementDrilldown';
+import { ElementDrilldown } from '@/ActivitySpace/work/element/ElementDrilldown';
 import { ResourceView } from '@/ActivitySpace/work/people/workload/ResourceView';
 import type { NavigationState } from '@/types/navigation';
 import { PersonProfile } from './TeamView';

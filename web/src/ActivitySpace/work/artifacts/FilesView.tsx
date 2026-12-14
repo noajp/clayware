@@ -18,7 +18,7 @@ import { appDialog } from '@/Function/shared/appDialogStore';
 import { useQuickCreateCard } from '@/Function/shared/QuickCreatePopup';
 import { useWorkers } from '@/hooks/teamData';
 import type { NavigationState } from '@/types/navigation';
-import { FileImportActions, canImport } from '@/ActivitySpace/work/execution/element/FileImportActions';
+import { FileImportActions, canImport } from '@/ActivitySpace/work/element/FileImportActions';
 import { useTrashFile } from './useTrashFile';
 import { ArtifactRowName, ArtifactRowUpdated, artifactRowClass } from './ArtifactRow';
 import { useFolderActions, useFolders, type Folder } from '@/hooks/folderData';

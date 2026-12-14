@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ElementWithDetails, Worker } from '@/types/database';
-import { compareDecisionLab, type DecisionLabInput } from '@/ActivitySpace/work/strategy/initiative/decisionLabModel';
-import { decisionLabRecord } from '@/ActivitySpace/work/strategy/initiative/decisionLabRecord';
+import { compareDecisionLab, type DecisionLabInput } from '@/ActivitySpace/work/portfolio/decisionLabModel';
+import { decisionLabRecord } from '@/ActivitySpace/work/portfolio/decisionLabRecord';
 
 function element(id: string, extra: Partial<ElementWithDetails> = {}): ElementWithDetails {
   return {

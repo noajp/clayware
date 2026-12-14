@@ -33,7 +33,7 @@ export const COLOR_ALLOWLIST = [
   // tool's swatch picker) — kept in their own file, not a blanket exemption
   // for the whole 600+ line component, so the linter still watches
   // everything else in it.
-  'src/ActivitySpace/work/execution/element/custom/customColorScheme.ts',
+  'src/ActivitySpace/work/element/custom/customColorScheme.ts',
   // Slides' looks: the palettes slides are drawn in (content, not the app's
   // chrome), their custom-look defaults, and the PPTX theme written on export.
   'src/ActivitySpace/work/artifacts/slides/kata/theme/looks.ts',

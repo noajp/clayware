@@ -5,7 +5,7 @@ import {
   decisionLabFingerprint,
   simulateDecisionLab,
   type DecisionLabInput,
-} from '@/ActivitySpace/work/strategy/initiative/decisionLabModel';
+} from '@/ActivitySpace/work/portfolio/decisionLabModel';
 
 const TODAY = '2026-09-07'; // Monday
 

@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/Function/i18n/I18nProvider';
-import { ElementCard } from '@/ActivitySpace/work/execution/element/board/ElementCard';
+import { ElementCard } from '@/ActivitySpace/work/element/board/ElementCard';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 
 const startRun = vi.hoisted(() => vi.fn(async () => 'started'));
