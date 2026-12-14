@@ -314,7 +314,6 @@ export interface AttachmentSearchRow {
   element_id: string | null;
   object_id: string | null;
   portfolio_id: string | null;
-  portfolio_id?: string | null;
   deal_id?: string | null;
   company_id?: string | null;
   folder_id: string | null;
@@ -326,7 +325,7 @@ export interface AttachmentSearchRow {
   element_display_id?: string | null;
 }
 
-export type SearchHostKind = FileOwnerKind | "portfolio" | "deal" | "company";
+export type SearchHostKind = FileOwnerKind | "deal" | "company";
 
 /** Pure. The host a search hit hangs on: whichever owner column the row
  *  sets. An Element host also carries its display_id — the quotable name
@@ -336,7 +335,6 @@ export function searchHostOf(row: AttachmentSearchRow): { kind: SearchHostKind; 
     : row.object_id ? "object"
     : row.portfolio_id ? "strategy"
     : row.folder_id ? "folder"
-    : row.portfolio_id ? "portfolio"
     : row.deal_id ? "deal"
     : row.company_id ? "company"
     : null;
