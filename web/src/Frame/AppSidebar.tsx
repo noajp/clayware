@@ -2,11 +2,11 @@
 
 import { FollowSection } from '@/Frame/sidebar/FollowSection';
 import { ActivityList, ArchivedObjects } from '@/Frame/sidebar/ActivityList';
-import { useStrategies } from '@/hooks/strategyData';
+import { usePortfolios } from '@/hooks/portfolioData';
 import { requestElementDetail, requestObjectPage } from '@/Function/shared/element/elementDetailRequest';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 
-import { NavStrategyIcon, NavVisionIcon } from './sidebar/NavIcons';
+import { NavPortfolioIcon, NavVisionIcon } from './sidebar/NavIcons';
 import { TeamList } from './sidebar/TeamList';
 import { SidebarTitle } from '@/Function/shared/SidebarRow';
 import { NoteList } from '@/Frame/sidebar/NoteList';
@@ -122,7 +122,7 @@ export function AppSidebar({
   // in the tree stays dark; once that screen is left, the pick is forgotten.
   const [followPick, setFollowPick] = useState<{ kind: 'strategy' | 'object' | 'element'; id: string } | null>(null);
   const followPickOpen = !!followPick && (followPick.kind === 'strategy'
-    ? activeView === 'strategy' && navigation.strategyId === followPick.id
+    ? activeView === 'portfolio' && navigation.portfolioId === followPick.id
     : activeView === 'objects' && navigation.objectId === followPick.id);
   if (followPick && !followPickOpen) setFollowPick(null);
   // Slides makes nothing until the Space's decks are loaded; the load would replace it.
@@ -134,7 +134,7 @@ export function AppSidebar({
       notebook: 'Add Notebook', tables: 'Add Table', slides: 'Create new',
       workspace: 'Create new',
     } as Partial<Record<RailMode, string>>)[railMode ?? 'workspace'];
-  const { data: allStrategies } = useStrategies();
+  const { data: allPortfolios } = usePortfolios();
   const openCreateMenu = () => {
     if (railMode === 'tables') { openCreate('table'); return; }
     if (railMode === 'notebook') { openCreate('notebook'); return; }
@@ -287,10 +287,10 @@ export function AppSidebar({
           <FollowSection kinds={['vision', 'strategy', 'object', 'element']}
             activeId={followPickOpen ? followPick!.id : null} onOpen={(f) => {
             // A Vision has its own row below; that one lights.
-            if (f.kind === 'vision') { onOpen('vision', { visionId: f.id, strategyId: null }); return; }
+            if (f.kind === 'vision') { onOpen('vision', { visionId: f.id, portfolioId: null }); return; }
             if (f.kind !== 'element') setFollowPick({ kind: f.kind, id: f.id });
             if (f.kind === 'strategy') {
-              onOpen('strategy', { strategyId: f.id, visionId: allStrategies.find((st) => st.id === f.id)?.vision_id ?? null });
+              onOpen('portfolio', { portfolioId: f.id, visionId: allPortfolios.find((st) => st.id === f.id)?.vision_id ?? null });
               return;
             }
             if (f.kind === 'element' && !f.objectId) { if (onOpenItem) onOpenItem('element', { elementId: f.id }); else onOpen('element', { elementId: f.id }); return; }
@@ -302,11 +302,11 @@ export function AppSidebar({
           {/* Your Work: each Vision by name, with its Portfolio, Objects
               and Elements lists under it. */}
           <ActivityList activeView={followPickOpen ? '' : activeView} visionId={navigation.visionId ?? null}
-            onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, strategyId: null }); }}
+            onOpenVision={(id) => { setFollowPick(null); onOpen('vision', { visionId: id, portfolioId: null }); }}
             onOpenList={(view, visionId) => { setFollowPick(null); onOpen(view, { visionId }); }}
             onCreateVision={() => openCreate('vision')} />
           <ArchivedObjects openObjectId={activeView === 'objects' ? navigation.objectId ?? null : null}
-            onOpenObject={(id) => { setFollowPick(null); requestObjectPage(); onOpen('objects', { objectId: id, strategyId: null }); }} />
+            onOpenObject={(id) => { setFollowPick(null); requestObjectPage(); onOpen('objects', { objectId: id, portfolioId: null }); }} />
           </>}
 
           </>
@@ -366,9 +366,9 @@ export function AppSidebar({
                   onClick={() => { setCreateMenuOpen(false); openCreate('vision'); }}
                 />
                 <CreateMenuItem
-                  icon={<NavStrategyIcon size={16} />}
+                  icon={<NavPortfolioIcon size={16} />}
                   label={t('Portfolio')}
-                  onClick={() => { setCreateMenuOpen(false); onNavigate({ strategyCreate: true }); }}
+                  onClick={() => { setCreateMenuOpen(false); onNavigate({ portfolioCreate: true }); }}
                 />
                 <CreateMenuItem
                   icon={<ObjectIcon size={16} />}

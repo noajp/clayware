@@ -90,9 +90,9 @@ describe('one page per nav row', () => {
   });
 
   it('Portfolio holds its risk thresholds', () => {
-    act(() => setActiveSettingsSection('strategy'));
+    act(() => setActiveSettingsSection('portfolio'));
     const view = renderPage();
-    expect(shown(view.container)).toEqual(['strategy']);
+    expect(shown(view.container)).toEqual(['portfolio']);
     expect(screen.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeTruthy();
     expect(screen.getByText('SLA panel')).toBeTruthy();
   });

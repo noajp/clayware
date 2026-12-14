@@ -102,7 +102,7 @@ const EMPTY_LABEL: Record<Dimension, string> = {
 export interface DimensionContext {
   objectNames?: Map<string, string>;
   /** Object id → the Portfolios it feeds. */
-  initiativesByObject?: Map<string, { id: string; name: string }[]>;
+  portfoliosByObject?: Map<string, { id: string; name: string }[]>;
 }
 
 export interface DimensionBucket {
@@ -184,7 +184,7 @@ export function bucketsOf(
       // An Element reaches a Portfolio through its Object, so an Object in two
       // Portfolios puts its Elements in both — the same shape as two assignees.
       const owning = element.object_id
-        ? ctx.initiativesByObject?.get(element.object_id) ?? []
+        ? ctx.portfoliosByObject?.get(element.object_id) ?? []
         : [];
       if (owning.length === 0) return empty(dimension);
       return owning.map((c) => ({ id: c.id, label: c.name, color: null }));

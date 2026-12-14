@@ -2,9 +2,9 @@
 
 import { useCallback, useMemo } from 'react';
 import { useSpaceRole } from '@/Function/space/data';
-import { canEditInitiative, managesInitiative, type PortfolioReach } from '@/Function/strategy/initiativeAccess';
-import { useStrategies } from '@/hooks/strategyData';
-import { useMyStrategyRoles } from '@/hooks/useMyMemberships';
+import { canEditPortfolio, managesPortfolio, type PortfolioReach } from '@/Function/portfolio/portfolioAccess';
+import { usePortfolios } from '@/hooks/portfolioData';
+import { useMyPortfolioRoles } from '@/hooks/useMyMemberships';
 import { useMyVisionRoles } from '@/hooks/visionData';
 import { useCurrentUserId } from '@/providers/authContext';
 
@@ -21,24 +21,24 @@ interface PortfolioRef {
 export function usePortfolioAccess(spaceId: string | null | undefined) {
   const userId = useCurrentUserId();
   const ownsItsSpace = useSpaceRole(spaceId ?? null) === 'owner';
-  const { data: roles } = useMyStrategyRoles(userId);
+  const { data: roles } = useMyPortfolioRoles(userId);
   const visionRoles = useMyVisionRoles();
   const reach = useCallback((p: PortfolioRef): PortfolioReach => ({
     role: roles?.get(p.id) ?? null,
     visionRole: p.vision_id ? visionRoles.get(p.vision_id) ?? null : null,
   }), [roles, visionRoles]);
   return useMemo(() => ({
-    canEdit: (p: PortfolioRef) => canEditInitiative(userId, p.created_by, ownsItsSpace, reach(p)),
-    manages: (p: PortfolioRef) => managesInitiative(userId, ownsItsSpace, reach(p)),
-    canDelete: (p: PortfolioRef) => (!!userId && p.created_by === userId) || managesInitiative(userId, ownsItsSpace, reach(p)),
+    canEdit: (p: PortfolioRef) => canEditPortfolio(userId, p.created_by, ownsItsSpace, reach(p)),
+    manages: (p: PortfolioRef) => managesPortfolio(userId, ownsItsSpace, reach(p)),
+    canDelete: (p: PortfolioRef) => (!!userId && p.created_by === userId) || managesPortfolio(userId, ownsItsSpace, reach(p)),
   }), [userId, ownsItsSpace, reach]);
 }
 
 /** The Portfolios one is nested in, nearest first, each once. */
 export function usePortfolioAncestors(parentIds: readonly string[]): { id: string; name: string }[] {
-  const { data: strategies } = useStrategies();
+  const { data: portfolios } = usePortfolios();
   return useMemo(() => {
-    const byId = new Map(strategies.map((s) => [s.id, s]));
+    const byId = new Map(portfolios.map((s) => [s.id, s]));
     const out: { id: string; name: string }[] = [];
     const seen = new Set<string>();
     for (let level = [...parentIds]; level.length;) {
@@ -53,5 +53,5 @@ export function usePortfolioAncestors(parentIds: readonly string[]): { id: strin
       level = next;
     }
     return out;
-  }, [strategies, parentIds]);
+  }, [portfolios, parentIds]);
 }

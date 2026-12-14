@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { visionsOfSpace } from '@/Function/strategy/visionOrder';
+import { visionsOfSpace } from '@/Function/portfolio/visionOrder';
 import type { Vision } from '@/types/database';
 
 const v = (id: string, space: string, order: number | null, created: string): Vision => ({

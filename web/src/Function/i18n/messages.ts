@@ -3,10 +3,10 @@ import { WORKLOAD_TRANSLATIONS } from '@/Function/i18n/workloadMessages';
 import { AUDIT_TRANSLATIONS } from '@/Function/i18n/auditMessages';
 import { PEOPLE_TRANSLATIONS } from '@/Function/i18n/peopleMessages';
 import { SURFACE_TRANSLATIONS } from './surfaceMessages';
-import { STRATEGY_BOARD_TRANSLATIONS } from './strategyBoardMessages';
+import { PORTFOLIO_BOARD_TRANSLATIONS } from './portfolioBoardMessages';
 import { SHARED_TRANSLATIONS } from './sharedMessages';
 import { WIDGET_TRANSLATIONS } from './widgetMessages';
-import { STRATEGY_TRANSLATIONS } from './strategyMessages';
+import { PORTFOLIO_TRANSLATIONS } from './portfolioMessages';
 import { EXECUTION_TRANSLATIONS } from './executionMessages';
 import { DOCUMENTS_TRANSLATIONS } from './documentsMessages';
 import { APP_TRANSLATIONS } from './appMessages';
@@ -1359,15 +1359,15 @@ Object.assign(ja, SURFACE_TRANSLATIONS.ja);
 Object.assign(ko, SURFACE_TRANSLATIONS.ko);
 Object.assign(fr, SURFACE_TRANSLATIONS.fr);
 Object.assign(es, SURFACE_TRANSLATIONS.es);
-Object.assign(ja, STRATEGY_BOARD_TRANSLATIONS.ja);
-Object.assign(ko, STRATEGY_BOARD_TRANSLATIONS.ko);
-Object.assign(fr, STRATEGY_BOARD_TRANSLATIONS.fr);
-Object.assign(es, STRATEGY_BOARD_TRANSLATIONS.es);
+Object.assign(ja, PORTFOLIO_BOARD_TRANSLATIONS.ja);
+Object.assign(ko, PORTFOLIO_BOARD_TRANSLATIONS.ko);
+Object.assign(fr, PORTFOLIO_BOARD_TRANSLATIONS.fr);
+Object.assign(es, PORTFOLIO_BOARD_TRANSLATIONS.es);
 
 // Each area's own strings: the shared parts, widget bodies, Portfolio,
 // Execution, Notebook/Table/Slides, the app shell and settings, the Design
 // widget.
-for (const area of [SHARED_TRANSLATIONS, WIDGET_TRANSLATIONS, STRATEGY_TRANSLATIONS, EXECUTION_TRANSLATIONS, DOCUMENTS_TRANSLATIONS, APP_TRANSLATIONS, DESIGN_TRANSLATIONS, CODE_REVIEW_TRANSLATIONS, PLAN_TRANSLATIONS, SUSTAINMENT_TRANSLATIONS]) {
+for (const area of [SHARED_TRANSLATIONS, WIDGET_TRANSLATIONS, PORTFOLIO_TRANSLATIONS, EXECUTION_TRANSLATIONS, DOCUMENTS_TRANSLATIONS, APP_TRANSLATIONS, DESIGN_TRANSLATIONS, CODE_REVIEW_TRANSLATIONS, PLAN_TRANSLATIONS, SUSTAINMENT_TRANSLATIONS]) {
   Object.assign(ja, area.ja);
   Object.assign(ko, area.ko);
   Object.assign(fr, area.fr);

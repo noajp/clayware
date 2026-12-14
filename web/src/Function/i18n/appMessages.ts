@@ -838,7 +838,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'This digest came from a heartbeat wake. Each item is decided on its own screen; the wake only speaks.': ['このダイジェストはハートビートの wake から来ました。各項目の判断はそれぞれの画面で行います。wake は発言するだけです。', '이 요약은 하트비트 기동에서 왔습니다. 각 항목의 판단은 각자의 화면에서 합니다. 기동은 말할 뿐입니다.', 'Ce récapitulatif vient d’un réveil du battement. Chaque élément se décide sur son propre écran ; le réveil ne fait que parler.', 'Este resumen viene de un despertar del latido. Cada elemento se decide en su propia pantalla; el despertar solo habla.'],
   'The wake’s record': ['wake の記録', '기동의 기록', 'L’enregistrement du réveil', 'El registro del despertar'],
   // The Automations list's note for a run stopped at an approval. (Its
-  // sibling strings live in strategyMessages.ts; this row sits here
+  // sibling strings live in portfolioMessages.ts; this row sits here
   // because that file was mid-sync when the string was added.)
   'The latest run stopped at an approval on its Element, as the approval mode specifies. It continues as soon as someone approves — under Free action, unattended runs go to the end.': ['最新の実行は、承認モードの仕様どおり Element 上の承認で止まっています。誰かが承認すれば続きが進みます — 自由行動モードでは、無人の実行は最後まで進みます。', '최신 실행은 승인 모드의 사양대로 Element의 승인에서 멈춰 있습니다. 누군가 승인하면 이어서 진행됩니다 — 자유 행동 모드에서는 무인 실행이 끝까지 진행됩니다.', 'La dernière exécution s’est arrêtée à une approbation sur son Element, comme le mode d’approbation le prévoit. Elle continue dès que quelqu’un approuve — en Action libre, les exécutions sans surveillance vont jusqu’au bout.', 'La última ejecución se detuvo en una aprobación en su Element, como especifica el modo de aprobación. Continúa en cuanto alguien aprueba — en Acción libre, las ejecuciones desatendidas llegan hasta el final.'],
   // One vocabulary for having / getting (Settings › AI).
@@ -1011,7 +1011,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'Stale': ['古くなっています', '오래되었습니다', 'Périmé', 'Obsoleto'],
   'No work delivers this measure yet.': ['この成功条件に紐づく仕事はまだありません。', '이 성공 조건에 연결된 작업이 아직 없습니다.', 'Aucun travail ne sert encore cette mesure.', 'Todavía no hay trabajo que atienda esta medida.'],
   // Memory (PR4): the Memory settings sections, Space and personal.
-  // These live here rather than in strategyMessages.ts, whose local
+  // These live here rather than in portfolioMessages.ts, whose local
   // copy lags remote main (#769 sync gap) — the #773/#774 precedent.
   'Memory': ['記憶', '기억', 'Mémoire', 'Memoria'],
   'What Clay keeps from finished work, and what it brings back when similar work comes. A memory is a record of what was learned — never an instruction, and always traceable to the work it came from.': ['Clay が終わった仕事から残すものと、似た仕事が来たときに持ち帰るもの。記憶は学んだことの記録であり、指示ではなく、由来の仕事までいつでもたどれます。', 'Clay가 끝난 작업에서 남기는 것과, 비슷한 작업이 오면 다시 가져오는 것. 기억은 배운 것의 기록이며 지시가 아니고, 유래한 작업까지 언제나 추적할 수 있습니다.', 'Ce que Clay garde du travail terminé, et ce qu’il rapporte quand un travail semblable revient. Un souvenir est le compte rendu de ce qui a été appris — jamais une instruction — et toujours rattaché au travail dont il vient.', 'Lo que Clay guarda del trabajo terminado y lo que trae de vuelta cuando llega un trabajo parecido. Un recuerdo es el registro de lo aprendido — nunca una instrucción — y siempre se puede rastrear hasta el trabajo del que vino.'],

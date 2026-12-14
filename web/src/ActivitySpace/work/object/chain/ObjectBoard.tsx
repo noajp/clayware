@@ -7,7 +7,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { BoardOrientation } from '@/Function/shared/boardOrientation';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ElementIcon, ObjectIcon } from '@/Function/shared/conceptIcons';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { BOARD_CARD, CardDescription, CardMeta, Chip } from '@/ActivitySpace/work/element/board/BoardColumn';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { formatElementDate, parseDateOnly, toDateOnlyString } from '@/Function/shared/dateUtils';
@@ -177,7 +177,7 @@ function ObjectCard({ object: o, lead, workers, from, total, done, onOpen }: {
               onSelect={(d) => { void save({ due_date: d ? toDateOnlyString(d) : null }); setDateOpen(false); }} />
           </PopoverContent>
         </Popover>
-        {from && <CardMeta icon={<NavStrategyIcon size={12} />} title={from}>{from}</CardMeta>}
+        {from && <CardMeta icon={<NavPortfolioIcon size={12} />} title={from}>{from}</CardMeta>}
         <span className="ml-auto flex shrink-0">
           <CardMeta icon={<ElementIcon size={12} />}>
             {total === 0 ? t('No Elements') : t('{done}/{total} done', { done, total })}

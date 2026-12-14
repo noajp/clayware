@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { strongestRoles } from '@/Function/strategy/initiativeAccess';
+import { strongestRoles } from '@/Function/portfolio/portfolioAccess';
 
 // The viewer's own memberships, once, through the query cache. Every
 // membership table lets a user read their own rows, so these are the reads
@@ -33,7 +33,7 @@ export function useMyObjectRoles(userId: string | null) {
 
 /** The viewer's role in each Portfolio they reach through its members: their
  *  own and every Portfolio nested below one they are a member of. */
-export function useMyStrategyRoles(userId: string | null) {
+export function useMyPortfolioRoles(userId: string | null) {
   return useQuery({
     queryKey: ['my-strategy-roles', userId],
     enabled: !!userId,

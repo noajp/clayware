@@ -237,7 +237,7 @@ const MARK_PROCESSED = /\bgmail_modify_labels\b/;
 const SEND = /\b[a-z][a-z0-9]*_send\b|\bgmail_send\b/;
 const FILE_WRITE = /\b(writeFile|saveTextFile|createDocument)\b/;
 const ARTIFACT_SAVE = /\bsave_artifact\b/;
-const STRATEGY_WRITE = /\b(updateInitiative|addIntent|createInitiative)\b/;
+const PORTFOLIO_WRITE = /\b(updateInitiative|addIntent|createInitiative)\b/;
 
 /**
  * Pure. The Output zone: the target Object block, the harness's
@@ -260,7 +260,7 @@ export function outputBlocksOf(
   }
   steps.forEach((step, stepIndex) => {
     if (MARK_PROCESSED.test(step)) blocks.push({ kind: 'marks-processed', detail: step, stepIndex, gated: false });
-    else if (STRATEGY_WRITE.test(step)) blocks.push({ kind: 'strategy', detail: step, stepIndex, gated: true });
+    else if (PORTFOLIO_WRITE.test(step)) blocks.push({ kind: 'strategy', detail: step, stepIndex, gated: true });
     else if (TICKET.test(step)) blocks.push({ kind: 'tickets', detail: step, stepIndex, gated: false });
     else if (SEND.test(step)) blocks.push({ kind: 'sends', detail: step, stepIndex, gated: false });
     else if (ARTIFACT_SAVE.test(step)) blocks.push({ kind: 'files', detail: step, stepIndex, gated: false });

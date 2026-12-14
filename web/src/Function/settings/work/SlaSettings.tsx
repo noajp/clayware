@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { mergeSpaceSetting, useSpaceSettings } from '@/hooks/spaceSettingsData';
 import { getQueryClient } from '@/lib/queryClient';
 import type { RiskThresholds } from '@/types/database';
-import { RISK_THRESHOLD_DEFAULTS, RISK_THRESHOLD_MAX } from '@/Function/strategy/initiativeRiskModel';
+import { RISK_THRESHOLD_DEFAULTS, RISK_THRESHOLD_MAX } from '@/Function/portfolio/portfolioRiskModel';
 import { SettingRow, SettingsIsland } from '@/Function/settings/SettingsControls';
 import { SpaceSettingsState } from '@/Function/settings/SpaceSettingsState';
 import { settingsErrorMessage } from '@/Function/settings/spaceCatalog';
@@ -12,7 +12,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 
 // Settings > Portfolio — the SLA's one home (Elements points here). An SLA
 // here is not another due date — it is the threshold policy the Portfolio
-// cross-section (initiativeRiskModel) judges the Space's work by: how close a
+// cross-section (portfolioRiskModel) judges the Space's work by: how close a
 // date has to be before unstarted work is "due soon", how long in-flight work
 // may go without a progress comment before it is "stalled", how long an Object
 // with open, unstarted work may sit before it is "idle". Blank = the model's
@@ -82,9 +82,9 @@ export function SlaSettings() {
       } catch (e) {
         failed = e;
       }
-      // useInitiativeRisk's queryKey doesn't depend on risk_thresholds, so a
-      // mounted InitiativeRiskWidget would otherwise not see the new ones.
-      void getQueryClient().invalidateQueries({ queryKey: ['initiativeRisk'] });
+      // usePortfolioRisk's queryKey doesn't depend on risk_thresholds, so a
+      // mounted PortfolioRiskWidget would otherwise not see the new ones.
+      void getQueryClient().invalidateQueries({ queryKey: ['portfolioRisk'] });
       if (failed) {
         // A failed save must not keep the optimistic value: what is stored shows.
         setOverrides((prev) => { const next = { ...prev }; delete next[key]; return next; });

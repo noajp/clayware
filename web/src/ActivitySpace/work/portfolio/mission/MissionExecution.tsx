@@ -10,8 +10,8 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { startElementRun } from '@/AIP/ai/agentData';
 import { runsInClaudeCode } from '@/Function/team/agentModel';
 import { updateElement } from '@/hooks/useSupabase';
-import { applyInitiativePlan, requestInitiativePlan } from '@/hooks/initiativeMissionData';
-import { createIntent } from '@/hooks/strategyData';
+import { applyPortfolioPlan, requestPortfolioPlan } from '@/hooks/portfolioMissionData';
+import { createIntent } from '@/hooks/portfolioData';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import { type ElementWithDetails, type Worker } from '@/types/database';
 import { ExecutionChain, chainStatusOf, emptyChain, type ChainStatus } from '@/ActivitySpace/work/object/chain/ExecutionChain';
@@ -135,7 +135,7 @@ export function MissionExecutionPanel({ ctx, objects, details, aiWorkers, people
   const plan = async (opts: { answers?: { question: string; answer: string }[]; noQuestions?: boolean; guidance?: string } = {}) => {
     setPlanning(true); setError(null); setNotice(null);
     try {
-      const reply = await requestInitiativePlan(ctx.initiativeId, opts.guidance ?? guidance, opts);
+      const reply = await requestPortfolioPlan(ctx.portfolioId, opts.guidance ?? guidance, opts);
       setSources(plannerSources(reply.sources));
       const asked = normalizeQuestions(reply.questions);
       if (asked.length > 0) {
@@ -163,10 +163,10 @@ export function MissionExecutionPanel({ ctx, objects, details, aiWorkers, people
   // planned with at once.
   const planRef = useRef(plan);
   useEffect(() => { planRef.current = plan; });
-  useEffect(() => listenForPlanRequests(ctx.initiativeId, (g) => {
+  useEffect(() => listenForPlanRequests(ctx.portfolioId, (g) => {
     setGuidance(g);
     void planRef.current({ guidance: g });
-  }), [ctx.initiativeId]);
+  }), [ctx.portfolioId]);
 
   // The answers become the Portfolio's assumptions — what every later run
   // reads — and the Planner plans with them.
@@ -180,7 +180,7 @@ export function MissionExecutionPanel({ ctx, objects, details, aiWorkers, people
       const root = await ensureRoot().catch(() => null);
       if (root) {
         for (const g of given) {
-          await createIntent({ strategy_id: ctx.initiativeId, parent_intent_id: root, kind: 'assumption', title: `${g.question} → ${g.answer}` })
+          await createIntent({ strategy_id: ctx.portfolioId, parent_intent_id: root, kind: 'assumption', title: `${g.question} → ${g.answer}` })
             .catch(() => { unsaved += 1; });
         }
         ctx.refetch();
@@ -207,8 +207,8 @@ export function MissionExecutionPanel({ ctx, objects, details, aiWorkers, people
       const rootIntentId = draft.objectives.some((o) => !o.measureId) ? await ensureRoot().catch(() => null) : null;
       const worker = aiWorkers.find((w) => w.id === aiWorker);
       const dispatch = runsInClaudeCode(worker?.ai_config);
-      const result = await applyInitiativePlan({
-        initiativeId: ctx.initiativeId, spaceId: ctx.spaceId,
+      const result = await applyPortfolioPlan({
+        portfolioId: ctx.portfolioId, spaceId: ctx.spaceId,
         fallbackObjectId: placeIn || null, rootIntentId,
         aiWorkerId: aiWorker || null, objectives: draft.objectives, objects: draft.objects, tasks: draft.tasks, dispatch,
       });
@@ -418,7 +418,7 @@ export function MissionExecutionPanel({ ctx, objects, details, aiWorkers, people
             columns={Object.fromEntries((Object.keys(chain) as ChainStatus[]).map((c) => [c, chain[c].map(({ element: e, object: o, reason }) => ({ key: e.key, node: cardFor(e, o, reason) }))])) as Record<ChainStatus, { key: string; node: React.ReactNode }[]>} />
         ) : (
           <ObjectBoard objects={objects} elements={ctx.elements} via={via} orientation={orientation} onOpenObject={(id) => onOpenObject?.(id)}
-            onAdd={ctx.canEdit ? () => openCreate('object', { strategy: { id: ctx.initiativeId, name: ctx.initiativeName } }) : undefined}
+            onAdd={ctx.canEdit ? () => openCreate('object', { portfolio: { id: ctx.portfolioId, name: ctx.portfolioName } }) : undefined}
             className={orientation === 'horizontal' ? 'flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2' : 'flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2'} />
         )}
         <ExecutePlanDialog target={executeTarget} open={executeTarget !== null}

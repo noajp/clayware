@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type DragEvent } from 'react';
 import { Plus, Search } from '@/ui/icons';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ActionsButton, ActionsContextMenu, type ActionItem } from '@/Function/shared/ActionMenus';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -271,7 +271,7 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
                 <ActionsContextMenu items={actions}>
                   <SidebarRow
                     size="sm"
-                    icon={<NavStrategyIcon size={16} />}
+                    icon={<NavPortfolioIcon size={16} />}
                     className={containsActive && !isOpen ? 'text-foreground' : undefined}
                     actions={<>
                       <ActionsButton onRow align="end" items={actions} label={t('More options')} />

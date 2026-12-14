@@ -1,20 +1,20 @@
 'use client';
 
-import { InitiativeMeasureEditor } from './InitiativeMeasureEditor';
+import { PortfolioMeasureEditor } from './PortfolioMeasureEditor';
 import { useMemo } from 'react';
-import { useStrategies } from '@/hooks/useSupabase';
-import { useInitiativeMeasures } from '@/hooks/useInitiativeMeasures';
-import { useInitiativeIntentContext } from '@/ActivitySpace/work/portfolio/InitiativeIntent';
-import { isMeasure } from '@/ActivitySpace/work/portfolio/initiativeMeasureModel';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { usePortfolios } from '@/hooks/useSupabase';
+import { usePortfolioMeasures } from '@/hooks/usePortfolioMeasures';
+import { usePortfolioIntentContext } from '@/ActivitySpace/work/portfolio/PortfolioIntent';
+import { isMeasure } from '@/ActivitySpace/work/portfolio/portfolioMeasureModel';
+import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import {
   measureStateLabel,
   targetLabel,
   formatMeasureValue,
   type Measure,
-} from '@/ActivitySpace/work/portfolio/initiativeMeasureModel';
+} from '@/ActivitySpace/work/portfolio/portfolioMeasureModel';
 import { useWidgetEmpty, useWidgetMeta } from '../WidgetFrame';
-import { objectiveTree, toMeasureInput, type Objective } from './strategyFrameworkModel';
+import { objectiveTree, toMeasureInput, type Objective } from './portfolioFrameworkModel';
 import type { WidgetHost } from '../types';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
@@ -28,7 +28,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 // Objective that states no key result at all, which is the classic OKR failure
 // and is invisible when you are looking at a list of the measures that exist.
 //
-// No blended score. `initiativeMeasureModel` refuses to rank misses by magnitude
+// No blended score. `portfolioMeasureModel` refuses to rank misses by magnitude
 // because the units belong to the operator, and averaging key results into an
 // attainment percentage is that same invented comparison with a % after it.
 // =============================================================
@@ -36,11 +36,11 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 export function FrameworkOkrWidget({ host }: { host: WidgetHost }) {
   const { t } = useI18n();
   const rootId = host.subject.id ?? '';
-  const { data: strategies } = useStrategies();
+  const { data: portfolios } = usePortfolios();
 
   const initiatives = useMemo(
-    () => strategies.map((s) => ({ id: s.id, name: s.name, parentIds: s.parentIds })),
-    [strategies],
+    () => portfolios.map((s) => ({ id: s.id, name: s.name, parentIds: s.parentIds })),
+    [portfolios],
   );
 
   // The root plus everything nested under it — the ids whose measures the
@@ -67,21 +67,21 @@ export function FrameworkOkrWidget({ host }: { host: WidgetHost }) {
   // would leave this lens disagreeing with the section directly above it
   // until the page remounted. Only the nested Portfolios need asking for, and
   // those cannot be edited from this page.
-  const initiative = useInitiativeIntentContext();
+  const portfolio = usePortfolioIntentContext();
   const descendantIds = useMemo(() => treeIds.filter((id) => id !== rootId), [treeIds, rootId]);
-  const { measures: descendantMeasures, loading, error } = useInitiativeMeasures(descendantIds);
+  const { measures: descendantMeasures, loading, error } = usePortfolioMeasures(descendantIds);
 
   const objectives = useMemo(() => {
-    const rootMeasures = (initiative?.data?.subs ?? []).filter((i) => isMeasure(i.kind));
-    const byInitiative = new Map<string, ReturnType<typeof toMeasureInput>[]>();
+    const rootMeasures = (portfolio?.data?.subs ?? []).filter((i) => isMeasure(i.kind));
+    const byPortfolio = new Map<string, ReturnType<typeof toMeasureInput>[]>();
     for (const row of [...rootMeasures, ...descendantMeasures]) {
-      byInitiative.set(row.strategy_id, [
-        ...(byInitiative.get(row.strategy_id) ?? []),
+      byPortfolio.set(row.strategy_id, [
+        ...(byPortfolio.get(row.strategy_id) ?? []),
         toMeasureInput(row),
       ]);
     }
-    return objectiveTree(rootId, initiatives, byInitiative);
-  }, [initiative?.data?.subs, descendantMeasures, initiatives, rootId]);
+    return objectiveTree(rootId, initiatives, byPortfolio);
+  }, [portfolio?.data?.subs, descendantMeasures, initiatives, rootId]);
 
   const unstated = objectives.filter((o) => !o.stated).length;
   useWidgetMeta(
@@ -110,7 +110,7 @@ export function FrameworkOkrWidget({ host }: { host: WidgetHost }) {
           onOpen={
             objective.id === rootId
               ? undefined
-              : () => host.onNavigate?.({ strategyId: objective.id })
+              : () => host.onNavigate?.({ portfolioId: objective.id })
           }
         />
       ))}
@@ -134,7 +134,7 @@ function ObjectiveRow({
     // of levels, and spacing reads as "these hang off that" without a line.
     <div className={objective.depth > 0 ? 'pl-5' : ''}>
       <div className="flex items-baseline gap-2 py-1.5">
-        <NavStrategyIcon size={12} className="shrink-0 translate-y-px text-muted-foreground" />
+        <NavPortfolioIcon size={12} className="shrink-0 translate-y-px text-muted-foreground" />
         {onOpen ? (
           <button
             type="button"
@@ -173,11 +173,11 @@ function ObjectiveRow({
         </p>
       )}
 
-      <InitiativeMeasureEditor initiativeId={objective.id} initiativeName={objective.name}>
+      <PortfolioMeasureEditor portfolioId={objective.id} portfolioName={objective.name}>
         {objective.keyResults.map((kr) => (
           <KeyResultRow key={kr.id} measure={kr} />
         ))}
-      </InitiativeMeasureEditor>
+      </PortfolioMeasureEditor>
     </div>
   );
 }

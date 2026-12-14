@@ -1,7 +1,7 @@
 'use client';
 
-import { ascNullsLast } from '@/hooks/strategyData';
-import type { PhaseCloseWrite } from '@/Function/strategy/phaseClose';
+import { ascNullsLast } from '@/hooks/portfolioData';
+import type { PhaseCloseWrite } from '@/Function/portfolio/phaseClose';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { selectIn } from '@/hooks/chunkedIn';
 import { getQueryClient } from '@/lib/queryClient';
@@ -82,8 +82,8 @@ export interface PhaseReschedule {
   decidedByName: string | null
   /** ISO timestamp. */
   decidedAt: string | null
-  strategyId: string
-  strategyName: string
+  portfolioId: string
+  portfolioName: string
 }
 
 async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]> {
@@ -109,11 +109,11 @@ async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]
   )
   const byIntent = new Map(intents.map((i) => [i.id, i]))
 
-  const strategies = await selectIn<Pick<Strategy, 'id' | 'name'>>(
+  const portfolios = await selectIn<Pick<Strategy, 'id' | 'name'>>(
     [...new Set(intents.map((i) => i.strategy_id))],
     (chunk) => supabase.from('strategies').select('id, name').in('id', chunk),
   )
-  const byStrategy = new Map(strategies.map((s) => [s.id, s]))
+  const byPortfolio = new Map(portfolios.map((s) => [s.id, s]))
 
   // A binding whose Intent is unreadable is dropped rather than shown as a
   // blank row: unlike the Portfolio side, there is nothing a reader could do
@@ -129,8 +129,8 @@ async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]
         abandoned: intent.abandoned,
         decidedByName: intent.decided_by_name,
         decidedAt: intent.decided_at,
-        strategyId: intent.strategy_id,
-        strategyName: byStrategy.get(intent.strategy_id)?.name ?? 'Portfolio',
+        portfolioId: intent.strategy_id,
+        portfolioName: byPortfolio.get(intent.strategy_id)?.name ?? 'Portfolio',
       }]
     })
     // Newest call first — the latest one is why the dates are what they are

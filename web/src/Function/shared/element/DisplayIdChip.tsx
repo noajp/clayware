@@ -21,7 +21,7 @@
 //
 // Not for every id on screen: where the id belongs to the prose of a
 // wrapping row rather than to a column of its own, it should stay inside
-// the text's own span (see InitiativeRiskWidget). A `shrink-0` chip next to
+// the text's own span (see PortfolioRiskWidget). A `shrink-0` chip next to
 // siblings that can't shrink makes the title absorb the whole deficit.
 
 export function DisplayIdChip({

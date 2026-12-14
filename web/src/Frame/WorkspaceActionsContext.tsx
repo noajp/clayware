@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode
 
 type CreateKind = 'object' | 'table' | 'notebook' | 'vision';
 /** Where a new Object is made from: the Portfolio it goes under (its Board). */
-export interface CreateObjectContext { strategy?: { id: string; name: string } | null }
+export interface CreateObjectContext { portfolio?: { id: string; name: string } | null }
 interface WorkspaceActions {
   openCreate: (kind: CreateKind, context?: CreateObjectContext) => void;
   subscribeTableCreate: (open: () => void) => () => void;

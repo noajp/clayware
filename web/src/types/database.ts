@@ -12,7 +12,7 @@ export type { Json }
 
 // The Space's thresholds for the Portfolio risk cross-section
 // (space_settings.risk_thresholds). Every key optional; absent = the default
-// in Function/strategy/initiativeRiskModel.ts.
+// in Function/portfolio/portfolioRiskModel.ts.
 export interface RiskThresholds {
   due_soon_days?: number   // days ahead that count as "due soon" (default 3)
   stall_minutes?: number   // minutes of silence before in_progress work is stalled (default 25)

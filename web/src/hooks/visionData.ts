@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { getQueryClient } from '@/lib/queryClient';
 import { getCurrentUserId, supabase } from '@/lib/supabase';
 import { getActiveSpaceId, useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { visionsOfSpace } from '@/Function/strategy/visionOrder';
+import { visionsOfSpace } from '@/Function/portfolio/visionOrder';
 import type { Vision } from '@/types/database';
 
 // Visions: the top of Portfolio, each holding its Portfolios (strategies).

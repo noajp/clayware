@@ -18,16 +18,16 @@ import { Button } from '@/ui/button';
 import { Plus } from '@/ui/icons';
 import { useRecordFields } from '@/Function/property/useRecordFields';
 import { ListControls, loadState, saveState, DEFAULT_STATE, type ListControlsState } from '@/Function/shared/listControls';
-import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { ElementsList } from '@/ActivitySpace/work/element/ElementsList';
 import { useVisions } from '@/hooks/visionData';
-import { updateStrategy, useStrategiesInSpace } from '@/hooks/strategyData';
+import { updatePortfolio, usePortfoliosInSpace } from '@/hooks/portfolioData';
 import { updateObject } from '@/hooks/objectData';
 import { useObjects, type ClaywareObjectWithChildren } from '@/hooks/useSupabase';
 import { useWorkers } from '@/hooks/teamData';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
-import { buildInitiativeTree, type InitiativeNode } from '@/ActivitySpace/work/portfolio/initiativeTree';
+import { buildPortfolioTree, type PortfolioNode } from '@/ActivitySpace/work/portfolio/portfolioTree';
 import { useWorkersByUser } from '@/ActivitySpace/work/portfolio/PortfolioRow';
 import type { NavigationState } from '@/types/navigation';
 import type { StrategyWithObjects } from '@/types/database';
@@ -47,7 +47,7 @@ function ListHeader({ vision, title, actions, onOpen }: {
 }) {
   return (
     <IslandHeader actions={actions} crumbs={[
-      ...(vision ? [{ id: vision.id, label: vision.name, icon: <NavVisionIcon size={14} />, onClick: () => onOpen('vision', { visionId: vision.id, strategyId: null }) }] : []),
+      ...(vision ? [{ id: vision.id, label: vision.name, icon: <NavVisionIcon size={14} />, onClick: () => onOpen('vision', { visionId: vision.id, portfolioId: null }) }] : []),
       { id: 'list', label: title },
     ]} />
   );
@@ -58,7 +58,7 @@ function ListHeader({ vision, title, actions, onOpen }: {
  *  Object is of, as the sidebar lists them. */
 function useVisionScope(visionId: string | null) {
   const { data: visions, loading: visionsLoading } = useVisions();
-  const { data: allPortfolios, loading: portfoliosLoading, refetch: refetchPortfolios } = useStrategiesInSpace();
+  const { data: allPortfolios, loading: portfoliosLoading, refetch: refetchPortfolios } = usePortfoliosInSpace();
   const { data: explorer, loading: objectsLoading, refetch: refetchObjects } = useObjects();
   const vision = visions.find((v) => v.id === visionId) ?? visions[0] ?? null;
   const portfolios = useMemo(() => allPortfolios.filter((p) => vision && p.vision_id === vision.id), [allPortfolios, vision]);
@@ -103,19 +103,19 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
   const byUser = useWorkersByUser();
   // The Space's Portfolio fields, one column each after Progress.
   const fields = useRecordFields('portfolio');
-  const tree = useMemo(() => buildInitiativeTree(portfolios), [portfolios]);
+  const tree = useMemo(() => buildPortfolioTree(portfolios), [portfolios]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const rename = async (id: string, name: string) => {
-    try { await updateStrategy(id, { name }); }
+    try { await updatePortfolio(id, { name }); }
     catch (e) { void appDialog.alert(formatError(e)); }
     finally { await onRenamed?.(); }
   };
   const open = onOpenPortfolio;
 
   const rows: React.ReactNode[] = [];
-  const walk = (nodes: InitiativeNode<StrategyWithObjects>[]) => {
+  const walk = (nodes: PortfolioNode<StrategyWithObjects>[]) => {
     for (const node of nodes) {
-      const p = node.initiative;
+      const p = node.portfolio;
       const ids = new Set(p.objectIds);
       const pct = completionOf(allObjects.filter((o) => ids.has(o.id)).flatMap((o) => o.elements ?? [])).pct;
       const owner = p.created_by ? byUser.get(p.created_by) : undefined;
@@ -126,7 +126,7 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
       // the middle of the parent's mark, in whichever cell that falls.
       const iconX = MARK_X + indent;
       const lineX = MARK_X + MARK / 2 + indent - NEST_STEP;
-      const mark = <ItemIcon icon={p.icon} color={p.color} size={MARK} fallback={<NavStrategyIcon size={MARK} />} />;
+      const mark = <ItemIcon icon={p.icon} color={p.color} size={MARK} fallback={<NavPortfolioIcon size={MARK} />} />;
       const line = (left: number) => <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-[var(--border-subtle)]" style={{ left }} />;
       rows.push(
         <tr key={node.key} data-row onClick={() => open(p.id)}
@@ -230,11 +230,11 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
       {!loading && portfolios.length === 0 ? (
         <EmptyState art="initiative" title="No Portfolios yet"
           description="A Portfolio is a way to reach a Vision."
-          cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('portfolio-list', { visionId: vision.id, strategyCreate: true }) : undefined} />
+          cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('portfolio-list', { visionId: vision.id, portfolioCreate: true }) : undefined} />
       ) : (
         <div className="flex-1 overflow-auto">
           <PortfolioTable portfolios={portfolios} allObjects={allObjects}
-            onOpenPortfolio={(id) => onOpen('strategy', { strategyId: id, visionId: vision?.id ?? null })}
+            onOpenPortfolio={(id) => onOpen('portfolio', { portfolioId: id, visionId: vision?.id ?? null })}
             onRenamed={() => refetchPortfolios?.()} />
         </div>
       )}

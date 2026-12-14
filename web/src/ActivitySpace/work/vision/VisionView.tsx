@@ -5,7 +5,7 @@ import { useVisionActions } from './visionActions';
 import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { toggleReaction, useVisionReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioModeIcon } from '@/Frame/sidebar/NavIcons';
 import { useWorkspaceActions } from '@/Frame/WorkspaceActionsContext';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -61,12 +61,12 @@ export function VisionView({ visionId }: {
 
   return (
     <div className="flex h-full flex-col bg-card">
-      <IslandHeader crumbs={[{ id: vision.id, label: vision.name, icon: <ItemIcon icon={vision.icon} fallback={<NavStrategyModeIcon size={14} />} /> }]}
+      <IslandHeader crumbs={[{ id: vision.id, label: vision.name, icon: <ItemIcon icon={vision.icon} fallback={<NavPortfolioModeIcon size={14} />} /> }]}
         menu={<ActionsButton items={actions} label={t('Vision actions')} />}
         follow={{ kind: 'vision', id: vision.id }} />
       <div className="flex-1 overflow-auto">
         <DetailPage head={
-          <PageHead key={vision.id} icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavStrategyModeIcon size={22} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
+          <PageHead key={vision.id} icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavPortfolioModeIcon size={22} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
             titleLabel={t('Vision name')} titlePlaceholder={t('Vision name')}
             descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Vision…')}
             onSaveTitle={(name) => { if (name.trim() && name !== vision.name) void save({ name: name.trim() }); }}

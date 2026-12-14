@@ -47,7 +47,7 @@ export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <ActivityCh
 // eighth larger. A scale, not a size: an icon slot is fixed and would shrink
 // a larger glyph, and the layout does not move.
 export const FOLDER_SCALE = 'scale-[1.125]';
-export const NavStrategyIcon = ({ size = 20, className }: { size?: number; className?: string }) => (
+export const NavPortfolioIcon = ({ size = 20, className }: { size?: number; className?: string }) => (
   <FolderLine size={size} className={`${FOLDER_SCALE} ${className ?? ''}`} />
 );
 export const NavWorkloadIcon = ({ size = 20 }: { size?: number }) => <ChartNoAxesColumn size={size} strokeWidth={2} />;
@@ -55,7 +55,7 @@ export const NavTeamsIcon = ({ size = 20 }: { size?: number }) => <Users size={s
 // Automation — what runs on its own.
 export const NavAutomationIcon = ({ size = 20 }: { size?: number }) => <Zap size={size} strokeWidth={2} />;
 // The Workspace mode's mark (command palette, mode metadata).
-export const NavStrategyModeIcon = ({ size = 20 }: { size?: number }) => <CompassRose size={size} />;
+export const NavPortfolioModeIcon = ({ size = 20 }: { size?: number }) => <CompassRose size={size} />;
 // A Vision in the sidebar: always the guiding star over the horizon, whatever
 // icon the Vision's own page shows, so the sidebar reads the same everywhere.
 export const NavVisionIcon = ({ size = 16 }: { size?: number }) => <GuidingStar size={size} />;

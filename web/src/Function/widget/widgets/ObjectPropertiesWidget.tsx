@@ -5,14 +5,14 @@ import { useCallback, useMemo } from 'react';
 import { Calendar, Contrast, Gauge, User as UserIcon } from '@/ui/icons';
 import {
   updateObject,
-  useStrategies,
+  usePortfolios,
   useWorkerById,
   useAssignableWorkers,
 } from '@/hooks/useSupabase';
 import type { Worker } from '@/types/database';
 import { ElementTypeIcon } from '@/Frame/icons';
 import { RecordFieldRows } from '@/Function/property/RecordFieldRows';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { RailRow } from '@/Function/shared/RailRow';
 import { ElementIcon } from '@/Function/shared/conceptIcons';
 import { useWorkStatuses } from '@/hooks/workStatuses';
@@ -70,15 +70,15 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
     return { total, done, inProgress, overdue, progress: pct };
   }, [elements]);
 
-  const { data: allStrategies } = useStrategies();
+  const { data: allPortfolios } = usePortfolios();
   // Those who work in the Object, whom it can name as its lead.
   const { data: allWorkers } = useAssignableWorkers({ spaceId: object?.activity_space_id, objectId: object?.id }, !!object);
 
   // Plain derivations — small arrays over data the hooks already cache, and
   // the React Compiler memoises them. A hand-written useMemo here only gave
   // the compiler a dependency list to disagree with.
-  const owningStrategies = object
-    ? allStrategies.filter((s) => s.objectIds.includes(object.id))
+  const owningPortfolios = object
+    ? allPortfolios.filter((s) => s.objectIds.includes(object.id))
     : [];
 
   // The Type picker offers the Space's Object types.
@@ -121,17 +121,17 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
           belong to more than one). A gap, not a line, separates it from the
           Object's own fields below, since it reads more like provenance than
           an editable property. */}
-      {owningStrategies.length > 0 && (
+      {owningPortfolios.length > 0 && (
         <>
-          {owningStrategies.map((s) => (
+          {owningPortfolios.map((s) => (
             <button
               key={s.id}
               type="button"
-              onClick={() => { host.onNavigate?.({ strategyId: s.id }); host.onViewChange?.('strategy'); }}
+              onClick={() => { host.onNavigate?.({ portfolioId: s.id }); host.onViewChange?.('portfolio'); }}
               className="w-full text-left"
             >
               <RailRow
-                icon={<NavStrategyIcon size={14} />}
+                icon={<NavPortfolioIcon size={14} />}
                 name={t('Portfolio')}
                 label={s.name}
               />

@@ -48,7 +48,7 @@ interface OverviewViewProps {
   elements: ElementWithDetails[];
   object: ClaywareObjectWithChildren;
   onRefresh?: () => void;
-  onNavigate?: (nav: { objectId?: string | null; strategyId?: string }) => void;
+  onNavigate?: (nav: { objectId?: string | null; portfolioId?: string }) => void;
   /** Switch the active top-level activity — the Portfolio rows use this to
    *  jump out to the Portfolio surface. */
   onViewChange?: (view: string) => void;

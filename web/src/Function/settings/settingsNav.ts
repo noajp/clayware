@@ -5,7 +5,7 @@ import type React from 'react';
 import { useSyncExternalStore } from 'react';
 import { SlidersHorizontal, User, Bell, KeyRound, Plug, Globe, UserRound, Users, Sparkles, Link2, Tag, FileText, Boxes, CircleCheck, CreditCard, ClayChat } from '@/ui/icons';
 import { ObjectIcon, ElementIcon } from '@/Function/shared/conceptIcons';
-import { NavStrategyIcon, NavAutomationIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon, NavAutomationIcon } from '@/Frame/sidebar/NavIcons';
 
 // Shared Settings navigation model + a tiny external store for the page
 // in view. The settings nav lives in the AppSidebar (replacing the place's
@@ -61,7 +61,7 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
   {
     title: 'Work',
     items: [
-      { id: 'strategy', label: 'Portfolio', holds: ['Risk thresholds'], icon: NavStrategyIcon },
+      { id: 'portfolio', label: 'Portfolio', holds: ['Risk thresholds'], icon: NavPortfolioIcon },
       { id: 'objects', label: 'Object types', icon: ObjectIcon },
       { id: 'work-statuses', label: 'Object statuses', title: 'Object and Portfolio statuses', holds: ['Backlog', 'To Do', 'In Progress', 'In Review', 'Done', 'Blocked', 'Cancelled'], icon: CircleCheck },
       { id: 'element-types', label: 'Element types', icon: ElementIcon },
@@ -97,7 +97,8 @@ export function isLonePage(sectionTitle: string): boolean {
 /** Names a saved screen or a link may still carry for a part of a page:
  *  each opens the page that holds it. */
 const PAGE_OF_PART: Record<string, string> = {
-  initiative: 'strategy',
+  initiative: 'portfolio',
+  strategy: 'portfolio',
   domain: 'workers',
 };
 

@@ -26,7 +26,7 @@ export async function readGeneratedAppContext(objectId: string, expectedUserId: 
   const objectResult = await supabase.from('objects').select('id,name,description,start_date,due_date,phase_id').eq('id', objectId).single();
   if (objectResult.error || !objectResult.data) throw new Error('Object unavailable or access denied.');
   const object = objectResult.data;
-  const [primary, homes, strategyLinks] = await Promise.all([
+  const [primary, homes, portfolioLinks] = await Promise.all([
     readAllPages<{ id: string }>('Object Elements', (from, to) => supabase.from('elements').select('id', { count: 'exact' }).eq('object_id', objectId).order('id').range(from, to), r => r.id),
     readAllPages<{ element_id: string }>('Element homes', (from, to) => supabase.from('element_objects').select('element_id', { count: 'exact' }).eq('object_id', objectId).order('element_id').range(from, to), r => r.element_id),
     readAllPages<{ strategy_id: string }>('Portfolio links', (from, to) => supabase.from('strategy_objects').select('strategy_id', { count: 'exact' }).eq('object_id', objectId).order('strategy_id').range(from, to), r => r.strategy_id),
@@ -37,10 +37,10 @@ export async function readGeneratedAppContext(objectId: string, expectedUserId: 
     (ids, from, to) => supabase.from('intent_bindings').select('id,intent_id,target_type,target_id,relationship_type', { count: 'exact' }).in('target_id', ids).in('target_type', ['object', 'element']).order('id').range(from, to), r => r.id);
   const directIntents = await readAllIn<AppContextSnapshot['intents'][number]>('Bound intents', bindings.map(b => b.intent_id),
     (ids, from, to) => supabase.from('intents').select('id,strategy_id,parent_intent_id,kind,title,subtitle,status,target_value,actual_value,unit,direction,measured_at,horizon,superseded_by_intent_id', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id);
-  const initiatives = await readAllIn<AppContextSnapshot['initiatives'][number]>('Portfolios', [...strategyLinks.map(r => r.strategy_id), ...directIntents.map(i => i.strategy_id)],
+  const portfolios = await readAllIn<AppContextSnapshot['initiatives'][number]>('Portfolios', [...portfolioLinks.map(r => r.strategy_id), ...directIntents.map(i => i.strategy_id)],
     (ids, from, to) => supabase.from('strategies').select('id,name,description,status', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id);
   const [intents, phases] = await Promise.all([
-    readAllIn<AppContextSnapshot['intents'][number]>('Portfolio intents', initiatives.map(i => i.id),
+    readAllIn<AppContextSnapshot['intents'][number]>('Portfolio intents', portfolios.map(i => i.id),
       (ids, from, to) => supabase.from('intents').select('id,strategy_id,parent_intent_id,kind,title,subtitle,status,target_value,actual_value,unit,direction,measured_at,horizon,superseded_by_intent_id', { count: 'exact' }).in('strategy_id', ids).order('id').range(from, to), r => r.id),
     readAllIn<AppContextSnapshot['phases'][number]>('Phases', [...elements.flatMap(e => e.phase_id ? [e.phase_id] : []), ...(object.phase_id ? [object.phase_id] : [])],
       (ids, from, to) => supabase.from('phases').select('id,name,start_date,end_date', { count: 'exact' }).in('id', ids).order('id').range(from, to), r => r.id),
@@ -53,7 +53,7 @@ export async function readGeneratedAppContext(objectId: string, expectedUserId: 
   const intentIds = new Set(intents.map(i => i.id));
   const result: AppContextSnapshot = { version: 1, fetchedAt: new Date().toISOString(),
     object: { id: object.id, name: object.name, description: object.description, start_date: object.start_date, due_date: object.due_date },
-    elements, initiatives, intents, domains: [], phases,
+    elements, initiatives: portfolios, intents, domains: [], phases,
     bindings: bindings.filter(b => intentIds.has(b.intent_id)).map(({ intent_id, target_type, target_id, relationship_type }) => ({ intent_id, target_type, target_id, relationship_type })),
   };
   if (new TextEncoder().encode(JSON.stringify(result)).length > 1_000_000) throw new Error('Object data is too large for this app. No partial summary was returned.');
@@ -84,7 +84,7 @@ export interface SpaceContextSnapshot {
 export async function readSpaceContext(spaceId: string, expectedUserId: string): Promise<SpaceContextSnapshot> {
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || !expectedUserId || auth.user?.id !== expectedUserId) throw new Error('Sign in again before reading Space data.');
-  const [workers, strategies] = await Promise.all([
+  const [workers, portfolios] = await Promise.all([
     readAllPages<SpaceContextSnapshot['workers'][number]>('Workers', (from, to) => supabase.from('workers').select('id,name,type,role', { count: 'exact' }).eq('activity_space_id', spaceId).order('id').range(from, to), r => r.id),
     readAllPages<SpaceContextSnapshot['strategies'][number]>('Portfolios', (from, to) => supabase.from('strategies').select('id,name,description,status', { count: 'exact' }).eq('activity_space_id', spaceId).order('id').range(from, to), r => r.id),
   ]);
@@ -98,13 +98,13 @@ export async function readSpaceContext(spaceId: string, expectedUserId: string):
     }, r => r.id),
   ]);
   const objectIds = objects.map(o => o.id);
-  const strategyIds = strategies.map(s => s.id);
-  const [elements, strategyObjects, intents, dependencies] = await Promise.all([
+  const portfolioIds = portfolios.map(s => s.id);
+  const [elements, portfolioObjects, intents, dependencies] = await Promise.all([
     readAllIn<SpaceContextSnapshot['elements'][number]>('Elements', objectIds,
       (ids, from, to) => supabase.from('elements').select('id,display_id,title,status,progress,start_date,due_date,object_id,type,labels,is_approval,phase_id,estimated_hours,actual_hours,created_at,updated_at', { count: 'exact' }).in('object_id', ids).order('id').range(from, to), r => r.id),
-    readAllIn<SpaceContextSnapshot['strategyObjects'][number] & { id: string }>('Portfolio links', strategyIds,
+    readAllIn<SpaceContextSnapshot['strategyObjects'][number] & { id: string }>('Portfolio links', portfolioIds,
       (ids, from, to) => supabase.from('strategy_objects').select('id,strategy_id,object_id', { count: 'exact' }).in('strategy_id', ids).order('id').range(from, to), r => r.id),
-    readAllIn<SpaceContextSnapshot['intents'][number]>('Intents', strategyIds,
+    readAllIn<SpaceContextSnapshot['intents'][number]>('Intents', portfolioIds,
       (ids, from, to) => supabase.from('intents').select('id,strategy_id,parent_intent_id,kind,title,subtitle,status,target_value,actual_value,unit,direction,measured_at,horizon,superseded_by_intent_id', { count: 'exact' }).in('strategy_id', ids).order('id').range(from, to), r => r.id),
     readAllIn<SpaceContextSnapshot['dependencies'][number] & { id: string }>('Dependencies', objectIds,
       (ids, from, to) => supabase.from('object_dependencies').select('id,blocker_object_id,blocked_object_id', { count: 'exact' }).in('blocked_object_id', ids).order('id').range(from, to), r => r.id),
@@ -112,9 +112,9 @@ export async function readSpaceContext(spaceId: string, expectedUserId: string):
   const assignees = await readAllIn<SpaceContextSnapshot['assignees'][number] & { id: string }>('Assignees', elements.map(e => e.id),
     (ids, from, to) => supabase.from('element_assignees').select('id,element_id,worker_id', { count: 'exact' }).in('element_id', ids).order('id').range(from, to), r => r.id);
   const result: SpaceContextSnapshot = {
-    version: 1, fetchedAt: new Date().toISOString(), domains: [], objects, elements, workers, strategies, intents, phases,
+    version: 1, fetchedAt: new Date().toISOString(), domains: [], objects, elements, workers, strategies: portfolios, intents, phases,
     assignees: assignees.map(({ element_id, worker_id }) => ({ element_id, worker_id })),
-    strategyObjects: strategyObjects.map(({ strategy_id, object_id }) => ({ strategy_id, object_id })),
+    strategyObjects: portfolioObjects.map(({ strategy_id, object_id }) => ({ strategy_id, object_id })),
     dependencies: dependencies.map(({ blocker_object_id, blocked_object_id }) => ({ blocker_object_id, blocked_object_id })),
   };
   if (new TextEncoder().encode(JSON.stringify(result)).length > 4_000_000) throw new Error('This Space is too large for a canvas to read at once. No partial data was returned.');

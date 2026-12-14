@@ -54,7 +54,9 @@ describe('settingsNav store', () => {
   it('the name of a part opens the page that holds it', () => {
     current = probe();
     act(() => setActiveSettingsSection('initiative'));
-    expect(current.result.current.section).toBe('strategy');
+    expect(current.result.current.section).toBe('portfolio');
+    act(() => setActiveSettingsSection('strategy'));
+    expect(current.result.current.section).toBe('portfolio');
     act(() => setActiveSettingsSection('domain'));
     expect(current.result.current.section).toBe('workers');
   });
@@ -75,7 +77,7 @@ describe('nav model', () => {
     expect(SETTINGS_NAV.map((g) => g.title)).toEqual(['Personal', 'Action', 'Work', 'Administration']);
     expect(SETTINGS_NAV.find((g) => g.title === 'Action')!.items.map((i) => i.id)).toEqual(['clay', 'harnesses', 'connectors', 'automation']);
     expect(SETTINGS_NAV.find((g) => g.title === 'Work')!.items.map((i) => i.id))
-      .toEqual(['strategy', 'objects', 'work-statuses', 'element-types', 'element-statuses', 'element-labels', 'element-templates']);
+      .toEqual(['portfolio', 'objects', 'work-statuses', 'element-types', 'element-statuses', 'element-labels', 'element-templates']);
     // A section of several pages keeps its label.
     expect(isLonePage('Action')).toBe(false);
     expect(isLonePage('Work')).toBe(false);

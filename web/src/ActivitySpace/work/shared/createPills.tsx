@@ -1,14 +1,14 @@
 'use client';
 
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { QuickCreatePick } from '@/Function/shared/QuickCreatePick';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { canEditInitiative } from '@/Function/strategy/initiativeAccess';
+import { canEditPortfolio } from '@/Function/portfolio/portfolioAccess';
 import { usePortfolioAccess } from '@/ActivitySpace/work/portfolio/usePortfolioAccess';
 import { artifactKey, useArtifactChoices } from '@/hooks/artifactLinkData';
-import { useStrategiesInSpace } from '@/hooks/strategyData';
+import { usePortfoliosInSpace } from '@/hooks/portfolioData';
 import { useCurrentUserId } from '@/providers/authContext';
 import { FileText } from '@/ui/icons';
 import { ArtifactIcon } from './ArtifactIcon';
@@ -38,13 +38,13 @@ export function PortfoliosPill({ selected, except, onChange }: {
   const spaceId = useActiveSpaceId();
   const userId = useCurrentUserId();
   const access = usePortfolioAccess(spaceId);
-  const { data: portfolios } = useStrategiesInSpace();
+  const { data: portfolios } = usePortfoliosInSpace();
   const choices = portfolios.filter((p) => !except?.has(p.id)
-    && (p.activity_space_id === spaceId ? access.canEdit(p) : canEditInitiative(userId, p.created_by)));
+    && (p.activity_space_id === spaceId ? access.canEdit(p) : canEditPortfolio(userId, p.created_by)));
   return (
-    <QuickCreatePick icon={<NavStrategyIcon size={12} />} label={t('Portfolios')} countLabel={(n) => t('{n} Portfolios', { n })}
+    <QuickCreatePick icon={<NavPortfolioIcon size={12} />} label={t('Portfolios')} countLabel={(n) => t('{n} Portfolios', { n })}
       searchLabel={t('Search Portfolios…')} emptyLabel={t('No Portfolios match.')}
-      choices={choices.map((p) => ({ id: p.id, name: p.name, icon: <ItemIcon icon={p.icon} size={14} fallback={<NavStrategyIcon size={14} />} /> }))}
+      choices={choices.map((p) => ({ id: p.id, name: p.name, icon: <ItemIcon icon={p.icon} size={14} fallback={<NavPortfolioIcon size={14} />} /> }))}
       selected={selected} onChange={onChange} />
   );
 }

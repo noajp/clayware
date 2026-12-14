@@ -6,7 +6,7 @@ import type React from 'react';
 import { useEffect, useState, useRef } from 'react';
 import { ArrowLeft, ArrowRight, FileText, Inbox, ListTodo, Plus, Settings } from '@/ui/icons';
 import { ObjectIcon, ElementIcon, FilesIcon } from '@/Function/shared/conceptIcons';
-import { NavStrategyIcon, NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon, NavPortfolioModeIcon } from '@/Frame/sidebar/NavIcons';
 import { MODE_META, TOOL_MODES } from '@/Frame/railApps';
 import {
   CommandDialog,
@@ -64,7 +64,7 @@ interface NavCommand {
 const NAV_COMMANDS: NavCommand[] = [
   { id: 'my-elements',  label: 'My Elements',        icon: ListTodo, view: 'profile', nav: { profileTab: 'elements' } },
   { id: 'inbox',        label: 'Open Inbox',         icon: Inbox,    view: 'inbox' },
-  { id: 'vision',       label: 'Visions',            icon: NavStrategyModeIcon, view: 'vision' },
+  { id: 'vision',       label: 'Visions',            icon: NavPortfolioModeIcon, view: 'vision' },
   ...TOOL_MODES.map(mode => ({
     id: mode, label: `Open ${MODE_META[mode].label}`, icon: MODE_META[mode].icon, view: MODE_META[mode].defaultView,
   })),
@@ -84,7 +84,7 @@ function createCommandIcon(id: CreateCommandId): React.ComponentType<{ size?: nu
   switch (id) {
     case 'create-element':  return ElementIcon;
     case 'create-object':   return ObjectIcon;
-    case 'create-strategy': return NavStrategyIcon;
+    case 'create-strategy': return NavPortfolioIcon;
   }
 }
 
@@ -155,7 +155,7 @@ export function CommandPalette({ returnTo, onNavigate, onViewChange, onOpenItem,
 
   const handleCreateCommand = (id: CreateCommandId) => {
     if (id === 'create-strategy') {
-      onNavigate({ strategyCreate: true });
+      onNavigate({ portfolioCreate: true });
       close();
       return;
     }

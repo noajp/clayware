@@ -17,7 +17,7 @@
 // second table for the same reason — element_comments has a `mentions
 // uuid[]` column too, but the composer's mention picker filters to
 // `type === 'human' && user_id` on both tables (ElementCommentsPanel.tsx,
-// StrategyCommentsPanel.tsx), so an ai_agent Worker can never be mentioned
+// PortfolioCommentsPanel.tsx), so an ai_agent Worker can never be mentioned
 // through it. `@Claude` stays plain text on every path that can write it —
 // see ADR 0012's rejected option 5 for why that is not a workaround but the
 // only route that actually works.

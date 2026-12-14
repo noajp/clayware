@@ -37,6 +37,6 @@ export function openAttachmentOwner(f: FileOwnerRef): void {
     openInApp('objects', { objectId: f.element_object_id });
   }
   else if (f.object_id) openInApp('objects', { objectId: f.object_id });
-  else if (f.strategy_id) openInApp('strategy', { strategyId: f.strategy_id });
+  else if (f.strategy_id) openInApp('portfolio', { portfolioId: f.strategy_id });
   else if (f.folder_id) openInApp('files', { files: { folderId: f.folder_id } });
 }

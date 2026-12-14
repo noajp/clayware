@@ -1,5 +1,5 @@
 import { createObject, createElement } from '@/hooks/useSupabase';
-import { addStrategyChild, createStrategy } from '@/hooks/strategyData';
+import { addPortfolioChild, createPortfolio } from '@/hooks/portfolioData';
 import { createVision } from '@/hooks/visionData';
 import type { Locale } from '@/Function/i18n/locales';
 import { starterContent } from './starterContent';
@@ -32,13 +32,13 @@ export async function seedStarterSpace(spaceId: string, locale: Locale): Promise
   // a Vision the database makes up for the Space.
   const vision = await createVision(content.vision.name, content.vision.description, spaceId);
   for (const group of content.portfolios) {
-    const parent = await createStrategy({ name: group.name, description: group.description, activity_space_id: spaceId, vision_id: vision.id }, []);
+    const parent = await createPortfolio({ name: group.name, description: group.description, activity_space_id: spaceId, vision_id: vision.id }, []);
     for (const portfolio of group.children) {
-      const child = await createStrategy(
+      const child = await createPortfolio(
         { name: portfolio.name, description: portfolio.description, activity_space_id: spaceId, vision_id: vision.id },
         portfolio.objectKeys.flatMap((key) => objectIds.get(key) ?? []),
       );
-      await addStrategyChild(parent.id, child.id);
+      await addPortfolioChild(parent.id, child.id);
     }
   }
 }

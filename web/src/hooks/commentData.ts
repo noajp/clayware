@@ -271,13 +271,13 @@ export async function toggleReaction(params: {
   emoji: string;
   elementId?: string | null;
   commentId?: string | null;
-  strategyId?: string | null;
+  portfolioId?: string | null;
   objectId?: string | null;
   visionId?: string | null;
 }): Promise<'added' | 'removed'> {
-  const { userId, emoji, elementId, commentId, strategyId, objectId, visionId } = params;
+  const { userId, emoji, elementId, commentId, portfolioId, objectId, visionId } = params;
   let q = supabase.from('element_reactions').select('id').eq('user_id', userId).eq('emoji', emoji);
-  q = elementId ? q.eq('element_id', elementId) : strategyId ? q.eq('strategy_id', strategyId)
+  q = elementId ? q.eq('element_id', elementId) : portfolioId ? q.eq('strategy_id', portfolioId)
     : objectId ? q.eq('object_id', objectId)
     : visionId ? q.eq('vision_id', visionId) : q.eq('comment_id', commentId!);
   const { data: existing } = await q.maybeSingle();
@@ -290,7 +290,7 @@ export async function toggleReaction(params: {
     emoji,
     element_id: elementId ?? null,
     comment_id: commentId ?? null,
-    strategy_id: strategyId ?? null,
+    strategy_id: portfolioId ?? null,
     object_id: objectId ?? null,
     vision_id: visionId ?? null,
   });
@@ -298,21 +298,21 @@ export async function toggleReaction(params: {
 }
 
 /** The reactions on a Portfolio — cached per Portfolio, refreshed after a toggle. */
-export function useStrategyReactions(strategyId: string) {
+export function usePortfolioReactions(portfolioId: string) {
   const qc = useQueryClient();
-  const key = useMemo(() => ['strategy-reactions', strategyId] as const, [strategyId]);
+  const key = useMemo(() => ['strategy-reactions', portfolioId] as const, [portfolioId]);
   const query = useQuery({
     queryKey: key,
     queryFn: async (): Promise<ElementReaction[]> => {
-      const { data, error } = await supabase.from('element_reactions').select('*').eq('strategy_id', strategyId);
+      const { data, error } = await supabase.from('element_reactions').select('*').eq('strategy_id', portfolioId);
       if (error) throw error;
       return (data ?? []) as ElementReaction[];
     },
   });
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: key }), [qc, key]);
-  return { reactions: query.data ?? NO_STRATEGY_REACTIONS, refresh };
+  return { reactions: query.data ?? NO_PORTFOLIO_REACTIONS, refresh };
 }
-const NO_STRATEGY_REACTIONS: ElementReaction[] = [];
+const NO_PORTFOLIO_REACTIONS: ElementReaction[] = [];
 
 /** An Object's own reactions (element_reactions.object_id). */
 export function useObjectReactions(objectId: string) {
@@ -327,7 +327,7 @@ export function useObjectReactions(objectId: string) {
     },
   });
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: key }), [qc, key]);
-  return { reactions: query.data ?? NO_STRATEGY_REACTIONS, refresh };
+  return { reactions: query.data ?? NO_PORTFOLIO_REACTIONS, refresh };
 }
 
 /** A Vision's own reactions (element_reactions.vision_id). */
@@ -344,5 +344,5 @@ export function useVisionReactions(visionId: string | null) {
     },
   });
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: key }), [qc, key]);
-  return { reactions: query.data ?? NO_STRATEGY_REACTIONS, refresh };
+  return { reactions: query.data ?? NO_PORTFOLIO_REACTIONS, refresh };
 }
