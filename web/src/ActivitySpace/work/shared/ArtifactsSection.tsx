@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, List as ListIcon, ScrollRow, X } from '@/ui/icons';
+import { LayoutGrid, List as ListIcon, X } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -104,8 +104,7 @@ type Card = { key: string; kind: ArtifactKind; id: string; name: string; mime: s
 /** A page's related documents — files uploaded to it, and the documents,
  *  Notes and decks placed on it — under "Related": as cards (a preview of it,
  *  its name, who added it and when, the way a team site shows its documents)
- *  in one row that scrolls sideways, or all as tiles, or as a list — the
- *  person's choice, kept in this browser. Added to from the page's paperclip
+ *  as tiles, or as a list — the person's choice, kept in this browser. Added to from the page's paperclip
  *  (`AddRelatedMenuItems`). With nothing in it, it takes no room. */
 export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   subject: ArtifactSubject;
@@ -229,15 +228,10 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
       {panel}
       {input}
       {previewing && <FileDialog fileId={previewing} onClose={() => setPreviewing(null)} />}
-      {layout === 'row' ? (
-        // One row that scrolls sideways: each card its own width, the row
-        // never taller than one card.
-        <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
-          {cards.map((a) => card(a, 'w-60 shrink-0 snap-start'))}
-        </div>
-      ) : layout === 'tiles' ? (
-        // Every card at once, as many to a line as fit.
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(208px,1fr))] gap-4">
+      {layout === 'tiles' ? (
+        // Every card at once, as many to a line as fit, each no wider than
+        // a document needs to be told apart.
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,200px))] gap-3">
           {cards.map((a) => card(a, 'min-w-0'))}
         </div>
       ) : (
@@ -259,21 +253,20 @@ export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   );
 }
 
-type RelatedLayout = 'row' | 'tiles' | 'list';
+type RelatedLayout = 'tiles' | 'list';
 const LAYOUT_KEY = 'clayware.related.layout';
 const LAYOUTS: { id: RelatedLayout; label: string; icon: React.ReactNode }[] = [
-  { id: 'row', label: 'One row', icon: <ScrollRow size={14} /> },
   { id: 'tiles', label: 'Tiles', icon: <LayoutGrid size={14} /> },
   { id: 'list', label: 'List', icon: <ListIcon size={14} /> },
 ];
 function readLayout(): RelatedLayout {
-  if (typeof window === 'undefined') return 'row';
+  if (typeof window === 'undefined') return 'tiles';
   const saved = window.localStorage.getItem(LAYOUT_KEY);
-  return LAYOUTS.some((l) => l.id === saved) ? (saved as RelatedLayout) : 'row';
+  return LAYOUTS.some((l) => l.id === saved) ? (saved as RelatedLayout) : 'tiles';
 }
 
-/** How Related lays its documents out — one row that scrolls, every one as
- *  tiles, or a list — as three small buttons at the heading's right. */
+/** How Related lays its documents out — every one as tiles, or a list — as
+ *  two small buttons at the heading's right. */
 function LayoutSwitch({ value, onChange }: { value: RelatedLayout; onChange: (next: RelatedLayout) => void }) {
   const { t } = useI18n();
   return (
