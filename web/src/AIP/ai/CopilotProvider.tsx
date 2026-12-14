@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { clayWorkOf } from './clayWork';
 import { copilotTitleOf, toKeptMessages, useClaywareCopilot, type CopilotMessage } from './useClaywareCopilot';
 import { forkKeptMessages } from './copilotQueue';
 import { shouldOpenMainOnArrival, type CopilotArrivalTransition } from './copilotArrival';
@@ -240,7 +241,11 @@ export function useCopilotConversation(): Conversation {
   return conversation;
 }
 
-/** Reads whether Clay is currently streaming a reply; safe outside CopilotProvider. */
-export function useCopilotStreaming(): boolean {
-  return useContext(CopilotContext)?.streaming ?? false;
+/** Whether Clay is at work and on how many things at once, for its mark;
+ *  at rest outside a CopilotProvider. */
+export function useClayWork(): { working: boolean; cells: number } {
+  const conversation = useContext(CopilotContext);
+  const messages = conversation?.messages;
+  const streaming = conversation?.streaming ?? false;
+  return useMemo(() => clayWorkOf(messages ?? [], streaming), [messages, streaming]);
 }

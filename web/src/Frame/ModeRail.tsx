@@ -11,8 +11,8 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { useSustainments } from '@/hooks/useSustainments';
 import { useNotifications } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { useCopilotStreaming } from '@/AIP/ai/CopilotProvider';
-import { RailPlus } from '@/ui/icons';
+import { useClayWork } from '@/AIP/ai/CopilotProvider';
+import { ClayMark, RailPlus } from '@/ui/icons';
 import { RailTip } from '@/Frame/RailTip';
 import type { Sustainment } from '@/types/database';
 
@@ -80,7 +80,9 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   // Inbox's unread count, the same hook and count the notifications read.
   const { user } = useAuthContext();
   const { unreadCount } = useNotifications(user?.id ?? null);
-  const clayWorking = useCopilotStreaming();
+  // Clay's face on its button is alive: it glances and blinks, and divides
+  // over the work while Clay is at it.
+  const clay = useClayWork();
   const openId = activeView === 'sustainment' ? sustainmentId : null;
 
   const savedRaw = useSyncExternalStore(subscribeOrder, readOrderRaw, () => null);
@@ -112,11 +114,8 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
       const name = unread ? `${t(label)} (${unreadCount})` : t(label);
       return (
         <RailItem key={key} id={key} name={name} on={on} onClick={() => onSelect(id)}>
-          <Icon size={ICON} />
+          {id === 'action' ? <ClayMark size={ICON} alive working={clay.working} cells={clay.cells} /> : <Icon size={ICON} />}
           {unread && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
-          {id === 'action' && clayWorking && (
-            <span aria-hidden className="absolute right-2 top-2 size-2 animate-pulse rounded-full bg-primary" />
-          )}
         </RailItem>
       );
     }

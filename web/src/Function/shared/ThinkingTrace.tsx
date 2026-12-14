@@ -57,14 +57,16 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
   if (!working && steps.length === 0) return null;
   const expanded = steps.length > 0 && (manual ?? working);
   const failed = failures ?? steps.filter((s) => s.status === 'error').length;
-  const workingLine = <WorkingLine working={working} seconds={seconds} progress={progress} />;
+  // Clay's mark divides over the calls running side by side.
+  const cells = working ? steps.filter((s) => s.status === 'running').length : 1;
+  const workingLine = <WorkingLine working={working} seconds={seconds} progress={progress} cells={cells} />;
   if (steps.length === 0) return <div className={cn('text-[13px] leading-5', className)}>{workingLine}</div>;
 
   return (
     <div className={cn('min-w-0 text-[13px] leading-5', className)}>
       <button type="button" aria-expanded={expanded} aria-controls={`${id}-trace`} onClick={() => setManual(!expanded)}
         className="group/cot -mx-1.5 flex min-h-6 max-w-full items-center gap-2 rounded-md px-1.5 text-left font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
-        <ClayMark size={16} working={working} className="text-foreground" />
+        <ClayMark size={16} working={working} cells={cells} className="text-foreground" />
         <span className="min-w-0 truncate">{steps.length === 1 ? t('Used 1 tool') : t('Used {n} tools', { n: steps.length })}</span>
         {!expanded && seconds != null && <span className="shrink-0 font-normal tabular-nums text-muted-foreground">{t('{n}s', { n: seconds })}</span>}
         {failed > 0 && <span className="shrink-0 font-normal text-[var(--status-danger)]">{t('{n} failed', { n: failed })}</span>}
@@ -123,13 +125,13 @@ function Step({ step, arriving, open, onToggle }: {
 
 /** Under the steps: Clay's mark at work and "Thinking…" with light sweeping across it, then
  *  a check and how long it took. The ticking time is not announced. */
-function WorkingLine({ working, seconds, progress }: { working: boolean; seconds: number | null; progress?: string | null }) {
+function WorkingLine({ working, seconds, progress, cells = 1 }: { working: boolean; seconds: number | null; progress?: string | null; cells?: number }) {
   const { t } = useI18n();
   if (!working && seconds == null) return null;
   return (
     <div className="flex min-h-6 items-center gap-2 text-muted-foreground">
       <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
-        {working ? <ClayMark size={16} working className="text-foreground" /> : <Check size={14} strokeWidth={2.5} className="animate-scale-in" />}
+        {working ? <ClayMark size={16} working cells={cells} className="text-foreground" /> : <Check size={14} strokeWidth={2.5} className="animate-scale-in" />}
       </span>
       <span role="status" className="min-w-0 truncate">
         {working ? <span className="animate-shimmer">{progress || t('Thinking…')}</span> : t('Thought for {n}s', { n: seconds! })}
