@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInitiativeTree, flattenInitiativeTree, planInitiativeDrop } from '../src/ActivitySpace/work/strategy/initiative/initiativeTree';
+import { buildInitiativeTree, flattenInitiativeTree, planInitiativeDrop } from '../src/ActivitySpace/work/portfolio/initiativeTree';
 
 const s = (id: string, parentIds: string[] = [], objectIds: string[] = [], created_at = '2026-11-01T00:00:00Z') =>
   ({ id, name: id, vision_id: null, parentIds, objectIds, created_at });

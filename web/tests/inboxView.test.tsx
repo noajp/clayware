@@ -80,7 +80,7 @@ vi.mock('@/hooks/clayRequestData', () => ({
   useClayRequests: () => ({ requests: [], loading: false, refresh: () => {} }),
 }));
 
-vi.mock('@/ActivitySpace/work/execution/element/ElementDetailView', () => ({
+vi.mock('@/ActivitySpace/work/element/ElementDetailView', () => ({
   ElementDetailView: (props: Record<string, unknown>) => {
     detailProps(props);
     // The Element's header carries the Inbox's read and archive buttons.

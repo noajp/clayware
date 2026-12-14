@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { RailRow } from '@/Function/shared/RailRow';
 import { useIntentBindingsForTargets, useStrategies } from '@/hooks/useSupabase';
-import { collectDecisionReviews } from '@/ActivitySpace/work/strategy/initiative/initiativeReviewModel';
+import { collectDecisionReviews } from '@/ActivitySpace/work/portfolio/initiativeReviewModel';
 import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
 import { useWidgetEmpty, useWidgetMeta } from '../WidgetFrame';
 import type { WidgetHost } from '../types';

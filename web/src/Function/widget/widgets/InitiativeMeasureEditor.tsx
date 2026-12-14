@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { InitiativeMeasures } from '@/ActivitySpace/work/strategy/initiative/InitiativeMeasures';
-import { InitiativeIntentProvider, useInitiativeIntentContext } from '@/ActivitySpace/work/strategy/initiative/InitiativeIntent';
+import { InitiativeMeasures } from '@/ActivitySpace/work/portfolio/InitiativeMeasures';
+import { InitiativeIntentProvider, useInitiativeIntentContext } from '@/ActivitySpace/work/portfolio/InitiativeIntent';
 
 /** Reuse the same saved conditions from any strategic lens, even without a Measures widget. */
 export function InitiativeMeasureEditor({ initiativeId, initiativeName, children }: {

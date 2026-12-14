@@ -3,7 +3,7 @@ import { embedSpecsIn } from '@/Function/notebook/editor/embedBlocks';
 import {
   boundFrameSpec, draftFrameSpec, elementsOn, frameRef, labelColumnEm, measureStanding,
   placedFrameIds, unplacedFrameRows,
-} from '@/ActivitySpace/work/strategy/initiative/frameLineModel';
+} from '@/ActivitySpace/work/portfolio/frameLineModel';
 
 const fence = (body: string, lang = 'clayware') => '```' + lang + '\n' + body + '\n```';
 

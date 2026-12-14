@@ -57,7 +57,7 @@
 - 菱形の枠だけ、20px、線 1.8。色は既定で赤 `--status-danger`。Settings › Preferences の Milestone color で、人ごとにトークンの色から選べる（`milestoneColor.ts`・`useMilestoneColor`）。期日を過ぎて仕事が残っているものは、選んだ色によらず赤
 - 中は進み具合で時計回りに塗る（`milestoneProgress.ts`）
 
-## 履歴の線 — `ActivitySpace/work/execution/element/ActivityFeed.tsx`・`historyLine.ts`
+## 履歴の線 — `ActivitySpace/work/element/ActivityFeed.tsx`・`historyLine.ts`
 
 - 欄の名前は「History（履歴）」
 - 本線はキーの青。仕事を動かしたもの（作成・状態・移動・引き継ぎ）が線の上の点。いちばん新しい点は輪（今の状態）

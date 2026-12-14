@@ -95,7 +95,7 @@ describe('isEntryPoint', () => {
   });
 
   it('does not treat ordinary modules as entry points', () => {
-    expect(isEntryPoint('src/ActivitySpace/work/execution/object/ListTable.tsx')).toBe(false);
+    expect(isEntryPoint('src/ActivitySpace/work/object/ListTable.tsx')).toBe(false);
     expect(isEntryPoint('src/hooks/useSupabase.ts')).toBe(false);
   });
 });

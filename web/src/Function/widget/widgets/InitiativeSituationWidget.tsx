@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useObjects, useStrategies } from '@/hooks/useSupabase';
-import { InitiativeSituation } from '@/ActivitySpace/work/strategy/initiative/InitiativeSituation';
+import { InitiativeSituation } from '@/ActivitySpace/work/portfolio/InitiativeSituation';
 import type { WidgetHost } from '../types';
 
 /**

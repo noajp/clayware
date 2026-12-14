@@ -9,7 +9,7 @@ import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
 import { ActionsButton } from '@/Function/shared/ActionMenus';
-import { useVisionActions } from '@/ActivitySpace/work/strategy/vision/visionActions';
+import { useVisionActions } from '@/ActivitySpace/work/vision/visionActions';
 import { useMyVisionRoles, useVisions } from '@/hooks/visionData';
 import { useArchivedObjects } from '@/hooks/useObjectArchive';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';

@@ -26,7 +26,7 @@ import {
   toDecision,
   type DecisionStatus,
   type ReviewState,
-} from '@/ActivitySpace/work/strategy/initiative/initiativeDecisionModel';
+} from '@/ActivitySpace/work/portfolio/initiativeDecisionModel';
 
 /** What the widget is about, plus the things it contains that a binding may
  *  land on instead — an Object's Elements. */

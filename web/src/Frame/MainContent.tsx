@@ -17,19 +17,19 @@ const viewLoading = () => (
   </div>
 );
 const InboxView = dynamic(() => import('@/ActivitySpace/action/inbox/InboxView').then(m => m.InboxView), { ssr: false, loading: viewLoading });
-const StrategyShell = dynamic(() => import('@/ActivitySpace/work/strategy/initiative/StrategyShell').then(m => m.StrategyShell), { ssr: false, loading: viewLoading });
-const StrategyCreateDialog = dynamic(() => import('@/ActivitySpace/work/strategy/initiative/StrategyShell').then(m => m.StrategyCreateDialog), { ssr: false });
-const VisionView = dynamic(() => import('@/ActivitySpace/work/strategy/vision/VisionView').then(m => m.VisionView), { ssr: false, loading: viewLoading });
+const StrategyShell = dynamic(() => import('@/ActivitySpace/work/portfolio/StrategyShell').then(m => m.StrategyShell), { ssr: false, loading: viewLoading });
+const StrategyCreateDialog = dynamic(() => import('@/ActivitySpace/work/portfolio/StrategyShell').then(m => m.StrategyCreateDialog), { ssr: false });
+const VisionView = dynamic(() => import('@/ActivitySpace/work/vision/VisionView').then(m => m.VisionView), { ssr: false, loading: viewLoading });
 const PeopleView = dynamic(() => import('@/ActivitySpace/work/people/PeopleView').then(m => m.PeopleView), { ssr: false, loading: viewLoading });
 const NotebookSurface = dynamic(() => import('@/ActivitySpace/work/artifacts/notebook/NotebookSurface').then(m => m.NotebookSurface), { ssr: false, loading: viewLoading });
-const ElementScreen = dynamic(() => import('@/ActivitySpace/work/execution/element/ElementScreen').then(m => m.ElementScreen), { ssr: false, loading: viewLoading });
-const ObjectScreen = dynamic(() => import('@/ActivitySpace/work/execution/object/ObjectScreen').then(m => m.ObjectScreen), { ssr: false, loading: viewLoading });
+const ElementScreen = dynamic(() => import('@/ActivitySpace/work/element/ElementScreen').then(m => m.ElementScreen), { ssr: false, loading: viewLoading });
+const ObjectScreen = dynamic(() => import('@/ActivitySpace/work/object/ObjectScreen').then(m => m.ObjectScreen), { ssr: false, loading: viewLoading });
 const TableView = dynamic(() => import('@/ActivitySpace/work/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/work/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
 const SlidesView = dynamic(() => import('@/ActivitySpace/work/artifacts/slides').then(m => m.SlidesView), { ssr: false, loading: viewLoading });
-const PortfolioListView = dynamic(() => import('@/ActivitySpace/work/strategy/lists/ActivityListViews').then(m => m.PortfolioListView), { ssr: false, loading: viewLoading });
-const ObjectListView = dynamic(() => import('@/ActivitySpace/work/strategy/lists/ActivityListViews').then(m => m.ObjectListView), { ssr: false, loading: viewLoading });
-const ElementListView = dynamic(() => import('@/ActivitySpace/work/strategy/lists/ActivityListViews').then(m => m.ElementListView), { ssr: false, loading: viewLoading });
+const PortfolioListView = dynamic(() => import('@/ActivitySpace/work/vision/lists/ActivityListViews').then(m => m.PortfolioListView), { ssr: false, loading: viewLoading });
+const ObjectListView = dynamic(() => import('@/ActivitySpace/work/vision/lists/ActivityListViews').then(m => m.ObjectListView), { ssr: false, loading: viewLoading });
+const ElementListView = dynamic(() => import('@/ActivitySpace/work/vision/lists/ActivityListViews').then(m => m.ElementListView), { ssr: false, loading: viewLoading });
 const ProfileView = dynamic(() => import('@/ActivitySpace/work/profile/ProfileView').then(m => m.ProfileView), { ssr: false, loading: viewLoading });
 const SustainmentConsole = dynamic(() => import('@/ActivitySpace/sustainment/console/SustainmentConsole').then(m => m.SustainmentConsole), { ssr: false, loading: viewLoading });
 const SustainmentView = dynamic(() => import('@/ActivitySpace/sustainment/SustainmentView').then(m => m.SustainmentView), { ssr: false, loading: viewLoading });

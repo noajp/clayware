@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragRange, fittingZoom, linkRoute, PX_PER_DAY, spreadMarks, timelineRange } from '@/ActivitySpace/work/execution/object/timeline/ganttRange';
+import { dragRange, fittingZoom, linkRoute, PX_PER_DAY, spreadMarks, timelineRange } from '@/ActivitySpace/work/object/timeline/ganttRange';
 
 const d = (day: number) => new Date(2026, 10, day);
 const ymd = (x: Date | null) => (x ? `${x.getMonth() + 1}/${x.getDate()}` : null);

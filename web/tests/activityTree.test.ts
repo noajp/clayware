@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { portfolioOfObject } from '@/ActivitySpace/work/strategy/initiative/initiativeTree';
+import { portfolioOfObject } from '@/ActivitySpace/work/portfolio/initiativeTree';
 import { objectInSpace } from '@/Function/space/objectInSpace';
 import { activityTree, litRow, objectRowKey, portfolioRowKey, rowsOf, visionRowKey } from '@/Frame/sidebar/activityTree';
 

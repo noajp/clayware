@@ -4,7 +4,7 @@ import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 import type { ElementStatus } from '@/types/database';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { QuickAddElementPopup, type NewElementInput } from '@/ActivitySpace/work/execution/element/QuickAddElementPopup';
+import { QuickAddElementPopup, type NewElementInput } from '@/ActivitySpace/work/element/QuickAddElementPopup';
 import {
   fetchAllWorkers,
   useElementTemplates,

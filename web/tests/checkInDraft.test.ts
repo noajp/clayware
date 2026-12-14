@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkInAttempt, checkInBase, checkInChange, checkInFailure, hasNewerCheckInVersion, type CheckInDraft } from '../src/ActivitySpace/work/execution/element/checkIn/checkInDraft';
+import { checkInAttempt, checkInBase, checkInChange, checkInFailure, hasNewerCheckInVersion, type CheckInDraft } from '../src/ActivitySpace/work/element/checkIn/checkInDraft';
 import type { Element } from '../src/types/database';
 
 const element = (patch: Partial<Element> = {}): Element => ({

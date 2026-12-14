@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useDecisionLab } from '@/hooks/useDecisionLab';
 import { recordDecisionLabDecision } from '@/hooks/decisionLabDecision';
-import { DecisionLab, type DecisionLabChoice } from '@/ActivitySpace/work/strategy/initiative/DecisionLab';
-import { decisionLabRecord } from '@/ActivitySpace/work/strategy/initiative/decisionLabRecord';
-import { compareDecisionLab } from '@/ActivitySpace/work/strategy/initiative/decisionLabModel';
-import { useInitiativeIntentContext } from '@/ActivitySpace/work/strategy/initiative/InitiativeIntent';
+import { DecisionLab, type DecisionLabChoice } from '@/ActivitySpace/work/portfolio/DecisionLab';
+import { decisionLabRecord } from '@/ActivitySpace/work/portfolio/decisionLabRecord';
+import { compareDecisionLab } from '@/ActivitySpace/work/portfolio/decisionLabModel';
+import { useInitiativeIntentContext } from '@/ActivitySpace/work/portfolio/InitiativeIntent';
 import { toDateOnlyString } from '@/Function/shared/dateUtils';
 import { translate, useI18n } from '@/Function/i18n/I18nProvider';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
 import type { WidgetHost } from '../types';
 
-const ElementDetailView = dynamic(() => import('@/ActivitySpace/work/execution/element/ElementDetailView').then((module) => module.ElementDetailView), {
+const ElementDetailView = dynamic(() => import('@/ActivitySpace/work/element/ElementDetailView').then((module) => module.ElementDetailView), {
   loading: () => <p className="p-4 text-[13px] leading-5 text-muted-foreground">{translate('Loading Element…')}</p>,
 });
 

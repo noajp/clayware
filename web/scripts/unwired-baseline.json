@@ -14,7 +14,7 @@
     "src/Function/shared/workTrace.ts#splitStepTitle": "traceStepFromRunStep が使う純粋な分割（ステップ名のラベル／チップ分離）。呼び出し元が同一ファイルのため走査からは未配線に見える。tests/workTrace.test.ts が直接確かめるために export している",
     "src/Function/shared/workTrace.ts#traceStepFromRunStep": "traceFromRunSteps が使う純粋な変換（エンジンのステップ→トレースの行）。呼び出し元が同一ファイルのため走査からは未配線に見える。tests/workTrace.test.ts が直接確かめるために export している",
     "src/Function/shared/attachments/openOwner.ts#fileResultRoute": "openFoundFile が使う純粋な行き先判定（ファイル結果は最新版の id でファイル自体を開く／ファイルが無ければ null でホストに落とす）。呼び出し元が同一ファイルのため走査からは未配線に見える。tests/openOwner.test.ts が直接確かめるために export している",
-    "src/ActivitySpace/work/execution/element/board/BoardColumn.tsx#BOARD_GROUND": "ボードの地の単一トークン。BoardColumn / BoardLane が同一ファイル内で使い、全ボード（Chain / Cascade）はこの部品経由で地を継ぐため外部 import はない。地の値を一箇所に固定するために export している",
+    "src/ActivitySpace/work/element/board/BoardColumn.tsx#BOARD_GROUND": "ボードの地の単一トークン。BoardColumn / BoardLane が同一ファイル内で使い、全ボード（Chain / Cascade）はこの部品経由で地を継ぐため外部 import はない。地の値を一箇所に固定するために export している",
     "src/shared/designTokens.ts#CARD": "影のあるカードの基底トークン。Phase 1.5 で導入面（ハーネス／コネクタ／レジストリのカード）が CARD_FLAT に移り、現在の利用者はいないが、他の面の基底として定義はそのまま残す",
     "src/AIP/harness/installReturn.ts#serializeInstallSession": "保存ラッパー（saveInstallSession）が使う純粋な変換。壊れた保存値を弾く検証とあわせて tests/harnessInstallReturn.test.ts が直接確かめるために export している",
     "src/AIP/harness/installReturn.ts#parseInstallSession": "取り出しラッパー（takeInstallSession）が使う純粋な検証。serializeInstallSession と対で tests/harnessInstallReturn.test.ts が直接確かめるために export している",
