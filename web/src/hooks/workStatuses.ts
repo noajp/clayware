@@ -83,19 +83,19 @@ export function useWorkStatusCounts(spaceId: string | null | undefined): Record<
     enabled: !!spaceId,
     staleTime: 30_000,
     queryFn: async () => {
-      const [objects, strategies] = await Promise.all([
+      const [objects, portfolios] = await Promise.all([
         supabase.from('objects').select('work_stage, work_status_id').eq('activity_space_id', spaceId!).is('archived_at', null),
         supabase.from('strategies').select('work_stage, work_status_id').eq('activity_space_id', spaceId!),
       ]);
       if (objects.error) throw objects.error;
-      if (strategies.error) throw strategies.error;
+      if (portfolios.error) throw portfolios.error;
       const out: Record<string, { objects: number; strategies: number }> = {};
       const add = (row: { work_stage: string; work_status_id: string | null }, kind: 'objects' | 'strategies') => {
         const key = row.work_status_id ?? row.work_stage;
         (out[key] ??= { objects: 0, strategies: 0 })[kind] += 1;
       };
       for (const row of objects.data ?? []) add(row, 'objects');
-      for (const row of strategies.data ?? []) add(row, 'strategies');
+      for (const row of portfolios.data ?? []) add(row, 'strategies');
       return out;
     },
   });

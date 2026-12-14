@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useObjects, useStrategies } from '@/hooks/useSupabase';
+import { useObjects, usePortfolios } from '@/hooks/useSupabase';
 import { useWidgetEmpty, useWidgetMeta } from '../WidgetFrame';
 import { effortFlow, isFoldedNode, type FlowNode } from './effortFlowModel';
 import { DimensionPicker } from '../DimensionPicker';
@@ -40,7 +40,7 @@ export interface FlowParams {
 export function EffortFlowWidget({ host, params, setParams }: WidgetProps) {
   const { t } = useI18n();
   const { dimensions } = params as unknown as FlowParams;
-  const { data: strategies } = useStrategies();
+  const { data: portfolios } = usePortfolios();
   // Object and Portfolio buckets are uuids; the names come from the explorer,
   // not from `element.objects`, which the type documents as populated only on
   // the views that need it.
@@ -49,17 +49,17 @@ export function EffortFlowWidget({ host, params, setParams }: WidgetProps) {
   const ctx = useMemo<DimensionContext>(() => {
     const objectNames = new Map(explorer.objects.map((o) => [o.id, o.name]));
 
-    const initiativesByObject = new Map<string, { id: string; name: string }[]>();
-    for (const s of strategies) {
+    const portfoliosByObject = new Map<string, { id: string; name: string }[]>();
+    for (const s of portfolios) {
       for (const objectId of s.objectIds) {
-        initiativesByObject.set(objectId, [
-          ...(initiativesByObject.get(objectId) ?? []),
+        portfoliosByObject.set(objectId, [
+          ...(portfoliosByObject.get(objectId) ?? []),
           { id: s.id, name: s.name },
         ]);
       }
     }
-    return { objectNames, initiativesByObject };
-  }, [explorer.objects, strategies]);
+    return { objectNames, portfoliosByObject };
+  }, [explorer.objects, portfolios]);
 
   // Finished work is not where the people are. The filter is the widget's,
   // not the model's — a flow of closed Elements is a fine question, just not
@@ -82,8 +82,8 @@ export function EffortFlowWidget({ host, params, setParams }: WidgetProps) {
   const open_ = (node: FlowNode) => {
     if (isFoldedNode(node)) return;
     if (node.dimension === 'campaign') {
-      host.onNavigate?.({ strategyId: node.entityId });
-      host.onViewChange?.('strategy');
+      host.onNavigate?.({ portfolioId: node.entityId });
+      host.onViewChange?.('portfolio');
     } else if (node.dimension === 'object') {
       host.onNavigate?.({ objectId: node.entityId });
       // 'objects' is the view id for the Object surface — 'execution' is the

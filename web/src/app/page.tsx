@@ -487,10 +487,10 @@ function WorkspaceContent({
   const lastActivityScreen = useRef<{ spaceId: string | null; view: string; navigation: Partial<NavigationState> } | null>(null);
   useEffect(() => {
     if (railSectionOf(activeTab.activeView) !== 'work') return;
-    const { visionId, strategyId, objectId, elementId } = activeTab.navigation;
+    const { visionId, portfolioId, objectId, elementId } = activeTab.navigation;
     lastActivityScreen.current = {
       spaceId: activeSpaceId, view: activeTab.activeView,
-      navigation: { visionId, strategyId, objectId, elementId },
+      navigation: { visionId, portfolioId, objectId, elementId },
     };
   }, [activeSpaceId, activeTab.activeView, activeTab.navigation]);
 
@@ -513,7 +513,7 @@ function WorkspaceContent({
       // The first time: the first Vision.
       const last = lastActivityScreen.current;
       if (last && last.spaceId === activeSpaceId) openInTab(last.view, last.navigation);
-      else openInTab('vision', { strategyId: null, visionId: visions[0]?.id ?? null });
+      else openInTab('vision', { portfolioId: null, visionId: visions[0]?.id ?? null });
       return;
     }
     setActiveNavigation({ workerId: null, unitId: null });
@@ -937,7 +937,7 @@ function WorkspaceContent({
       </div>
 
       {/* Global ⌘K command palette */}
-      <CommandPalette returnTo={{ view: activeTab.activeView, objectId: activeTab.navigation.objectId ?? null, strategyId: activeTab.navigation.strategyId ?? null, visionId: activeTab.navigation.visionId ?? null }} onNavigate={setActiveNavigation} onViewChange={setActiveView} onOpenItem={openItem} onNewTab={handleNewTab} onOpenSettings={handleOpenSettings} canGoBack={canGoBack} onGoBack={goBack} canGoForward={canGoForward} onGoForward={goForward} />
+      <CommandPalette returnTo={{ view: activeTab.activeView, objectId: activeTab.navigation.objectId ?? null, portfolioId: activeTab.navigation.portfolioId ?? null, visionId: activeTab.navigation.visionId ?? null }} onNavigate={setActiveNavigation} onViewChange={setActiveView} onOpenItem={openItem} onNewTab={handleNewTab} onOpenSettings={handleOpenSettings} canGoBack={canGoBack} onGoBack={goBack} canGoForward={canGoForward} onGoForward={goForward} />
       <DiscoverModal open={discoverOpen} onOpenChange={setDiscoverOpen} />
 
       {/* Global C → quick-add Element popup. Context Object = the one open in
@@ -968,7 +968,7 @@ function WorkspaceContent({
         onSubmit={async ({ name, description, artifactKeys }) => {
           const vision = await createVision(name, description);
           await addToNew(placeArtifacts({ kind: 'vision', id: vision.id }, artifactKeys));
-          setActiveNavigation({ visionId: vision.id, strategyId: null });
+          setActiveNavigation({ visionId: vision.id, portfolioId: null });
           setActiveView('vision');
         }}
       />
@@ -978,8 +978,8 @@ function WorkspaceContent({
         workers={objectPopupWorkers}
         keyMissing={keyMissing}
         types={objectTypes}
-        contextLabel={objectPopupContext?.strategy?.name}
-        defaultPortfolioId={objectPopupContext?.strategy?.id}
+        contextLabel={objectPopupContext?.portfolio?.name}
+        defaultPortfolioId={objectPopupContext?.portfolio?.id}
         onSubmit={async (input) => {
           const created = await createObject({
             activity_space_id: activeSpaceId,

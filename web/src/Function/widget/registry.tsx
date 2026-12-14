@@ -122,22 +122,22 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     singleton: true,
     padded: false,
     load: async () => {
-      const { StrategyPropertiesWidget } = await import('./widgets/StrategyPropertiesWidget');
-      return StrategyPropertiesWidget;
+      const { PortfolioPropertiesWidget } = await import('./widgets/PortfolioPropertiesWidget');
+      return PortfolioPropertiesWidget;
     },
   },
   'campaign-intent': {
     type: 'campaign-intent',
     label: 'Portfolio intent',
     description: 'Why this exists, from the Portfolio it feeds',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['object'],
     zones: ['rail', 'main'],
     singleton: true,
     padded: false,
     load: async () => {
-      const { InitiativeIntentWidget } = await import('./widgets/InitiativeIntentWidget');
-      return InitiativeIntentWidget;
+      const { PortfolioIntentWidget } = await import('./widgets/PortfolioIntentWidget');
+      return PortfolioIntentWidget;
     },
   },
   'linked-note': {
@@ -161,21 +161,21 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     type: 'campaign-situation',
     label: 'Situation',
     description: 'Whether this Portfolio is going to land',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['initiative'],
     zones: ['main'],
     singleton: true,
     defaultSize: 'full',
     load: async () => {
-      const { InitiativeSituationWidget } = await import('./widgets/InitiativeSituationWidget');
-      return InitiativeSituationWidget;
+      const { PortfolioSituationWidget } = await import('./widgets/PortfolioSituationWidget');
+      return PortfolioSituationWidget;
     },
   },
   'decision-lab': {
     type: 'decision-lab',
     label: 'Decision Lab',
     description: 'Compare ways to protect a commitment and see the cost to other work',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['initiative'],
     zones: ['main'],
     singleton: true,
@@ -189,14 +189,14 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     type: 'campaign-risk',
     label: 'Risk & Load',
     description: 'Which Object is hurting, and who is carrying it',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['initiative'],
     zones: ['main'],
     singleton: true,
     defaultSize: 'full',
     load: async () => {
-      const { InitiativeRiskWidget } = await import('./widgets/InitiativeRiskWidget');
-      return InitiativeRiskWidget;
+      const { PortfolioRiskWidget } = await import('./widgets/PortfolioRiskWidget');
+      return PortfolioRiskWidget;
     },
   },
 
@@ -204,7 +204,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     type: 'intent-trail',
     label: 'Why this exists',
     description: 'The Portfolio, decisions, premises and success conditions this work stands on',
-    group: 'strategy',
+    group: 'portfolio',
     // Not `phase` yet: PhaseView hand-renders the decisions that moved its
     // dates (`usePhaseReschedules`), and accepting the subject before that
     // section becomes this widget would show the same rows twice.
@@ -250,7 +250,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     type: 'framework-okr',
     label: 'OKR',
     description: 'The Portfolio cascade, with its measures as key results',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['initiative'],
     zones: ['main'],
     singleton: true,
@@ -265,7 +265,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     type: 'framework-gap',
     label: 'Gap analysis',
     description: 'How far each reading is from the condition it is judged against',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['initiative'],
     zones: ['main'],
     singleton: true,
@@ -288,42 +288,42 @@ export const WIDGET_REGISTRY: Record<string, WidgetDefinition> = {
     type: 'campaign-measures',
     label: 'Measures',
     description: 'The conditions this Portfolio is held to',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['initiative'],
     zones: ['main'],
     singleton: true,
     defaultSize: 'full',
     load: async () => {
-      const { InitiativeMeasuresWidget } = await import('./widgets/InitiativeMeasuresWidget');
-      return InitiativeMeasuresWidget;
+      const { PortfolioMeasuresWidget } = await import('./widgets/PortfolioMeasuresWidget');
+      return PortfolioMeasuresWidget;
     },
   },
   'campaign-assumptions': {
     type: 'campaign-assumptions',
     label: 'Assumptions',
     description: 'What the plan takes as given',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['initiative'],
     zones: ['main'],
     singleton: true,
     defaultSize: 'full',
     load: async () => {
-      const { InitiativeAssumptionsWidget } = await import('./widgets/InitiativeAssumptionsWidget');
-      return InitiativeAssumptionsWidget;
+      const { PortfolioAssumptionsWidget } = await import('./widgets/PortfolioAssumptionsWidget');
+      return PortfolioAssumptionsWidget;
     },
   },
   'campaign-decisions': {
     type: 'campaign-decisions',
     label: 'Decisions',
     description: 'What was chosen, and when it is due for review',
-    group: 'strategy',
+    group: 'portfolio',
     accepts: ['initiative'],
     zones: ['main'],
     singleton: true,
     defaultSize: 'full',
     load: async () => {
-      const { InitiativeDecisionsWidget } = await import('./widgets/InitiativeDecisionsWidget');
-      return InitiativeDecisionsWidget;
+      const { PortfolioDecisionsWidget } = await import('./widgets/PortfolioDecisionsWidget');
+      return PortfolioDecisionsWidget;
     },
   },
 

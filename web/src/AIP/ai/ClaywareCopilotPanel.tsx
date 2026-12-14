@@ -31,7 +31,7 @@ import {
   type ChatRef, type ComposerTrigger,
 } from './composerTriggers';
 import { useDefinitions } from '@/hooks/definitionData';
-import { useStrategiesInSpace } from '@/hooks/strategyData';
+import { usePortfoliosInSpace } from '@/hooks/portfolioData';
 import { CopilotMessageView, AttachmentChips } from './CopilotMessages';
 import { ChatPlan } from './ChatPlan';
 import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
@@ -177,7 +177,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   } = useCopilotConversation();
   const activeSpaceId = useActiveSpaceId();
   const { data: definitions } = useDefinitions(activeSpaceId);
-  const { data: spaceStrategies } = useStrategiesInSpace();
+  const { data: spacePortfolios } = usePortfoliosInSpace();
   const activeSession = sessionId ? library.sessions.find((s) => s.id === sessionId) ?? null : null;
   // The Main chat is called that whatever its first question was.
   const isMainChat = Boolean(activeSession?.is_main);
@@ -387,7 +387,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         .slice(0, 6)
         .map((d) => ({ kind: 'harness' as const, id: d.id, title: d.name }));
     }
-    return spaceStrategies
+    return spacePortfolios
       .filter((s) => !q || s.name.toLowerCase().includes(q))
       .slice(0, 6)
       .map((s) => ({ kind: 'strategy' as const, id: s.id, title: s.name }));

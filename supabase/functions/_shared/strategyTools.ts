@@ -634,7 +634,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         if (space !== initiative.activity_space_id) {
           return { ok: false, error: "Object は Initiative と同じ Space のものだけを結び付けられます" };
         }
-        // As the app links one (strategyData.linkObjectToStrategy): a link
+        // As the app links one (portfolioData.linkObjectToPortfolio): a link
         // already there, even one made a moment ago, is left as it is.
         const { data: made, error } = await db.from("strategy_objects")
           .upsert({ strategy_id: initiative.id, object_id: objectId }, { onConflict: "strategy_id,object_id", ignoreDuplicates: true })

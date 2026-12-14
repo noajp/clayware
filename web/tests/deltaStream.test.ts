@@ -218,13 +218,13 @@ it('refreshes initiative lenses after source edits and primary-key-only deletes'
   vi.useFakeTimers();
   try {
     const qc = new QueryClient();
-    qc.setQueryData(['initiativeRisk', 'initiative-a'], { openTotal: 3 });
+    qc.setQueryData(['portfolioRisk', 'initiative-a'], { openTotal: 3 });
     qc.setQueryData(['initiative-measures', ['initiative-a']], []);
     qc.setQueryData(['strategy-intent-bundle', 'initiative-a'], {});
     applyWorkspaceDelta(qc, ctx, delta('element_assignees', 'DELETE', {}, { id: 'seat-a' }));
     applyWorkspaceDelta(qc, ctx, delta('intents', 'UPDATE', { id: 'measure-a', actual_value: 25 }));
     await vi.advanceTimersByTimeAsync(200);
-    expect(qc.getQueryState(['initiativeRisk', 'initiative-a'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(['portfolioRisk', 'initiative-a'])?.isInvalidated).toBe(true);
     expect(qc.getQueryState(['initiative-measures', ['initiative-a']])?.isInvalidated).toBe(true);
     expect(qc.getQueryState(['strategy-intent-bundle', 'initiative-a'])?.isInvalidated).toBe(true);
     qc.clear();

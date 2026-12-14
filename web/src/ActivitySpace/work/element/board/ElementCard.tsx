@@ -22,7 +22,7 @@ import { ActionTag } from '@/Function/shared/elementAction';
 import { isElementAction } from '@/Function/shared/elementActionKinds';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { BOARD_CARD, CardDescription, Chip } from './BoardColumn';
 
 // The Element card: every Execution Chain draws the same one.
@@ -225,7 +225,7 @@ export function ElementCard({ element, onRefresh, onOpen, badge, object, extra, 
                     Portfolio under it that this work came by. */}
                 {object?.via && (
                   <Chip title={object.via} className="max-w-full">
-                    <NavStrategyIcon size={12} className="shrink-0" />
+                    <NavPortfolioIcon size={12} className="shrink-0" />
                     <span className="truncate">{object.via}</span>
                   </Chip>
                 )}

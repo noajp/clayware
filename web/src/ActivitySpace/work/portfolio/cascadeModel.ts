@@ -63,12 +63,12 @@ export function cascadeObjectChips<T extends CascadeObjectRef>(
  * An id the input does not contain cannot be a root — the result is
  * empty then, rather than a level naming a Portfolio nobody can draw.
  */
-export function cascadeLevels(rootId: string, strategies: readonly CascadeNode[]): string[][] {
-  const known = new Set(strategies.map((s) => s.id));
+export function cascadeLevels(rootId: string, portfolios: readonly CascadeNode[]): string[][] {
+  const known = new Set(portfolios.map((s) => s.id));
   if (!known.has(rootId)) return [];
   // The children of each Portfolio, in the input's order.
   const childrenOf = new Map<string, string[]>();
-  for (const s of strategies) {
+  for (const s of portfolios) {
     for (const parentId of s.parentIds) {
       if (!known.has(parentId)) continue;
       const list = childrenOf.get(parentId) ?? [];
@@ -103,10 +103,10 @@ export function cascadeLevels(rootId: string, strategies: readonly CascadeNode[]
  * level here. A root the input does not contain, or one with no
  * parents, gives an empty result.
  */
-export function ancestorLevels(rootId: string, strategies: readonly CascadeNode[]): string[][] {
-  const known = new Set(strategies.map((s) => s.id));
+export function ancestorLevels(rootId: string, portfolios: readonly CascadeNode[]): string[][] {
+  const known = new Set(portfolios.map((s) => s.id));
   if (!known.has(rootId)) return [];
-  const parentsOf = new Map(strategies.map((s) => [s.id, s.parentIds] as const));
+  const parentsOf = new Map(portfolios.map((s) => [s.id, s.parentIds] as const));
   const levels: string[][] = [];
   const visited = new Set<string>([rootId]);
   let frontier = [rootId];
@@ -118,7 +118,7 @@ export function ancestorLevels(rootId: string, strategies: readonly CascadeNode[
       }
     }
     if (wanted.size === 0) break;
-    const next = strategies.filter((s) => wanted.has(s.id)).map((s) => s.id);
+    const next = portfolios.filter((s) => wanted.has(s.id)).map((s) => s.id);
     for (const id of next) visited.add(id);
     levels.push(next);
     frontier = next;
@@ -135,10 +135,10 @@ export function ancestorLevels(rootId: string, strategies: readonly CascadeNode[
  * descendant level the filter empties is dropped. A top-level Portfolio
  * reads exactly as cascadeLevels does. An unknown root gives [].
  */
-export function cascadeLineage(rootId: string, strategies: readonly CascadeNode[]): string[][] {
-  const down = cascadeLevels(rootId, strategies);
+export function cascadeLineage(rootId: string, portfolios: readonly CascadeNode[]): string[][] {
+  const down = cascadeLevels(rootId, portfolios);
   if (down.length === 0) return [];
-  const up = ancestorLevels(rootId, strategies);
+  const up = ancestorLevels(rootId, portfolios);
   const shown = new Set<string>([rootId, ...up.flat()]);
   const lineage: string[][] = [...up.reverse(), [rootId]];
   for (const level of down.slice(1)) {

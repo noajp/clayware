@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { openScreenFrom } from '@/Frame/openScreen';
 
-const isView = (v: string) => ['inbox', 'strategy', 'settings', 'tables', 'profile'].includes(v);
+const isView = (v: string) => ['inbox', 'portfolio', 'settings', 'tables', 'profile'].includes(v);
 
 describe('the open screen a reload comes back to', () => {
   it('reads back the view, where it was, and the Settings page', () => {
     const s = openScreenFrom({
-      view: 'settings', navigation: { objectId: null, strategyId: 's1' },
-      settingsReturn: 'strategy', settings: { section: 'connectors', tab: 'gone' },
+      view: 'settings', navigation: { objectId: null, portfolioId: 's1' },
+      settingsReturn: 'portfolio', settings: { section: 'connectors', tab: 'gone' },
     }, isView);
     expect(s).toEqual({
-      view: 'settings', navigation: { objectId: null, strategyId: 's1' },
-      settingsReturn: 'strategy', settings: { section: 'connectors' },
+      view: 'settings', navigation: { objectId: null, portfolioId: 's1' },
+      settingsReturn: 'portfolio', settings: { section: 'connectors' },
     });
   });
 
   it('drops a one-time request riding on the navigation', () => {
-    const s = openScreenFrom({ view: 'strategy', navigation: { objectId: null, strategyCreate: true } }, isView);
+    const s = openScreenFrom({ view: 'portfolio', navigation: { objectId: null, portfolioCreate: true } }, isView);
     expect(s?.navigation).toEqual({ objectId: null });
   });
 
@@ -33,9 +33,19 @@ describe('the open screen a reload comes back to', () => {
     expect(s?.navigation).toEqual({ objectId: null, profileTab: 'elements' });
   });
 
+  it('opens a Portfolio screen stored under the names strategy and strategyId', () => {
+    const s = openScreenFrom({
+      view: 'strategy', navigation: { objectId: null, strategyId: 's1', strategyCreate: true, elementReturn: { view: 'strategy', objectId: null, strategyId: 's2' } },
+      settingsReturn: 'strategy',
+    }, isView);
+    expect(s?.view).toBe('portfolio');
+    expect(s?.navigation).toEqual({ objectId: null, portfolioId: 's1', elementReturn: { view: 'portfolio', objectId: null, portfolioId: 's2' } });
+    expect(s?.settingsReturn).toBe('portfolio');
+  });
+
   it('forgets a Back target that is not a view', () => {
-    expect(openScreenFrom({ view: 'strategy', navigation: { elementReturn: { view: 'gone' } } }, isView)?.navigation.elementReturn).toBeNull();
-    expect(openScreenFrom({ view: 'strategy', navigation: { elementReturn: { view: 'inbox' } } }, isView)?.navigation.elementReturn).toEqual({ view: 'inbox' });
+    expect(openScreenFrom({ view: 'portfolio', navigation: { elementReturn: { view: 'gone' } } }, isView)?.navigation.elementReturn).toBeNull();
+    expect(openScreenFrom({ view: 'portfolio', navigation: { elementReturn: { view: 'inbox' } } }, isView)?.navigation.elementReturn).toEqual({ view: 'inbox' });
     expect(openScreenFrom({ view: 'settings', navigation: { objectId: 'o1' }, settingsReturn: 'gone' }, isView)?.settingsReturn).toBeNull();
   });
 });

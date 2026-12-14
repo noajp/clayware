@@ -9,19 +9,19 @@ const pending = new Map<string, string>();
 const listeners = new Map<string, Listener>();
 
 /** Asks the Planner of this Portfolio to draft a plan with this guidance. */
-export function requestPlan(strategyId: string, guidance: string): void {
-  const listener = listeners.get(strategyId);
+export function requestPlan(portfolioId: string, guidance: string): void {
+  const listener = listeners.get(portfolioId);
   if (listener) listener(guidance);
-  else pending.set(strategyId, guidance);
+  else pending.set(portfolioId, guidance);
 }
 
 /** The Execution tab's Planner listens; a request made before it was on screen is delivered now. */
-export function listenForPlanRequests(strategyId: string, listener: Listener): () => void {
-  listeners.set(strategyId, listener);
-  const waiting = pending.get(strategyId);
+export function listenForPlanRequests(portfolioId: string, listener: Listener): () => void {
+  listeners.set(portfolioId, listener);
+  const waiting = pending.get(portfolioId);
   if (waiting !== undefined) {
-    pending.delete(strategyId);
+    pending.delete(portfolioId);
     listener(waiting);
   }
-  return () => { if (listeners.get(strategyId) === listener) listeners.delete(strategyId); };
+  return () => { if (listeners.get(portfolioId) === listener) listeners.delete(portfolioId); };
 }

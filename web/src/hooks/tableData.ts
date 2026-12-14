@@ -325,11 +325,11 @@ export async function importDataTable(
 // A Portfolio's Tables (the things it is about, kept by its runs)
 // =====================================================
 
-export interface StrategyTable { id: string; name: string; rowCount: number }
+export interface PortfolioTable { id: string; name: string; rowCount: number }
 
-async function fetchStrategyTables(strategyId: string): Promise<StrategyTable[]> {
+async function fetchPortfolioTables(portfolioId: string): Promise<PortfolioTable[]> {
   const { data, error } = await supabase.from('tables').select('id, name')
-    .eq('strategy_id', strategyId).eq('status', 'active').order('created_at');
+    .eq('strategy_id', portfolioId).eq('status', 'active').order('created_at');
   if (error) throw error;
   const tables = (data ?? []) as { id: string; name: string }[];
   if (!tables.length) return [];
@@ -340,14 +340,14 @@ async function fetchStrategyTables(strategyId: string): Promise<StrategyTable[]>
 }
 
 /** The Tables a Portfolio's runs keep what they found in (tables.strategy_id). */
-export function useStrategyTables(strategyId: string | null) {
+export function usePortfolioTables(portfolioId: string | null) {
   const query = useQuery({
-    queryKey: ['strategy-tables', strategyId],
-    queryFn: () => fetchStrategyTables(strategyId!),
-    enabled: !!strategyId,
+    queryKey: ['strategy-tables', portfolioId],
+    queryFn: () => fetchPortfolioTables(portfolioId!),
+    enabled: !!portfolioId,
     // A run adds Tables while the Portfolio is open.
     refetchInterval: 15_000,
   });
-  return { data: query.data ?? EMPTY_STRATEGY_TABLES, loading: !!strategyId && query.isPending };
+  return { data: query.data ?? EMPTY_PORTFOLIO_TABLES, loading: !!portfolioId && query.isPending };
 }
-const EMPTY_STRATEGY_TABLES: StrategyTable[] = [];
+const EMPTY_PORTFOLIO_TABLES: PortfolioTable[] = [];

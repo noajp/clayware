@@ -60,7 +60,7 @@ function DraftStateNote({ name, status }: { name: string; status: IntegrationDra
 
 /**
  * Shared run-start proposal card (CUX-08): used by both Portfolio conversation
- * (`StrategyConversation.tsx`) and Copilot chat (`CopilotMessages.tsx`).
+ * (`PortfolioConversation.tsx`) and Copilot chat (`CopilotMessages.tsx`).
  * Revalidates status & open runs at press time; when `elementStatus` /
  * `runStatuses` are omitted (chat surface), fetches live states on press.
  */

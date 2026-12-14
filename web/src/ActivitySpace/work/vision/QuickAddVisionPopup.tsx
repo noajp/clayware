@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ArtifactsPill } from '@/ActivitySpace/work/shared/createPills';
-import { NavStrategyModeIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioModeIcon } from '@/Frame/sidebar/NavIcons';
 import { QuickCreatePopup, type QuickCreateInput } from '@/Function/shared/QuickCreatePopup';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
@@ -21,7 +21,7 @@ export function QuickAddVisionPopup({ open, onClose, onSubmit }: {
   return (
     <QuickCreatePopup
       open={open}
-      icon={<NavStrategyModeIcon size={12} />}
+      icon={<NavPortfolioModeIcon size={12} />}
       contextLabel={t('New Vision')}
       ariaLabel={t('Quick add Vision')}
       namePlaceholder={t('Vision name…')}

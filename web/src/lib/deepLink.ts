@@ -50,7 +50,7 @@ export function deepLinkScreen(
 ): Pick<DeepLinkTarget, 'view' | 'nav'> {
   if (link.kind === 'element') return { view: 'element', nav: { elementId: link.id, objectId: found.objectId ?? null } };
   if (link.kind === 'object') return { view: 'objects', nav: { objectId: link.id } };
-  return { view: 'strategy', nav: { strategyId: link.id } };
+  return { view: 'portfolio', nav: { portfolioId: link.id } };
 }
 
 // The found target waits here until the shell is in its Space: the Space

@@ -224,7 +224,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
 
   if (['elements', 'element_assignees', 'element_objects', 'element_comments',
     'objects', 'workers', 'worker_availability', 'strategy_objects'].includes(d.table)) {
-    invalidateSoon(qc, ['initiativeRisk']);
+    invalidateSoon(qc, ['portfolioRisk']);
   }
 
   if (['elements', 'element_assignees', 'element_objects', 'element_edges', 'objects',
@@ -477,16 +477,16 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
 
     case 'strategy_comments': {
       if (!id) return;
-      const strategyId = row.strategy_id as string | undefined;
+      const portfolioId = row.strategy_id as string | undefined;
       if (d.type === 'DELETE') {
         forEachList<StrategyComment>(qc, { queryKey: ['strategy-comments'] }, (list) =>
           list.some((c) => c.id === id) ? list.filter((c) => c.id !== id) : list,
         );
         return;
       }
-      if (!strategyId) return;
+      if (!portfolioId) return;
       const c = row as unknown as StrategyComment;
-      forEachList<StrategyComment>(qc, { queryKey: ['strategy-comments', strategyId] }, (list) => {
+      forEachList<StrategyComment>(qc, { queryKey: ['strategy-comments', portfolioId] }, (list) => {
         const at = list.findIndex((x) => x.id === c.id);
         if (at === -1) return d.type === 'INSERT' ? [...list, c] : list;
         return list.map((x, i) => (i === at ? { ...x, ...c } : x));

@@ -6,7 +6,7 @@ describe('railSectionOf', () => {
     expect(railSectionOf('ai')).toBe('action');
     expect(railSectionOf('inbox')).toBe('inbox');
     expect(railSectionOf('note')).toBe('note');
-    expect(['vision', 'strategy', 'objects', 'element'].map(railSectionOf))
+    expect(['vision', 'portfolio', 'objects', 'element'].map(railSectionOf))
       .toEqual(Array(4).fill('work'));
     expect(['team', 'workload'].map(railSectionOf)).toEqual(['team', 'team']);
   });

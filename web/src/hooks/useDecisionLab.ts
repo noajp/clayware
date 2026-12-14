@@ -21,14 +21,14 @@ export interface DecisionLabData {
   edges: ElementEdge[];
   scopeElementIds: string[];
   objects: ClaywareObject[];
-  initiativeName: string;
-  initiativeOwnerId: string | null;
+  portfolioName: string;
+  portfolioOwnerId: string | null;
   readAt: string;
 }
 
 const EMPTY: DecisionLabData = {
   elements: [], workers: [], availability: [], edges: [], scopeElementIds: [],
-  objects: [], initiativeName: '', initiativeOwnerId: '', readAt: '',
+  objects: [], portfolioName: '', portfolioOwnerId: '', readAt: '',
 };
 
 
@@ -37,34 +37,34 @@ const EMPTY: DecisionLabData = {
  * forecast. In particular, a visible dependency in another Space is kept as an
  * opaque edge endpoint, never hydrated into this Space's workload. */
 export async function fetchDecisionLabData(
-  initiativeId: string,
+  portfolioId: string,
   spaceId: string,
   signal: AbortSignal = new AbortController().signal,
 ): Promise<DecisionLabData> {
-  const { data: initiative, error: initiativeError } = await supabase
-    .from('strategies').select('*').eq('id', initiativeId).abortSignal(signal).single<Strategy>();
-  if (initiativeError) throw new Error(`Unable to read Portfolio: ${initiativeError.message}`);
-  if (!initiative) throw new Error('This Portfolio is no longer visible.');
+  const { data: portfolio, error: portfolioError } = await supabase
+    .from('strategies').select('*').eq('id', portfolioId).abortSignal(signal).single<Strategy>();
+  if (portfolioError) throw new Error(`Unable to read Portfolio: ${portfolioError.message}`);
+  if (!portfolio) throw new Error('This Portfolio is no longer visible.');
 
   // Follow only visible child Portfolios. A Set also terminates malformed
   // cycles and collapses a child reached through multiple parents.
-  const initiativeIds = new Set([initiativeId]);
-  let frontier = [initiativeId];
+  const portfolioIds = new Set([portfolioId]);
+  let frontier = [portfolioId];
   while (frontier.length > 0) {
     const nesting = await readAllIn<StrategyChild>('Portfolio children', frontier, (chunk, from, to) => supabase
       .from('strategy_children').select('*', { count: 'exact' }).in('parent_strategy_id', chunk)
       .order('parent_strategy_id').order('child_strategy_id').range(from, to).abortSignal(signal),
     (row) => `${row.parent_strategy_id}:${row.child_strategy_id}`);
-    const unreadIds = [...new Set(nesting.map((row) => row.child_strategy_id))].filter((id) => !initiativeIds.has(id));
+    const unreadIds = [...new Set(nesting.map((row) => row.child_strategy_id))].filter((id) => !portfolioIds.has(id));
     const children = await readAllIn<{ id: string }>('Child Portfolios', unreadIds, (chunk, from, to) => supabase
       .from('strategies').select('id', { count: 'exact' }).in('id', chunk)
       .order('id').range(from, to).abortSignal(signal), rowId);
     frontier = children.map((row) => row.id);
-    for (const id of frontier) initiativeIds.add(id);
+    for (const id of frontier) portfolioIds.add(id);
   }
 
-  const [initiativeLinks, objects, spaceMembers] = await Promise.all([
-    readAllIn<StrategyObject>('Portfolio Objects', [...initiativeIds], (chunk, from, to) => supabase
+  const [portfolioLinks, objects, spaceMembers] = await Promise.all([
+    readAllIn<StrategyObject>('Portfolio Objects', [...portfolioIds], (chunk, from, to) => supabase
       .from('strategy_objects').select('*', { count: 'exact' }).in('strategy_id', chunk)
       .order('id').range(from, to).abortSignal(signal), rowId),
     readAllPages<ClaywareObject>('Space Objects', (from, to) => onlyActiveObjects(supabase
@@ -77,8 +77,8 @@ export async function fetchDecisionLabData(
 
   const objectIds = objects.map((row) => row.id);
   const objectSet = new Set(objectIds);
-  const scopeObjectIds = new Set(initiativeLinks.map((row) => row.object_id).filter((id) => objectSet.has(id)));
-  if (initiativeLinks.length > 0 && scopeObjectIds.size === 0) {
+  const scopeObjectIds = new Set(portfolioLinks.map((row) => row.object_id).filter((id) => objectSet.has(id)));
+  if (portfolioLinks.length > 0 && scopeObjectIds.size === 0) {
     throw new Error('This Portfolio has no visible Objects in the current Space. Switch to its Space to forecast.');
   }
 
@@ -165,17 +165,17 @@ export async function fetchDecisionLabData(
   return {
     elements, workers, availability, edges: uniqueById([...incoming, ...outgoing]), objects,
     scopeElementIds: elements.filter((row) => row.objectIds?.some((id) => scopeObjectIds.has(id))).map((row) => row.id),
-    initiativeName: initiative.name, initiativeOwnerId: initiative.created_by, readAt: new Date().toISOString(),
+    portfolioName: portfolio.name, portfolioOwnerId: portfolio.created_by, readAt: new Date().toISOString(),
   };
 }
 
-export function useDecisionLab(initiativeId: string | null) {
+export function useDecisionLab(portfolioId: string | null) {
   const userId = useCurrentUserId();
   const spaceId = useActiveSpaceId();
-  const enabled = Boolean(userId && spaceId && initiativeId);
+  const enabled = Boolean(userId && spaceId && portfolioId);
   const query = useQuery({
-    queryKey: ['decisionLab', userId, spaceId, initiativeId],
-    queryFn: ({ signal }) => fetchDecisionLabData(initiativeId!, spaceId!, signal),
+    queryKey: ['decisionLab', userId, spaceId, portfolioId],
+    queryFn: ({ signal }) => fetchDecisionLabData(portfolioId!, spaceId!, signal),
     enabled,
     staleTime: 0,
     gcTime: 60_000,
@@ -192,9 +192,9 @@ export function useDecisionLab(initiativeId: string | null) {
     return result.data;
   }, [enabled, spaceId, refetch]);
   return {
-    canRecord: Boolean(enabled && query.data?.initiativeOwnerId === userId),
+    canRecord: Boolean(enabled && query.data?.portfolioOwnerId === userId),
     data: enabled ? query.data ?? EMPTY : EMPTY,
-    contextKey: JSON.stringify(['decisionLab', userId, spaceId, initiativeId]),
+    contextKey: JSON.stringify(['decisionLab', userId, spaceId, portfolioId]),
     enabled,
     loading: enabled && query.isPending,
     refreshing: enabled && query.isFetching && !query.isPending,

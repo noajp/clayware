@@ -5,11 +5,11 @@
 // Execution tab, with the Planner's draft laid over them before anything is
 // written, and the tallies on Execution and Evaluate.
 //
-// Pure — hooks/initiativeMissionData.ts reads the rows, the Portfolio's
+// Pure — hooks/portfolioMissionData.ts reads the rows, the Portfolio's
 // tabs draw them; tests/missionModel.test.ts checks this file.
 
 import { isAiWeight, type AgentRunStatus, type AiWeight, type ElementWithDetails, type Worker } from '@/types/database';
-import { measureState, type MeasureState } from '../initiativeMeasureModel';
+import { measureState, type MeasureState } from '../portfolioMeasureModel';
 import { DISPATCH_LABEL } from '@/Function/team/claudeCodeHandoff';
 import { isElementAction, type ElementAction } from '@/Function/shared/elementActionKinds';
 import { runsInClaudeCode } from '@/Function/team/agentModel';

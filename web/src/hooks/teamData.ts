@@ -76,7 +76,7 @@ export function fetchAssignableWorkers(scope: AssignableScope): Promise<Worker[]
  *  worker is added or removed). Covers useWorkers and fetchAllWorkers. */
 export function invalidateWorkersCache() {
   const qc = getQueryClient();
-  for (const queryKey of [WORKERS_QUERY_PREFIX, ['team-roster'], ['explorer'], ['decisionLab'], ['initiativeRisk']]) {
+  for (const queryKey of [WORKERS_QUERY_PREFIX, ['team-roster'], ['explorer'], ['decisionLab'], ['portfolioRisk']]) {
     void qc.invalidateQueries({ queryKey });
   }
 }

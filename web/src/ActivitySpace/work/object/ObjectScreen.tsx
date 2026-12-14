@@ -20,8 +20,8 @@ import { ObjectDetailView } from '@/ActivitySpace/work/object/ObjectDetailView';
 import { ObjectActionsMenu } from '@/ActivitySpace/work/object/ObjectActionsMenu';
 import { ArchivedObjectBanner } from '@/ActivitySpace/work/object/ArchivedObjects';
 import { isViewOnly } from '@/ActivitySpace/work/object/objectAccess';
-import { portfolioOfObject } from '@/ActivitySpace/work/portfolio/initiativeTree';
-import { useStrategiesInSpace } from '@/hooks/strategyData';
+import { portfolioOfObject } from '@/ActivitySpace/work/portfolio/portfolioTree';
+import { usePortfoliosInSpace } from '@/hooks/portfolioData';
 import { useMyObjectRoles, useMySpaceRoles } from '@/hooks/useMyMemberships';
 import { useObjectById } from '@/hooks/useObjectArchive';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
@@ -92,7 +92,7 @@ export function ObjectScreen({ navigation, onNavigate, onRefresh, onViewChange, 
   if (!object) {
     return <div className="flex flex-1 items-center justify-center bg-card text-[13px] text-muted-foreground" role="status">{t('Opening…')}</div>;
   }
-  return <ObjectPage key={object.id} object={object} openedFromId={navigation.strategyId ?? null}
+  return <ObjectPage key={object.id} object={object} openedFromId={navigation.portfolioId ?? null}
     onNavigate={onNavigate} onRefresh={onRefresh} onViewChange={onViewChange} onOpenHere={onOpenHere} />;
 }
 
@@ -259,15 +259,15 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
  *  Portfolio it was opened from while that still holds it, else the first
  *  that does. Empty when no Portfolio holds it. */
 function useObjectPath(objectId: string, openedFromId: string | null, open: (view: string, nav?: Partial<NavigationState>) => void) {
-  const { data: portfolios } = useStrategiesInSpace();
+  const { data: portfolios } = usePortfoliosInSpace();
   const { data: visions } = useVisions();
   return useMemo(() => {
     const portfolio = portfolioOfObject(portfolios, objectId, openedFromId);
     if (!portfolio) return [];
     const vision = visions.find((v) => v.id === portfolio.vision_id);
     return [
-      ...(vision ? [{ id: vision.id, label: vision.name, onClick: () => open('vision', { visionId: vision.id, strategyId: null }) }] : []),
-      { id: portfolio.id, label: portfolio.name, onClick: () => open('strategy', { strategyId: portfolio.id, visionId: portfolio.vision_id }) },
+      ...(vision ? [{ id: vision.id, label: vision.name, onClick: () => open('vision', { visionId: vision.id, portfolioId: null }) }] : []),
+      { id: portfolio.id, label: portfolio.name, onClick: () => open('portfolio', { portfolioId: portfolio.id, visionId: portfolio.vision_id }) },
     ];
   }, [objectId, openedFromId, portfolios, visions, open]);
 }

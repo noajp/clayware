@@ -1,6 +1,6 @@
 'use client';
 
-import type { MissionData } from '@/hooks/initiativeMissionData';
+import type { MissionData } from '@/hooks/portfolioMissionData';
 import type { StrategyDelegation } from '@/types/database';
 import {
   type ActionState, type MissionBindingRow, type MissionElementRow, type MissionMeasureRow,
@@ -10,11 +10,11 @@ import {
 // parts — what was produced and what was approved, each shown once there is
 // any. The Execution tab's Objects and Elements are in
 // MissionExecution. The tabs place them above their widget boards
-// (StrategyShell).
+// (PortfolioShell).
 
 export interface MissionContext {
-  initiativeId: string;
-  initiativeName: string;
+  portfolioId: string;
+  portfolioName: string;
   spaceId: string | null;
   canEdit: boolean;
   measures: MissionMeasureRow[];

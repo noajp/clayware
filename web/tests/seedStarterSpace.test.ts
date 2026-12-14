@@ -20,9 +20,9 @@ vi.mock('@/hooks/useSupabase', () => ({
 vi.mock('@/hooks/visionData', () => ({
   createVision: vi.fn(async (name: string, description: string | null, spaceId: string) => record('vision')({ name, description, spaceId })),
 }));
-vi.mock('@/hooks/strategyData', () => ({
-  createStrategy: vi.fn(async (input: Record<string, unknown>, objectIds: string[]) => record('portfolio')({ ...input, objectIds })),
-  addStrategyChild: vi.fn(async (parent: string, child: string) => { calls.push(['child', { parent, child }]); }),
+vi.mock('@/hooks/portfolioData', () => ({
+  createPortfolio: vi.fn(async (input: Record<string, unknown>, objectIds: string[]) => record('portfolio')({ ...input, objectIds })),
+  addPortfolioChild: vi.fn(async (parent: string, child: string) => { calls.push(['child', { parent, child }]); }),
 }));
 
 import { seedStarterSpace } from '@/Function/space/seedStarterSpace';

@@ -49,7 +49,7 @@ export const ZONE_VARIANT: Record<Zone, FrameVariant> = {
 };
 
 /** Grouping in the picker. Sentence-case labels live in WidgetPicker. */
-export type WidgetGroup = 'content' | 'strategy' | 'related' | 'progress' | 'schedule' | 'chart' | 'list';
+export type WidgetGroup = 'content' | 'portfolio' | 'related' | 'progress' | 'schedule' | 'chart' | 'list';
 
 export interface WidgetSubject {
   kind: SubjectKind;
@@ -78,7 +78,7 @@ export interface WidgetHost {
   /** Present on space-wide boards (Home). */
   explorerData?: ExplorerData;
   onRefresh?: () => void;
-  onNavigate?: (nav: { objectId?: string; strategyId?: string; tableId?: string }) => void;
+  onNavigate?: (nav: { objectId?: string; portfolioId?: string; tableId?: string }) => void;
   onViewChange?: (view: string) => void;
 }
 

@@ -14,7 +14,7 @@ export function ElementScreen({ elementId, onBack, onOpenObject, onOpenPortfolio
   /** Back to where it was opened from; its Object, where it has one. */
   onBack: (objectId: string | null) => void;
   onOpenObject: (objectId: string) => void;
-  onOpenPortfolio: (strategyId: string) => void;
+  onOpenPortfolio: (portfolioId: string) => void;
   onRefresh?: () => void;
 }) {
   const { t } = useI18n();
@@ -44,7 +44,7 @@ export function ElementScreen({ elementId, onBack, onOpenObject, onOpenPortfolio
       onNavigateRoot={back}
       onRefresh={() => { void query.refetch(); onRefresh?.(); }}
       onNavigateObject={onOpenObject}
-      onOpenStrategy={onOpenPortfolio}
+      onOpenPortfolio={onOpenPortfolio}
     />
   );
 }

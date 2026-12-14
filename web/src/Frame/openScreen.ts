@@ -20,6 +20,13 @@ const KEY = 'clayware.open-screen.v1';
 const keyFor = (spaceId: string) => `${KEY}:${spaceId}`;
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null);
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+/** A screen stored under the Portfolio's former key `strategyId` reads it as
+ *  `portfolioId`. */
+const withPortfolioId = (nav: Record<string, unknown> | null) => {
+  if (!nav || !('strategyId' in nav)) return nav;
+  const { strategyId, ...rest } = nav;
+  return { ...rest, portfolioId: rest.portfolioId ?? strategyId };
+};
 
 /** Pure. A stored screen, kept only when its view is one the shell has. A
  *  one-time request riding on the navigation (open the create dialog) is not
@@ -29,16 +36,20 @@ export function openScreenFrom(raw: unknown, isView: (view: string) => boolean):
   // A view the shell no longer has opens where it lives now.
   const retired = retiredScreen(str(x?.view) ?? '');
   const view = retired?.view ?? str(x?.view);
-  const stored = obj(x?.navigation);
+  const stored = withPortfolioId(obj(x?.navigation));
   const nav = stored && retired ? { ...stored, ...retired.navigation } : stored;
   if (!x || !view || !isView(view) || !nav) return null;
-  const { strategyCreate: _once, sustainmentAddFunction: _add, ...navigation } = nav;
+  const { portfolioCreate: _once, strategyCreate: _onceBefore, sustainmentAddFunction: _add, ...navigation } = nav;
   void _once;
+  void _onceBefore;
   void _add;
   // Back from an Element goes to a view the shell has, or to its Object.
-  const back = str(obj(navigation.elementReturn)?.view);
-  if (back && !isView(back)) navigation.elementReturn = null;
-  const settingsReturn = str(x.settingsReturn);
+  const elementReturn = withPortfolioId(obj(navigation.elementReturn));
+  const back = str(elementReturn?.view);
+  const backView = back ? retiredScreen(back)?.view ?? back : null;
+  if (elementReturn) navigation.elementReturn = !backView ? elementReturn : isView(backView) ? { ...elementReturn, view: backView } : null;
+  const storedReturn = str(x.settingsReturn);
+  const settingsReturn = storedReturn ? retiredScreen(storedReturn)?.view ?? storedReturn : null;
   const s = obj(x.settings);
   const section = str(s?.section);
   return {

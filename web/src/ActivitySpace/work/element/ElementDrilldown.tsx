@@ -64,9 +64,9 @@ function Drilldown({ label, children, onNavigate, onViewChange, onDetailChange }
               onNavigate({ objectId });
               onViewChange('objects');
             } : undefined}
-            onOpenStrategy={onNavigate && onViewChange ? (strategyId) => {
-              onNavigate({ strategyId });
-              onViewChange('strategy');
+            onOpenPortfolio={onNavigate && onViewChange ? (portfolioId) => {
+              onNavigate({ portfolioId });
+              onViewChange('portfolio');
             } : undefined}
           />
       ) : (

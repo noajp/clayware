@@ -165,8 +165,8 @@ describe('a notification is something you can follow', () => {
     const onNavigate = vi.fn();
     render(<InboxView onViewChange={onViewChange} onNavigate={onNavigate} />);
     fireEvent.click(screen.getByRole('button', { name: /commented on Q3/ }));
-    await vi.waitFor(() => expect(onViewChange).toHaveBeenCalledWith('strategy'));
-    expect(onNavigate).toHaveBeenCalledWith({ strategyId: 's-1' });
+    await vi.waitFor(() => expect(onViewChange).toHaveBeenCalledWith('portfolio'));
+    expect(onNavigate).toHaveBeenCalledWith({ portfolioId: 's-1' });
   });
 });
 
@@ -232,7 +232,7 @@ describe('the sidebar list tells the shell only when the reader opened', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /commented on Q3/ }));
     // Routed to the Portfolio: the shell must not be told to stay on the Inbox.
-    expect(onViewChange).toHaveBeenCalledWith('strategy');
+    expect(onViewChange).toHaveBeenCalledWith('portfolio');
     expect(onOpen).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /commented on Wire the Inbox/ }));

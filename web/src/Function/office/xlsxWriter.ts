@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { dayIndexOf } from '@/Function/shared/dateUtils';
 
 // A workbook written from tables: one sheet per table, its column names as
-// a bold, frozen header row with a filter, numbers as numbers, dates as
+// a bold, frozen header row with a filter, numbers, dates as
 // Excel dates (shown yyyy-mm-dd), checkboxes as TRUE / FALSE, everything
 // else as text. Written with JSZip alone, so it runs anywhere and needs no
 // service: what comes out is the same for the same table.

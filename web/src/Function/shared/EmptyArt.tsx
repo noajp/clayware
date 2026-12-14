@@ -105,7 +105,7 @@ function ElementsArt() {
   );
 }
 
-function InitiativeArt() {
+function PortfolioArt() {
   // A path of two tiles leading to a block: the way to an outcome.
   const s = 20, a = 20;
   return (
@@ -140,7 +140,7 @@ function PhaseArt() {
 const ART: Record<EmptyArtKind, () => ReactNode> = {
   objects: ObjectsArt,
   elements: ElementsArt,
-  initiative: InitiativeArt,
+  initiative: PortfolioArt,
   phase: PhaseArt,
 };
 

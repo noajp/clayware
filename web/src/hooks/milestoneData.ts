@@ -1,6 +1,6 @@
 'use client';
 
-import { ascNullsLast } from '@/hooks/strategyData';
+import { ascNullsLast } from '@/hooks/portfolioData';
 import { selectIn } from '@/hooks/chunkedIn';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { getQueryClient } from '@/lib/queryClient';

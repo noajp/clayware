@@ -16,8 +16,8 @@ const state = vi.hoisted(() => ({
   elements: new Map<string, Record<string, unknown>>(),
   elementSettled: true,
   objects: new Map<string, Record<string, unknown>>(),
-  strategies: [] as { id: string; name: string }[],
-  strategiesLoading: false,
+  portfolios: [] as { id: string; name: string }[],
+  portfoliosLoading: false,
   changes: new Map<string, Record<string, unknown>>(),
   changeSettled: true,
 }));
@@ -36,8 +36,8 @@ vi.mock('@/hooks/useObjectArchive', () => ({
   }),
 }));
 
-vi.mock('@/hooks/strategyData', () => ({
-  useStrategies: () => ({ data: state.strategies, loading: state.strategiesLoading, error: null, refetch: vi.fn() }),
+vi.mock('@/hooks/portfolioData', () => ({
+  usePortfolios: () => ({ data: state.portfolios, loading: state.portfoliosLoading, error: null, refetch: vi.fn() }),
 }));
 
 vi.mock('@/hooks/codeChangeData', () => ({
@@ -63,9 +63,9 @@ afterEach(() => {
   cleanup();
   state.elements.clear();
   state.objects.clear();
-  state.strategies = [];
+  state.portfolios = [];
   state.elementSettled = true;
-  state.strategiesLoading = false;
+  state.portfoliosLoading = false;
   state.changes.clear();
   state.changeSettled = true;
   vi.restoreAllMocks();
@@ -106,7 +106,7 @@ describe('CreatedEntities', () => {
 
   it('an Object card shows its name and prefix; a Portfolio card its name', () => {
     state.objects.set('o1', { id: 'o1', name: '請求対応', prefix: 'CLM' });
-    state.strategies = [{ id: 's1', name: '競合調査' }];
+    state.portfolios = [{ id: 's1', name: '競合調査' }];
     renderBlock([event([
       { kind: 'object', id: 'o1', title: '請求対応' },
       { kind: 'strategy', id: 's1', title: '競合調査' },
@@ -120,7 +120,7 @@ describe('CreatedEntities', () => {
     state.elements.set('e1', { id: 'e1', title: '要素', status: 'todo', display_id: 'ELE_OBJ-001', object_id: 'o9', progress: null });
     state.objects.set('o9', { id: 'o9', name: '保管庫', prefix: 'ARC' });
     state.objects.set('o1', { id: 'o1', name: '請求対応', prefix: 'CLM' });
-    state.strategies = [{ id: 's1', name: '競合調査' }];
+    state.portfolios = [{ id: 's1', name: '競合調査' }];
     renderBlock([event([
       { kind: 'element', id: 'e1', title: '要素', status: 'todo', objectId: 'o9' },
       { kind: 'object', id: 'o1', title: '請求対応' },
@@ -132,7 +132,7 @@ describe('CreatedEntities', () => {
     expect(opened).toEqual([
       { view: 'element', nav: { elementId: 'e1', objectId: 'o9' } },
       { view: 'objects', nav: { objectId: 'o1' } },
-      { view: 'strategy', nav: { strategyId: 's1' } },
+      { view: 'portfolio', nav: { portfolioId: 's1' } },
     ]);
   });
 

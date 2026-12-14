@@ -21,7 +21,7 @@ import { appDialog } from '@/Function/shared/appDialogStore';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 
 // A stored file, previewed in place: images and PDFs as themselves, a page
-// as itself (sandboxed), text as text, audio and video in their players,
+// as itself (sandboxed), text, audio and video in their players,
 // and Word / Excel / PowerPoint laid out as their apps lay them out — read
 // here, never handed to a viewer service. Anything else offers to open it.
 // Where the file lives is the caller's: a FileSource hands over a short-

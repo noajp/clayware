@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { formatError } from '@/Function/shared/formatError';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
-import { updateStrategy, useStrategiesInSpace } from '@/hooks/strategyData';
+import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
+import { updatePortfolio, usePortfoliosInSpace } from '@/hooks/portfolioData';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { StrategyDelegation } from '@/types/database';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -12,7 +12,7 @@ import { OptionMenu } from '@/Function/shared/OptionMenu';
 import { Button } from '@/ui/button';
 import { SETTINGS_ISLAND } from '@/shared/designTokens';
 import { useAutomations } from '@/hooks/automationData';
-import { setStrategyDefinition, useDefinitions } from '@/hooks/definitionData';
+import { setPortfolioDefinition, useDefinitions } from '@/hooks/definitionData';
 import { AutomationsSection } from './AutomationsSection';
 
 // Settings › Automation: the work that runs by itself. The automations, one
@@ -67,29 +67,29 @@ export function AutomationSettings({ onOpenElement }: {
           <AutomationsSection spaceId={spaceId} creating={creating} onCreatingChange={setCreating} builderCreating={builderCreating} onBuilderCreatingChange={setBuilderCreating} openId={null} onOpen={setOpenId} onOpenElement={onOpenElement} />
         </div>
       </section>
-      <StrategyRunSettings />
+      <PortfolioRunSettings />
     </div>
   );
 }
 
 /** What each Portfolio's AI work does when a run finishes. */
-function StrategyRunSettings() {
+function PortfolioRunSettings() {
   const { t } = useI18n();
   const spaceId = useActiveSpaceId();
-  const { data: strategies, loading, refetch } = useStrategiesInSpace();
+  const { data: portfolios, loading, refetch } = usePortfoliosInSpace();
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const library = useDefinitions(spaceId);
 
   const change = async (id: string, delegation: StrategyDelegation) => {
     setSaving(id); setError(null);
-    try { await updateStrategy(id, { delegation }); refetch(); }
+    try { await updatePortfolio(id, { delegation }); refetch(); }
     catch (e) { setError(formatError(e)); }
     finally { setSaving(null); }
   };
   const changeHarness = async (id: string, definitionId: string | null) => {
     setSaving(id); setError(null);
-    try { await setStrategyDefinition(id, definitionId); refetch(); }
+    try { await setPortfolioDefinition(id, definitionId); refetch(); }
     catch (e) { setError(formatError(e)); }
     finally { setSaving(null); }
   };
@@ -104,14 +104,14 @@ function StrategyRunSettings() {
       <div className={SETTINGS_ISLAND}>
         {loading ? (
           <p role="status" className="px-4 py-3 text-[13px] text-muted-foreground">{t('Loading…')}</p>
-        ) : strategies.length === 0 ? (
+        ) : portfolios.length === 0 ? (
           <p className="px-4 py-3 text-[13px] text-muted-foreground">{t('No Portfolios yet.')}</p>
         ) : (
           <ul className="divide-y divide-border/50">
-            {strategies.map((s) => (
+            {portfolios.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
                 <span className="flex min-w-[12rem] flex-1 items-center gap-2">
-                  <ItemIcon icon={s.icon} color={s.color} size={14} fallback={<NavStrategyIcon size={14} />} />
+                  <ItemIcon icon={s.icon} color={s.color} size={14} fallback={<NavPortfolioIcon size={14} />} />
                   <span className="min-w-0 truncate text-[13px] text-foreground">{s.name}</span>
                 </span>
                 {(() => {

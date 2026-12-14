@@ -140,7 +140,7 @@ describe('Space-scoped Decision Lab data', () => {
 
   it('hydrates recursive scope, shared workloads, all assignees and availability without multi-home duplication', async () => {
     const data = await fetchDecisionLabData('initiative', 'space');
-    expect(data.initiativeName).toBe('Launch');
+    expect(data.portfolioName).toBe('Launch');
     expect(data.scopeElementIds.sort()).toEqual(['first', 'junction-only', 'multi']);
     expect(data.elements.map((row) => row.id).sort()).toEqual(['commitment', 'first', 'junction-only', 'multi']);
     expect(data.elements.find((row) => row.id === 'first')?.status).toBeNull();

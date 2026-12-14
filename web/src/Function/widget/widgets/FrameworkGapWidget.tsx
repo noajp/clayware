@@ -1,16 +1,16 @@
 'use client';
 
-import { InitiativeMeasureEditor } from './InitiativeMeasureEditor';
+import { PortfolioMeasureEditor } from './PortfolioMeasureEditor';
 import { useMemo } from 'react';
-import { useInitiativeIntentContext } from '@/ActivitySpace/work/portfolio/InitiativeIntent';
-import { isMeasure } from '@/ActivitySpace/work/portfolio/initiativeMeasureModel';
+import { usePortfolioIntentContext } from '@/ActivitySpace/work/portfolio/PortfolioIntent';
+import { isMeasure } from '@/ActivitySpace/work/portfolio/portfolioMeasureModel';
 import {
   formatMeasureValue,
   measureStateLabel,
   targetLabel,
-} from '@/ActivitySpace/work/portfolio/initiativeMeasureModel';
+} from '@/ActivitySpace/work/portfolio/portfolioMeasureModel';
 import { useWidgetEmpty, useWidgetMeta } from '../WidgetFrame';
-import { gapRows, toMeasureInput, type GapRow } from './strategyFrameworkModel';
+import { gapRows, toMeasureInput, type GapRow } from './portfolioFrameworkModel';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 
 // =============================================================
@@ -37,16 +37,16 @@ export function FrameworkGapWidget() {
   // the same pass; a private fetch would leave the two disagreeing until the
   // page remounted.
   const { t } = useI18n();
-  const initiative = useInitiativeIntentContext();
-  const error = initiative?.error ?? null;
-  const loading = initiative ? initiative.data === null && error === null : true;
+  const portfolio = usePortfolioIntentContext();
+  const error = portfolio?.error ?? null;
+  const loading = portfolio ? portfolio.data === null && error === null : true;
 
   const rows = useMemo(
     () =>
       gapRows(
-        (initiative?.data?.subs ?? []).filter((i) => isMeasure(i.kind)).map(toMeasureInput),
+        (portfolio?.data?.subs ?? []).filter((i) => isMeasure(i.kind)).map(toMeasureInput),
       ),
-    [initiative?.data?.subs],
+    [portfolio?.data?.subs],
   );
   const open = rows.filter((r) => r.state === 'missed').length;
 
@@ -60,15 +60,15 @@ export function FrameworkGapWidget() {
       </p>
     );
   }
-  if (!initiative) return null;
+  if (!portfolio) return null;
 
   return (
     <div className="py-1">
-      <InitiativeMeasureEditor initiativeId={initiative.initiativeId} initiativeName={initiative.data?.master?.title ?? t('Portfolio')}>
+      <PortfolioMeasureEditor portfolioId={portfolio.portfolioId} portfolioName={portfolio.data?.master?.title ?? t('Portfolio')}>
       {rows.map((row) => (
         <GapTrack key={row.id} row={row} />
       ))}
-      </InitiativeMeasureEditor>
+      </PortfolioMeasureEditor>
     </div>
   );
 }

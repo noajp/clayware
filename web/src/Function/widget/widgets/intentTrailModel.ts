@@ -26,7 +26,7 @@ import {
   toDecision,
   type DecisionStatus,
   type ReviewState,
-} from '@/ActivitySpace/work/portfolio/initiativeDecisionModel';
+} from '@/ActivitySpace/work/portfolio/portfolioDecisionModel';
 
 /** What the widget is about, plus the things it contains that a binding may
  *  land on instead — an Object's Elements. */
@@ -54,8 +54,8 @@ export interface TrailRow {
   /** Set when the binding landed on something the subject contains rather
    *  than on the subject itself. Null means "bound to this directly". */
   via: string | null;
-  initiativeId: string;
-  initiativeName: string | null;
+  portfolioId: string;
+  portfolioName: string | null;
 }
 
 /** The kinds that can be a reason for work: a decision carried out, a premise
@@ -78,7 +78,7 @@ export function intentTrailRows(
   bindings: IntentBinding[],
   intents: Intent[],
   scope: TrailScope,
-  initiativeNames: Map<string, string>,
+  portfolioNames: Map<string, string>,
   now: Date,
   /** intent id → ISO timestamp of its newest review. */
   lastReviewedAt: Map<string, string> = new Map(),
@@ -156,8 +156,8 @@ export function intentTrailRows(
           : null,
       relationships: acc.rels,
       via,
-      initiativeId: intent.strategy_id,
-      initiativeName: initiativeNames.get(intent.strategy_id) ?? null,
+      portfolioId: intent.strategy_id,
+      portfolioName: portfolioNames.get(intent.strategy_id) ?? null,
     });
   }
 
@@ -168,7 +168,7 @@ export function intentTrailRows(
   return out.sort((a, b) => {
     const u = urgency(b) - urgency(a);
     if (u !== 0) return u;
-    const c = (a.initiativeName ?? '').localeCompare(b.initiativeName ?? '');
+    const c = (a.portfolioName ?? '').localeCompare(b.portfolioName ?? '');
     if (c !== 0) return c;
     return byId.get(a.intentId)!.order_index - byId.get(b.intentId)!.order_index;
   });
@@ -177,12 +177,12 @@ export function intentTrailRows(
 /** The Portfolios an Element serves when nothing names a reason for it: those
  *  its Objects belong to. Weaker than a bound reason, so shown only in its
  *  place — a person files work into an Object, not against a premise. */
-export function strategiesOfObjects(
-  strategies: readonly { id: string; name: string; objectIds: readonly string[] }[],
+export function portfoliosOfObjects(
+  portfolios: readonly { id: string; name: string; objectIds: readonly string[] }[],
   objectIds: readonly string[],
 ): { id: string; name: string }[] {
   const mine = new Set(objectIds);
-  return strategies
+  return portfolios
     .filter((s) => s.objectIds.some((o) => mine.has(o)))
     .map((s) => ({ id: s.id, name: s.name }))
     .sort((a, b) => a.name.localeCompare(b.name));

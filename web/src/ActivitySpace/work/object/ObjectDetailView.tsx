@@ -513,9 +513,9 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
         onBack={() => setDetailElementId(null)}
         onRefresh={onRefresh}
         onNavigateRoot={() => setDetailElementId(null)}
-        onOpenStrategy={(strategyId) => {
-          onNavigate({ strategyId });
-          onViewChange?.('strategy');
+        onOpenPortfolio={(portfolioId) => {
+          onNavigate({ portfolioId });
+          onViewChange?.('portfolio');
         }}
         onNavigateObject={(id) => {
           setDetailElementId(null);

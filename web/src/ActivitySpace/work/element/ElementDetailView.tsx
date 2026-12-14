@@ -123,7 +123,7 @@ interface ElementDetailViewProps {
    *  trip, taken from the Why this exists widget. Optional because
    *  some hosts (Inbox, My Elements) have no Portfolio surface to hand off to;
    *  the widget then names the Portfolio without a link. */
-  onOpenStrategy?: (strategyId: string) => void;
+  onOpenPortfolio?: (portfolioId: string) => void;
   /** Opened from a notification about one comment — see ElementCommentsPanel. */
   focusCommentId?: string | null;
   coordinationSpaceId?: string | null;
@@ -189,7 +189,7 @@ function ElementDetailBody({
   onRefresh,
   onNavigateRoot,
   onNavigateObject,
-  onOpenStrategy,
+  onOpenPortfolio,
   focusCommentId,
   coordinationSpaceId,
   onOpenElement,
@@ -206,11 +206,11 @@ function ElementDetailBody({
       subject: { kind: 'element', id: element.id },
       elements: [element],
       onRefresh,
-      onNavigate: onOpenStrategy
-        ? (nav) => { if (nav.strategyId) onOpenStrategy(nav.strategyId); }
+      onNavigate: onOpenPortfolio
+        ? (nav) => { if (nav.portfolioId) onOpenPortfolio(nav.portfolioId); }
         : undefined,
     }),
-    [element, onRefresh, onOpenStrategy],
+    [element, onRefresh, onOpenPortfolio],
   );
   const [title, setTitle] = useState(element.title);
   const [description, setDescription] = useState(element.description || '');

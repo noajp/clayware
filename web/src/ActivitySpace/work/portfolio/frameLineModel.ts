@@ -11,7 +11,7 @@
 // Pure. No React, no Supabase.
 
 import { embedSpecsIn, type EmbedSpec } from '@/Function/notebook/editor/embedBlocks';
-import { formatMeasureValue } from './initiativeMeasureModel';
+import { formatMeasureValue } from './portfolioMeasureModel';
 
 /** The view a frame line's block names. */
 export const FRAME_VIEW = 'intent';
