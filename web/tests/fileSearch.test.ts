@@ -13,7 +13,7 @@ const hitRow = (over: Row = {}): Row => ({
   mime_type: 'application/pdf',
   element_id: 'el-1',
   object_id: null,
-  strategy_id: null,
+  portfolio_id: null,
   folder_id: null,
   owner_label: '再描画が広く伝わる',
   element_object_id: 'ob-1',
@@ -37,9 +37,9 @@ describe('searchFiles shaping (the RPC rows become host-context results)', () =>
   });
 
   it('gives a display_id to an Element host only — the quotable id is an Element\'s', () => {
-    const base = { element_id: null, object_id: null, strategy_id: null, folder_id: null };
+    const base = { element_id: null, object_id: null, portfolio_id: null, folder_id: null };
     expect(files.searchHostOf(hitRow({ ...base, object_id: 'o' }))).toEqual({ kind: 'object', label: '再描画が広く伝わる', display_id: null });
-    expect(files.searchHostOf(hitRow({ ...base, strategy_id: 's' }))?.display_id).toBeNull();
+    expect(files.searchHostOf(hitRow({ ...base, portfolio_id: 's' }))?.display_id).toBeNull();
     // A row read before the projection landed has no field: null, not a crash.
     expect(files.searchHostOf(hitRow({ element_display_id: undefined }))?.display_id).toBeNull();
   });
@@ -54,9 +54,9 @@ describe('searchFiles shaping (the RPC rows become host-context results)', () =>
   });
 
   it('names the host kind from whichever owner column is set', () => {
-    const base = { element_id: null, object_id: null, strategy_id: null, folder_id: null };
+    const base = { element_id: null, object_id: null, portfolio_id: null, folder_id: null };
     expect(files.searchHostOf(hitRow({ ...base, object_id: 'o' }))?.kind).toBe('object');
-    expect(files.searchHostOf(hitRow({ ...base, strategy_id: 's' }))?.kind).toBe('strategy');
+    expect(files.searchHostOf(hitRow({ ...base, portfolio_id: 's' }))?.kind).toBe('strategy');
     expect(files.searchHostOf(hitRow({ ...base, folder_id: 'f' }))?.kind).toBe('folder');
     expect(files.searchHostOf(hitRow({ ...base }))).toBeNull();
   });

@@ -13,7 +13,7 @@ import { displayIdOf } from '@/Function/shared/element/displayId';
 // what could falsify it — need the same thing: the Objects this Portfolio covers
 // and the Elements living inside them, flat, with enough state on each Element
 // to say whether it has stopped. So the read is here once rather than in each
-// section, and the Object scope resolution is the same `strategy_objects` →
+// section, and the Object scope resolution is the same `portfolio_objects` →
 // `fetchPortfolioElements` path the risk surface already walks.
 //
 // Phases come with the Objects rather than beside them. A Phase belongs to a
@@ -66,9 +66,9 @@ const EMPTY: PortfolioScope = { objects: [], elements: [], phases: [] };
 
 async function loadPortfolioScope(portfolioId: string): Promise<PortfolioScope> {
   const { data: links, error } = await supabase
-    .from('strategy_objects')
+    .from('portfolio_objects')
     .select('object_id')
-    .eq('strategy_id', portfolioId);
+    .eq('portfolio_id', portfolioId);
   if (error) throw error;
 
   const objectIds = ((links ?? []) as { object_id: string }[]).map((l) => l.object_id);

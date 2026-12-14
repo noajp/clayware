@@ -1,5 +1,6 @@
 -- from: 20270219193512
 -- to: 20270219193512
+-- until: 20270401090000
 -- Nothing of the database names a Domain any more. Run by run.sh.
 set client_min_messages = warning;
 

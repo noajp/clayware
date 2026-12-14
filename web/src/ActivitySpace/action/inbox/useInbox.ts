@@ -87,10 +87,10 @@ export function useInbox({ onNavigate, onViewChange }: InboxNavigation = {}) {
     // Element notifications open in the reader; the rest jump to the surface
     // they are about.
     let opened = false;
-    if (n.element_id || !(n.strategy_id || n.object_id)) { selectInboxNotification(n.id); opened = true; }
-    else if (n.strategy_id) {
+    if (n.element_id || !(n.portfolio_id || n.object_id)) { selectInboxNotification(n.id); opened = true; }
+    else if (n.portfolio_id) {
       onViewChange?.('portfolio');
-      onNavigate?.({ portfolioId: n.strategy_id });
+      onNavigate?.({ portfolioId: n.portfolio_id });
     } else if (n.object_id) {
       const objectId = n.object_id;
       void openObject(objectId).catch(error => { console.error(error); return false; }).then(found => {

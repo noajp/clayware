@@ -30,7 +30,7 @@ import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 import { buildPortfolioTree, type PortfolioNode } from '@/ActivitySpace/work/portfolio/portfolioTree';
 import { useWorkersByUser } from '@/ActivitySpace/work/portfolio/PortfolioRow';
 import type { NavigationState } from '@/types/navigation';
-import type { StrategyWithObjects } from '@/types/database';
+import type { PortfolioWithObjects } from '@/types/database';
 
 // A Vision's work as lists, opened from under its name in the sidebar: its
 // Portfolios (nested as they hold one another), the Objects they hold, and
@@ -94,7 +94,7 @@ const MARK = 18;
  *  the Portfolio's page. A Vision's list and a Portfolio's Portfolios tab
  *  both draw this. */
 function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: {
-  portfolios: StrategyWithObjects[];
+  portfolios: PortfolioWithObjects[];
   allObjects: readonly ClaywareObjectWithChildren[];
   onOpenPortfolio: (id: string) => void;
   onRenamed?: () => void | Promise<void>;
@@ -113,7 +113,7 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
   const open = onOpenPortfolio;
 
   const rows: React.ReactNode[] = [];
-  const walk = (nodes: PortfolioNode<StrategyWithObjects>[]) => {
+  const walk = (nodes: PortfolioNode<PortfolioWithObjects>[]) => {
     for (const node of nodes) {
       const p = node.portfolio;
       const ids = new Set(p.objectIds);

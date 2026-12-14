@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { ChevronRight } from '@/ui/icons';
-import type { StrategyWithObjects } from '@/types/database';
+import type { PortfolioWithObjects } from '@/types/database';
 import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { extractPortfolioIntent } from './portfolioIntent';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -33,7 +33,7 @@ export function PortfolioIntentBody({
   onOpenPortfolio,
 }: {
   /** The Portfolios this Object contributes to, in the order the rail lists them. */
-  portfolios: StrategyWithObjects[];
+  portfolios: PortfolioWithObjects[];
   /** Open a Portfolio on the Portfolio surface. */
   onOpenPortfolio: (portfolioId: string) => void;
 }) {

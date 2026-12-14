@@ -412,6 +412,6 @@ export function childSpaceOf(home: ObjectHome | null, parentSpaceId: string | nu
  *  keyed by the Object the minting path already holds). */
 export async function strategyIdForObject(db: SupabaseClient, objectId: string | null): Promise<string | null> {
   if (!objectId) return null;
-  const { data } = await db.from("strategy_objects").select("strategy_id").eq("object_id", objectId).limit(1).maybeSingle();
-  return (data as { strategy_id?: string } | null)?.strategy_id ?? null;
+  const { data } = await db.from("portfolio_objects").select("portfolio_id").eq("object_id", objectId).limit(1).maybeSingle();
+  return (data as { portfolio_id?: string } | null)?.portfolio_id ?? null;
 }

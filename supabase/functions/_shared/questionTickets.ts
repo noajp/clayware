@@ -128,7 +128,7 @@ export interface QuestionTicketRow {
   activity_space_id: string | null;
   run_id: string;
   element_id: string | null;
-  strategy_id: string | null;
+  portfolio_id: string | null;
   tool_use_id: string;
   question: string;
   question_key: string;
@@ -403,7 +403,7 @@ export function expiredCommentFor(tickets: readonly Pick<QuestionTicketRow, "que
 
 // ── The record's writers (service role) ─────────────────────────────
 
-const TICKET_COLUMNS = "id, activity_space_id, run_id, element_id, strategy_id, tool_use_id, question, question_key, options, context, tried, status, answer, answered_by, answered_at, expires_at, created_at";
+const TICKET_COLUMNS = "id, activity_space_id, run_id, element_id, portfolio_id, tool_use_id, question, question_key, options, context, tried, status, answer, answered_by, answered_at, expires_at, created_at";
 
 /**
  * File a run's question, or reuse the ticket that already stands
@@ -432,7 +432,7 @@ export async function ensureQuestionTicket(admin: SupabaseClient, args: {
   const standing = await findStanding();
   if (standing) return { ticket: standing, created: false };
   const { data, error } = await admin.from("question_tickets").insert({
-    activity_space_id: args.spaceId, run_id: args.runId, element_id: args.elementId, strategy_id: args.strategyId,
+    activity_space_id: args.spaceId, run_id: args.runId, element_id: args.elementId, portfolio_id: args.strategyId,
     tool_use_id: args.toolUseId, question: args.ask.question, question_key: key,
     options: args.ask.options, context: args.ask.context, tried: args.ask.tried,
     expires_at: questionExpiresAt(args.now),

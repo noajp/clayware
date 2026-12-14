@@ -835,10 +835,10 @@ async function resolveRunDefinition(
   const own = candidates[0] ?? null;
   if ((!own || !own.enabled) && (el as { object_id?: string | null } | null)?.object_id) {
     const objectId = (el as { object_id: string }).object_id;
-    const { data: links } = await userDb.from("strategy_objects").select("strategy_id").eq("object_id", objectId);
-    const ids = ((links ?? []) as { strategy_id: string }[]).map((l) => l.strategy_id);
+    const { data: links } = await userDb.from("portfolio_objects").select("portfolio_id").eq("object_id", objectId);
+    const ids = ((links ?? []) as { portfolio_id: string }[]).map((l) => l.portfolio_id);
     if (ids.length) {
-      const { data: s } = await userDb.from("strategies").select("definition_id").in("id", ids).not("definition_id", "is", null);
+      const { data: s } = await userDb.from("portfolios").select("definition_id").in("id", ids).not("definition_id", "is", null);
       const defIds = [...new Set(((s ?? []) as { definition_id: string }[]).map((r) => r.definition_id).filter((d) => d !== ownId))];
       if (defIds.length) {
         const { data: rows } = await userDb.from("definitions").select("id, name, enabled").in("id", defIds);

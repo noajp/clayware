@@ -264,7 +264,7 @@ export function PortfolioDecisions({
     try {
       const parent = await ensureRoot();
       await createIntent({
-        strategy_id: portfolioId,
+        portfolio_id: portfolioId,
         parent_intent_id: parent,
         title: chosen,
         abandoned: abandoned.trim() || null,

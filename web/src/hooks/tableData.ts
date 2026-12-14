@@ -329,7 +329,7 @@ export interface PortfolioTable { id: string; name: string; rowCount: number }
 
 async function fetchPortfolioTables(portfolioId: string): Promise<PortfolioTable[]> {
   const { data, error } = await supabase.from('tables').select('id, name')
-    .eq('strategy_id', portfolioId).eq('status', 'active').order('created_at');
+    .eq('portfolio_id', portfolioId).eq('status', 'active').order('created_at');
   if (error) throw error;
   const tables = (data ?? []) as { id: string; name: string }[];
   if (!tables.length) return [];
@@ -339,7 +339,7 @@ async function fetchPortfolioTables(portfolioId: string): Promise<PortfolioTable
   return tables.map((t) => ({ id: t.id, name: t.name, rowCount: count.get(t.id) ?? 0 }));
 }
 
-/** The Tables a Portfolio's runs keep what they found in (tables.strategy_id). */
+/** The Tables a Portfolio's runs keep what they found in (tables.portfolio_id). */
 export function usePortfolioTables(portfolioId: string | null) {
   const query = useQuery({
     queryKey: ['strategy-tables', portfolioId],

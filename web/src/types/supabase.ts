@@ -315,7 +315,7 @@ export type Database = {
           cost_usd: number
           created_at: string
           element_id: string | null
-          strategy_id: string | null
+          portfolio_id: string | null
           error: string | null
           finished_at: string | null
           id: string
@@ -350,7 +350,7 @@ export type Database = {
           cost_usd?: number
           created_at?: string
           element_id?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           error?: string | null
           finished_at?: string | null
           id?: string
@@ -385,7 +385,7 @@ export type Database = {
           cost_usd?: number
           created_at?: string
           element_id?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           error?: string | null
           finished_at?: string | null
           id?: string
@@ -893,7 +893,7 @@ export type Database = {
           id: string
           note_id: string | null
           object_id: string | null
-          strategy_id: string | null
+          portfolio_id: string | null
           vision_id: string | null
         }
         Insert: {
@@ -905,7 +905,7 @@ export type Database = {
           id?: string
           note_id?: string | null
           object_id?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           vision_id?: string | null
         }
         Update: {
@@ -917,7 +917,7 @@ export type Database = {
           id?: string
           note_id?: string | null
           object_id?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           vision_id?: string | null
         }
         Relationships: [
@@ -943,10 +943,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "artifact_links_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "artifact_links_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
           {
@@ -972,7 +972,7 @@ export type Database = {
           path: string
           previous_id: string | null
           size: number
-          strategy_id: string | null
+          portfolio_id: string | null
           uploaded_by: string
         }
         Insert: {
@@ -988,7 +988,7 @@ export type Database = {
           path: string
           previous_id?: string | null
           size?: number
-          strategy_id?: string | null
+          portfolio_id?: string | null
           uploaded_by?: string
         }
         Update: {
@@ -1004,7 +1004,7 @@ export type Database = {
           path?: string
           previous_id?: string | null
           size?: number
-          strategy_id?: string | null
+          portfolio_id?: string | null
           uploaded_by?: string
         }
         Relationships: [
@@ -1023,10 +1023,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "attachments_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "attachments_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
           {
@@ -1665,7 +1665,7 @@ export type Database = {
           structure_hash: string | null
           target_definition_id: string | null
           target_snapshot: string | null
-          target_strategy_id: string | null
+          target_portfolio_id: string | null
           target_version: string | null
           updated_at: string
         }
@@ -1691,7 +1691,7 @@ export type Database = {
           structure_hash?: string | null
           target_definition_id?: string | null
           target_snapshot?: string | null
-          target_strategy_id?: string | null
+          target_portfolio_id?: string | null
           target_version?: string | null
           updated_at?: string
         }
@@ -1717,7 +1717,7 @@ export type Database = {
           structure_hash?: string | null
           target_definition_id?: string | null
           target_snapshot?: string | null
-          target_strategy_id?: string | null
+          target_portfolio_id?: string | null
           target_version?: string | null
           updated_at?: string
         }
@@ -1737,10 +1737,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "constraint_drafts_target_strategy_id_fkey"
-            columns: ["target_strategy_id"]
+            foreignKeyName: "constraint_drafts_target_portfolio_id_fkey"
+            columns: ["target_portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
           {
@@ -1945,7 +1945,7 @@ export type Database = {
           element_id: string | null
           id: string
           object_id: string | null
-          strategy_id: string | null
+          portfolio_id: string | null
           updated_at: string | null
           value: Json | null
         }
@@ -1955,7 +1955,7 @@ export type Database = {
           element_id?: string | null
           id?: string
           object_id?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           updated_at?: string | null
           value?: Json | null
         }
@@ -1965,7 +1965,7 @@ export type Database = {
           element_id?: string | null
           id?: string
           object_id?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           updated_at?: string | null
           value?: Json | null
         }
@@ -2840,7 +2840,7 @@ export type Database = {
           emoji: string
           id: string
           object_id: string | null
-          strategy_id: string | null
+          portfolio_id: string | null
           user_id: string
           vision_id: string | null
         }
@@ -2851,7 +2851,7 @@ export type Database = {
           emoji: string
           id?: string
           object_id?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           user_id: string
           vision_id?: string | null
         }
@@ -2862,16 +2862,16 @@ export type Database = {
           emoji?: string
           id?: string
           object_id?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           user_id?: string
           vision_id?: string | null
         }
         Relationships: [
           {
-            foreignKeyName: "element_reactions_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "element_reactions_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
           {
@@ -2889,10 +2889,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "element_reactions_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "element_reactions_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
@@ -3923,7 +3923,7 @@ export type Database = {
           parent_intent_id: string | null
           slug: string | null
           status: string
-          strategy_id: string
+          portfolio_id: string
           subtitle: string | null
           superseded_by_intent_id: string | null
           verdict: string | null
@@ -3951,7 +3951,7 @@ export type Database = {
           parent_intent_id?: string | null
           slug?: string | null
           status?: string
-          strategy_id: string
+          portfolio_id: string
           subtitle?: string | null
           superseded_by_intent_id?: string | null
           verdict?: string | null
@@ -3979,7 +3979,7 @@ export type Database = {
           parent_intent_id?: string | null
           slug?: string | null
           status?: string
-          strategy_id?: string
+          portfolio_id?: string
           subtitle?: string | null
           superseded_by_intent_id?: string | null
           verdict?: string | null
@@ -3998,10 +3998,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "intents_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "intents_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
           {
@@ -4026,7 +4026,7 @@ export type Database = {
           role: string
           scope_name: string
           status: string
-          strategy_id: string | null
+          portfolio_id: string | null
         }
         Insert: {
           activity_space_id?: string | null
@@ -4040,7 +4040,7 @@ export type Database = {
           role?: string
           scope_name: string
           status?: string
-          strategy_id?: string | null
+          portfolio_id?: string | null
         }
         Update: {
           activity_space_id?: string | null
@@ -4054,7 +4054,7 @@ export type Database = {
           role?: string
           scope_name?: string
           status?: string
-          strategy_id?: string | null
+          portfolio_id?: string | null
         }
         Relationships: [
           {
@@ -4072,10 +4072,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "membership_invitations_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "membership_invitations_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
@@ -4104,7 +4104,7 @@ export type Database = {
           source_run_id: string | null
           source_session_id: string | null
           status: string
-          strategy_id: string | null
+          portfolio_id: string | null
           supersedes_id: string | null
           title: string
           topic_key: string | null
@@ -4134,7 +4134,7 @@ export type Database = {
           source_run_id?: string | null
           source_session_id?: string | null
           status?: string
-          strategy_id?: string | null
+          portfolio_id?: string | null
           supersedes_id?: string | null
           title: string
           topic_key?: string | null
@@ -4164,7 +4164,7 @@ export type Database = {
           source_run_id?: string | null
           source_session_id?: string | null
           status?: string
-          strategy_id?: string | null
+          portfolio_id?: string | null
           supersedes_id?: string | null
           title?: string
           topic_key?: string | null
@@ -4412,8 +4412,8 @@ export type Database = {
           definition_test_id: string | null
           question_ticket_id: string | null
           recipient_id: string
-          strategy_comment_id: string | null
-          strategy_id: string | null
+          portfolio_comment_id: string | null
+          portfolio_id: string | null
           sustainment_norm_proposal_id: string | null
           sustainment_record_id: string | null
           title: string
@@ -4440,8 +4440,8 @@ export type Database = {
           definition_test_id?: string | null
           question_ticket_id?: string | null
           recipient_id: string
-          strategy_comment_id?: string | null
-          strategy_id?: string | null
+          portfolio_comment_id?: string | null
+          portfolio_id?: string | null
           sustainment_norm_proposal_id?: string | null
           sustainment_record_id?: string | null
           title: string
@@ -4468,8 +4468,8 @@ export type Database = {
           definition_test_id?: string | null
           question_ticket_id?: string | null
           recipient_id?: string
-          strategy_comment_id?: string | null
-          strategy_id?: string | null
+          portfolio_comment_id?: string | null
+          portfolio_id?: string | null
           sustainment_norm_proposal_id?: string | null
           sustainment_record_id?: string | null
           title?: string
@@ -4512,17 +4512,17 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "notifications_strategy_comment_id_fkey"
-            columns: ["strategy_comment_id"]
+            foreignKeyName: "notifications_portfolio_comment_id_fkey"
+            columns: ["portfolio_comment_id"]
             isOneToOne: false
-            referencedRelation: "strategy_comments"
+            referencedRelation: "portfolio_comments"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "notifications_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "notifications_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
           {
@@ -5147,7 +5147,7 @@ export type Database = {
           signature: string
           status: string
           target_definition_id: string | null
-          target_strategy_id: string | null
+          target_portfolio_id: string | null
           updated_at: string
         }
         Insert: {
@@ -5171,7 +5171,7 @@ export type Database = {
           signature: string
           status?: string
           target_definition_id?: string | null
-          target_strategy_id?: string | null
+          target_portfolio_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -5195,7 +5195,7 @@ export type Database = {
           signature?: string
           status?: string
           target_definition_id?: string | null
-          target_strategy_id?: string | null
+          target_portfolio_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -5221,10 +5221,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "planning_constraints_target_strategy_id_fkey"
-            columns: ["target_strategy_id"]
+            foreignKeyName: "planning_constraints_target_portfolio_id_fkey"
+            columns: ["target_portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
@@ -5275,7 +5275,7 @@ export type Database = {
           question_key: string
           run_id: string
           status: string
-          strategy_id: string | null
+          portfolio_id: string | null
           tool_use_id: string
           tried: string
           updated_at: string
@@ -5295,7 +5295,7 @@ export type Database = {
           question_key: string
           run_id: string
           status?: string
-          strategy_id?: string | null
+          portfolio_id?: string | null
           tool_use_id: string
           tried: string
           updated_at?: string
@@ -5315,7 +5315,7 @@ export type Database = {
           question_key?: string
           run_id?: string
           status?: string
-          strategy_id?: string | null
+          portfolio_id?: string | null
           tool_use_id?: string
           tried?: string
           updated_at?: string
@@ -5343,10 +5343,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "question_tickets_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "question_tickets_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
@@ -5427,7 +5427,7 @@ export type Database = {
           signal_at: string | null
           signal_by: string | null
           signal_source: string | null
-          strategy_id: string | null
+          portfolio_id: string | null
           updated_at: string
           verdict_reason: string | null
           verdict_result: string | null
@@ -5456,7 +5456,7 @@ export type Database = {
           signal_at?: string | null
           signal_by?: string | null
           signal_source?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           updated_at?: string
           verdict_reason?: string | null
           verdict_result?: string | null
@@ -5485,7 +5485,7 @@ export type Database = {
           signal_at?: string | null
           signal_by?: string | null
           signal_source?: string | null
-          strategy_id?: string | null
+          portfolio_id?: string | null
           updated_at?: string
           verdict_reason?: string | null
           verdict_result?: string | null
@@ -5671,7 +5671,7 @@ export type Database = {
           },
         ]
       }
-      strategies: {
+      portfolios: {
         Row: {
           activity_space_id: string | null
           color: string | null
@@ -5737,14 +5737,14 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "strategies_activity_space_id_fkey"
+            foreignKeyName: "portfolios_activity_space_id_fkey"
             columns: ["activity_space_id"]
             isOneToOne: false
             referencedRelation: "activity_spaces"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "strategies_definition_id_fkey"
+            foreignKeyName: "portfolios_definition_id_fkey"
             columns: ["definition_id"]
             isOneToOne: false
             referencedRelation: "definitions"
@@ -5752,43 +5752,43 @@ export type Database = {
           },
         ]
       }
-      strategy_children: {
+      portfolio_children: {
         Row: {
-          child_strategy_id: string
+          child_portfolio_id: string
           created_at: string
           order_index: number
-          parent_strategy_id: string
+          parent_portfolio_id: string
         }
         Insert: {
-          child_strategy_id: string
+          child_portfolio_id: string
           created_at?: string
           order_index?: number
-          parent_strategy_id: string
+          parent_portfolio_id: string
         }
         Update: {
-          child_strategy_id?: string
+          child_portfolio_id?: string
           created_at?: string
           order_index?: number
-          parent_strategy_id?: string
+          parent_portfolio_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "strategy_children_child_strategy_id_fkey"
-            columns: ["child_strategy_id"]
+            foreignKeyName: "portfolio_children_child_portfolio_id_fkey"
+            columns: ["child_portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "strategy_children_parent_strategy_id_fkey"
-            columns: ["parent_strategy_id"]
+            foreignKeyName: "portfolio_children_parent_portfolio_id_fkey"
+            columns: ["parent_portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
       }
-      strategy_comments: {
+      portfolio_comments: {
         Row: {
           author_id: string | null
           author_kind: string
@@ -5799,7 +5799,7 @@ export type Database = {
           is_pinned: boolean
           mentions: string[]
           parent_id: string | null
-          strategy_id: string
+          portfolio_id: string
           updated_at: string
         }
         Insert: {
@@ -5812,7 +5812,7 @@ export type Database = {
           is_pinned?: boolean
           mentions?: string[]
           parent_id?: string | null
-          strategy_id: string
+          portfolio_id: string
           updated_at?: string
         }
         Update: {
@@ -5825,22 +5825,22 @@ export type Database = {
           is_pinned?: boolean
           mentions?: string[]
           parent_id?: string | null
-          strategy_id?: string
+          portfolio_id?: string
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "strategy_comments_parent_id_fkey"
+            foreignKeyName: "portfolio_comments_parent_id_fkey"
             columns: ["parent_id"]
             isOneToOne: false
-            referencedRelation: "strategy_comments"
+            referencedRelation: "portfolio_comments"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "strategy_comments_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "portfolio_comments_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
@@ -5972,67 +5972,67 @@ export type Database = {
           },
         ]
       }
-      strategy_members: {
+      portfolio_members: {
         Row: {
           created_at: string
           role: string
-          strategy_id: string
+          portfolio_id: string
           user_id: string
         }
         Insert: {
           created_at?: string
           role?: string
-          strategy_id: string
+          portfolio_id: string
           user_id: string
         }
         Update: {
           created_at?: string
           role?: string
-          strategy_id?: string
+          portfolio_id?: string
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "strategy_members_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "portfolio_members_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
       }
-      strategy_objects: {
+      portfolio_objects: {
         Row: {
           created_at: string
           id: string
           object_id: string
-          strategy_id: string
+          portfolio_id: string
         }
         Insert: {
           created_at?: string
           id?: string
           object_id: string
-          strategy_id: string
+          portfolio_id: string
         }
         Update: {
           created_at?: string
           id?: string
           object_id?: string
-          strategy_id?: string
+          portfolio_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "strategy_objects_object_id_fkey"
+            foreignKeyName: "portfolio_objects_object_id_fkey"
             columns: ["object_id"]
             isOneToOne: false
             referencedRelation: "objects"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "strategy_objects_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "portfolio_objects_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
@@ -6536,7 +6536,7 @@ export type Database = {
           name: string
           order_index: number | null
           status: string
-          strategy_id: string | null
+          portfolio_id: string | null
           updated_at: string
         }
         Insert: {
@@ -6551,7 +6551,7 @@ export type Database = {
           name: string
           order_index?: number | null
           status?: string
-          strategy_id?: string | null
+          portfolio_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -6566,7 +6566,7 @@ export type Database = {
           name?: string
           order_index?: number | null
           status?: string
-          strategy_id?: string | null
+          portfolio_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -6578,10 +6578,10 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "tables_strategy_id_fkey"
-            columns: ["strategy_id"]
+            foreignKeyName: "tables_portfolio_id_fkey"
+            columns: ["portfolio_id"]
             isOneToOne: false
-            referencedRelation: "strategies"
+            referencedRelation: "portfolios"
             referencedColumns: ["id"]
           },
         ]
@@ -7953,11 +7953,11 @@ export type Database = {
           role: string
         }[]
       }
-      my_strategy_roles: {
+      my_portfolio_roles: {
         Args: never
         Returns: {
           role: string
-          strategy_id: string
+          portfolio_id: string
         }[]
       }
       normalize_site_origin: {
@@ -8070,7 +8070,7 @@ export type Database = {
           object_id: string
           owner_label: string
           snippet: string
-          strategy_id: string
+          portfolio_id: string
         }[]
       }
       search_memories: {
@@ -8097,7 +8097,7 @@ export type Database = {
           score: number
           scope: string
           status: string
-          strategy_id: string | null
+          portfolio_id: string | null
           title: string
           topic_key: string | null
           use_count: number
@@ -8137,8 +8137,8 @@ export type Database = {
         Args: { p_object: string; p_role: string; p_user: string }
         Returns: string
       }
-      set_strategy_member_role: {
-        Args: { p_role: string; p_strategy: string; p_user: string }
+      set_portfolio_member_role: {
+        Args: { p_role: string; p_portfolio: string; p_user: string }
         Returns: string
       }
       set_site_credential: {
@@ -8203,7 +8203,7 @@ export type Database = {
           path: string
           previous_id: string
           size: number
-          strategy_id: string
+          portfolio_id: string
           uploaded_by: string
           versions: number
         }[]
@@ -8229,7 +8229,7 @@ export type Database = {
         }
         Returns: boolean
       }
-      strategy_object_visible: {
+      portfolio_object_visible: {
         Args: { _strategy_id: string }
         Returns: boolean
       }
@@ -8268,7 +8268,7 @@ export type Database = {
       }
       user_can_read_element: { Args: { _element_id: string }; Returns: boolean }
       user_can_read_object: { Args: { _object_id: string }; Returns: boolean }
-      user_can_read_strategy: {
+      user_can_read_portfolio: {
         Args: { _strategy_id: string }
         Returns: boolean
       }
@@ -8287,7 +8287,7 @@ export type Database = {
       user_can_see_element: { Args: { _element_id: string }; Returns: boolean }
       user_can_see_note: { Args: { _note_id: string }; Returns: boolean }
       user_can_see_object: { Args: { _object_id: string }; Returns: boolean }
-      user_can_see_strategy: {
+      user_can_see_portfolio: {
         Args: { _strategy_id: string }
         Returns: boolean
       }

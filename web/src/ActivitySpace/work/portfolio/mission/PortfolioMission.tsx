@@ -8,7 +8,7 @@ import { usePortfolioIntentContext } from '../PortfolioIntent';
 import type { MissionContext } from './MissionPanels';
 import { MissionExecutionPanel } from './MissionExecution';
 import type { BoardOrientation } from '@/Function/shared/boardOrientation';
-import type { ElementWithDetails, StrategyDelegation } from '@/types/database';
+import type { ElementWithDetails, PortfolioDelegation } from '@/types/database';
 import { missionElementRow, type MissionElementRow, type MissionMeasureRow } from './missionModel';
 
 // The mission part of a Portfolio's Execution tab. Reads the Portfolio's intents from
@@ -18,8 +18,8 @@ import { missionElementRow, type MissionElementRow, type MissionMeasureRow } fro
 export function PortfolioMission({ portfolioId, portfolioName, spaceId, objects, delegation, onDelegationChange, definitionId, onDefinitionChange, onChanged, onOpenObject, orientation, via }: {
   portfolioId: string;
   portfolioName: string;
-  delegation: StrategyDelegation;
-  onDelegationChange: (d: StrategyDelegation) => Promise<void>;
+  delegation: PortfolioDelegation;
+  onDelegationChange: (d: PortfolioDelegation) => Promise<void>;
   definitionId: string | null;
   onDefinitionChange: (id: string | null) => Promise<void>;
   spaceId: string | null;

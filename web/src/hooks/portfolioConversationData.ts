@@ -32,7 +32,7 @@ async function fetchConversation(portfolioId: string): Promise<{ run: Conversati
   const userId = await getCurrentUserId();
   if (!userId) return { run: null, steps: [] };
   const { data, error } = await supabase.from('agent_runs').select(COLUMNS)
-    .eq('strategy_id', portfolioId).eq('triggered_by', userId).eq('mode', 'converse')
+    .eq('portfolio_id', portfolioId).eq('triggered_by', userId).eq('mode', 'converse')
     .order('created_at', { ascending: false }).limit(1);
   if (error) throw error;
   const run = ((data ?? [])[0] as unknown as ConversationRun | undefined) ?? null;
@@ -104,7 +104,7 @@ export function usePortfolioConversation(portfolioId: string, onAnswered?: () =>
         const userId = await getCurrentUserId();
         const { data, error: insertError } = await supabase.from('agent_runs').insert({
           // Its Space is stamped from the Portfolio.
-          strategy_id: portfolioId, element_id: null, triggered_by: userId, triggered_from: 'strategy',
+          portfolio_id: portfolioId, element_id: null, triggered_by: userId, triggered_from: 'strategy',
           status: 'queued', mode: 'converse',
         }).select('id').single();
         if (insertError) throw insertError;

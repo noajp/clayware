@@ -24,15 +24,15 @@ export interface InvitationScopeRef {
 }
 
 /** Which Space, Portfolio or Object an invitation is to. */
-export function invitationScope(invitation: Pick<MembershipInvitation, 'activity_space_id' | 'object_id'> & { strategy_id?: string | null }): InvitationScopeRef {
+export function invitationScope(invitation: Pick<MembershipInvitation, 'activity_space_id' | 'object_id'> & { portfolio_id?: string | null }): InvitationScopeRef {
   if (invitation.activity_space_id) return { scope: 'space', scopeId: invitation.activity_space_id };
-  if (invitation.strategy_id) return { scope: 'strategy', scopeId: invitation.strategy_id };
+  if (invitation.portfolio_id) return { scope: 'strategy', scopeId: invitation.portfolio_id };
   return { scope: 'object', scopeId: invitation.object_id ?? '' };
 }
 
 /** The column an invitation to each scope names it in. */
-const SCOPE_COLUMN: Record<InvitationScope, 'activity_space_id' | 'strategy_id' | 'object_id'> = {
-  space: 'activity_space_id', strategy: 'strategy_id', object: 'object_id',
+const SCOPE_COLUMN: Record<InvitationScope, 'activity_space_id' | 'portfolio_id' | 'object_id'> = {
+  space: 'activity_space_id', strategy: 'portfolio_id', object: 'object_id',
 };
 
 /** What an invitation is to, as it is named on screen. Concept names stay in
@@ -65,7 +65,7 @@ function invalidateInvitations(): void {
 function afterJoining(): void {
   const qc = getQueryClient();
   invalidateWorkersCache();
-  for (const queryKey of [SPACE_IDS_QUERY_KEY, ['spaces'], ['my-space-roles'], ['my-object-roles'], ['my-strategy-roles'], ['strategies'], ['explorer'], ['archived-objects'], ['space-settings']]) {
+  for (const queryKey of [SPACE_IDS_QUERY_KEY, ['spaces'], ['my-space-roles'], ['my-object-roles'], ['my-strategy-roles'], ['portfolios'], ['explorer'], ['archived-objects'], ['space-settings']]) {
     void qc.invalidateQueries({ queryKey });
   }
 }
