@@ -28,7 +28,12 @@ describe('browser live view', () => {
     expect(runner).toContain('Page.startScreencast');
     expect(runner).toContain('now - lastFrameAt < 125');
     expect(runner).toContain('only while the owner is watching');
-    expect(read('web/src/hooks/browserLiveViewData.ts')).toContain('watch_browser_live');
+    const hook2 = read('web/src/hooks/browserLiveViewData.ts');
+    expect(hook2).toContain('watch_browser_live');
+    expect(hook2).toContain("{ p_asset_id: assetId }).then(");
+    expect(runner).toContain('Live video started.');
+    expect(runner).toContain('Live video stopped.');
+    expect(read('supabase/functions/clay/engine/execute.ts')).toContain('images never accumulate');
   });
 
   it('streams frames without storing them, to the owner alone', () => {

@@ -1227,7 +1227,15 @@ export async function execute(a: ExecArgs): Promise<void> {
     while (Date.now() < until) {
       await new Promise((r) => setTimeout(r, 700));
       const { data: c } = await admin.from("asset_calls").select("status, result, error").eq("id", id).maybeSingle();
-      if (c?.status === "done") return { ok: true, result: c.result };
+      if (c?.status === "done") {
+        // A screenshot is for this one model turn, not a record:
+        // strip it from the call row so images never accumulate.
+        if (c.result && typeof c.result === "object" && "screenshot_jpeg" in c.result) {
+          const { screenshot_jpeg: _shot, ...kept } = c.result as Record<string, unknown>;
+          await admin.from("asset_calls").update({ result: kept }).eq("id", id);
+        }
+        return { ok: true, result: c.result };
+      }
       if (c?.status === "failed") return { ok: false, content: `PC のブラウザで失敗しました: ${c.error ?? ""}` };
     }
     await admin.from("asset_calls").update({ status: "expired", finished_at: new Date().toISOString() }).eq("id", id).in("status", ["pending", "claimed"]);

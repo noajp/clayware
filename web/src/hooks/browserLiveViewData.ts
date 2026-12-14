@@ -117,7 +117,14 @@ export function useBrowserLiveView(runId: string) {
     const stop = listenForFrames(assetId, (frame) => setLatest({ assetId, frame }));
     // The runner moves the picture only while this lease is held, so a hidden
     // tab lets it stop.
-    const watch = () => { if (visible()) void rpc('watch_browser_live', { p_asset_id: assetId }); };
+    // Supabase builders are lazy thenables: without .then() the lease
+    // request never leaves the browser and video never starts.
+    const watch = () => {
+      if (!visible()) return;
+      void rpc('watch_browser_live', { p_asset_id: assetId }).then(({ error: e }) => {
+        if (e) setError(e.message);
+      });
+    };
     watch();
     const timer = setInterval(watch, WATCH_EVERY_MS);
     document.addEventListener('visibilitychange', watch);

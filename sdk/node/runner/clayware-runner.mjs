@@ -570,6 +570,8 @@ async function liveInput(input) {
 let cdp = null;
 let lastFrameAt = 0;
 let sendingFrame = false;
+let lastLiveState = '';
+let lastLiveError = '';
 // Lowered when a frame comes out too large; the next start uses it.
 let screencastQuality = 50;
 
@@ -579,6 +581,7 @@ async function stopScreencast() {
   cdp = null;
   await session.send('Page.stopScreencast').catch(() => {});
   await session.detach().catch(() => {});
+  log('Live video stopped.');
 }
 
 /** Moving video, only while the owner is watching: Chrome screencast,
@@ -588,6 +591,8 @@ async function syncScreencast() {
   try {
     if (await passwordField(page).catch(() => null)) return stopScreencast();
     const state = await relay('/live/state', {}, assetToken);
+    const liveState = `watching=${!!state.watching} controlled=${!!state.controlled}`;
+    if (liveState !== lastLiveState) { lastLiveState = liveState; log(`Live state: ${liveState}.`); }
     if (!state.watching && !state.controlled) return stopScreencast();
     if (cdp) return;
     cdp = await context.newCDPSession(page);
@@ -615,7 +620,12 @@ async function syncScreencast() {
     await cdp.send('Page.startScreencast', {
       format: 'jpeg', quality: screencastQuality, maxWidth: 1280, maxHeight: 900, everyNthFrame: 1,
     });
-  } catch { await stopScreencast(); }
+    log('Live video started.');
+  } catch (e) {
+    const message = String(e?.message ?? e);
+    if (message !== lastLiveError) { lastLiveError = message; log(`Live video unavailable: ${message}`); }
+    await stopScreencast();
+  }
 }
 
 // ── The loop ─────────────────────────────────────────────────────────────────
