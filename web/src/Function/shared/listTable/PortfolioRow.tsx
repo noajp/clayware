@@ -45,29 +45,32 @@ export const PortfolioRow = memo(function PortfolioRow({
   // that falls.
   const mark = <ItemIcon icon={row.icon} color={row.color} size={MARK} fallback={<NavPortfolioIcon size={MARK} />} />;
   // The tree's lines, as Linear draws sub-initiatives: down the middle of each
-  // level's marks, a short arm out to this row's mark, ending at the last row
-  // of its level; and from a mark with Portfolios inside it, down to them.
+  // level's marks, and from that line a curve bending out to this row's mark
+  // (the last row of a level ends in it; the others' line runs straight on
+  // past it); and from a mark with Portfolios inside it, down to them.
   const levelX = (level: number) => MARK_X + MARK / 2 + (level - 1) * NEST_STEP;
   const guides = row.depth > 0 ? row.guides ?? [] : [];
-  const segments: { x: number; top: string; bottom: string; width?: number }[] = [];
+  type Piece = { x: number; kind: 'line'; top: string; bottom: string } | { x: number; kind: 'curve'; width: number };
+  const pieces: Piece[] = [];
   guides.forEach((runsOn, k) => {
     const level = k + 1;
-    const own = level === row.depth;
-    if (own) segments.push({ x: levelX(level), top: '0', bottom: runsOn ? '0' : '50%' });
-    else if (runsOn) segments.push({ x: levelX(level), top: '0', bottom: '0' });
+    if (level === row.depth) {
+      pieces.push({ x: levelX(level), kind: 'curve', width: MARK_X + indent - levelX(level) - 3 });
+      if (runsOn) pieces.push({ x: levelX(level), kind: 'line', top: '0', bottom: '0' });
+    } else if (runsOn) pieces.push({ x: levelX(level), kind: 'line', top: '0', bottom: '0' });
   });
-  if (row.depth > 0 && guides.length) segments.push({ x: levelX(row.depth), top: '50%', bottom: '', width: MARK_X + indent - levelX(row.depth) - 3 });
-  if (row.hasChildren) {
-    segments.push({ x: levelX(row.depth + 1), top: `calc(50% + ${MARK / 2 + 3}px)`, bottom: '0' });
-  }
-  const drawIn = (cell: 'lead' | 'name') => segments
-    .filter((s) => (cell === 'lead' ? s.x < LEAD_W : s.x >= LEAD_W))
-    .map((s, i) => (
-      <span key={i} aria-hidden className="pointer-events-none absolute bg-[var(--border-strong)]"
-        style={s.width !== undefined
-          ? { left: s.x - (cell === 'name' ? LEAD_W : 0), top: s.top, width: s.width, height: 1 }
-          : { left: s.x - (cell === 'name' ? LEAD_W : 0), top: s.top, bottom: s.bottom || undefined, width: 1 }} />
-    ));
+  if (row.hasChildren) pieces.push({ x: levelX(row.depth + 1), kind: 'line', top: `calc(50% + ${MARK / 2 + 3}px)`, bottom: '0' });
+  const drawIn = (cell: 'lead' | 'name') => pieces
+    .filter((p) => (cell === 'lead' ? p.x < LEAD_W : p.x >= LEAD_W))
+    .map((p, i) => {
+      const left = p.x - (cell === 'name' ? LEAD_W : 0);
+      return p.kind === 'curve'
+        // A quarter circle: down the line, then round into the arm.
+        ? <span key={i} aria-hidden className="pointer-events-none absolute top-0 border-b border-l border-[var(--border-strong)]"
+            style={{ left, width: p.width, height: 'calc(50% + 0.5px)', borderBottomLeftRadius: p.width }} />
+        : <span key={i} aria-hidden className="pointer-events-none absolute w-px bg-[var(--border-strong)]"
+            style={{ left, top: p.top, bottom: p.bottom }} />;
+    });
   return (
     <tr data-row data-row-id={row.id} aria-rowindex={ariaRowIndex} tabIndex={0}
       onClick={() => onSelect(row.id)}
