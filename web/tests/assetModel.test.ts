@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '@/types/database';
-import { describeManifest, describeObserved, isLive, relayEnvLines, sortAssets } from '@/AIP/connectors/assetModel';
+import { browserWriteMode, describeManifest, describeObserved, isLive, relayEnvLines, sortAssets } from '@/AIP/connectors/assetModel';
 
 const asset = (over: Partial<Asset>): Asset => ({
   id: over.id ?? 'a', activity_space_id: 's', name: 'x', kind: 'app', status: 'active',
@@ -55,5 +55,13 @@ describe('relayEnvLines', () => {
     expect(relayEnvLines('https://x.supabase.co/functions/v1/asset-relay', 'sp')).toBe(
       'CLAYWARE_RELAY=https://x.supabase.co/functions/v1/asset-relay\nCLAYWARE_SPACE=sp',
     );
+  });
+});
+
+describe('browserWriteMode', () => {
+  it('shows whether a browser runner may submit', () => {
+    expect(browserWriteMode({ capabilities: ['browser'], read_only: false })).toBe('can_submit');
+    expect(browserWriteMode({ capabilities: ['browser'] })).toBe('read_only');
+    expect(browserWriteMode({ capabilities: ['shell'], read_only: false })).toBeNull();
   });
 });

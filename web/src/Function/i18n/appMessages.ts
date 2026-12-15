@@ -995,6 +995,8 @@ const APP_MESSAGES: Record<string, Row> = {
   'The credential did not arrive': ['資格情報が届きませんでした', '자격 정보가 도착하지 않았습니다', 'L’identifiant n’est pas arrivé', 'La credencial no llegó'],
   'Enter passwords through the card — not in this chat.': ['パスワードはチャットではなく、カードから入力してください。', '비밀번호는 채팅이 아니라 카드에서 입력하세요.', 'Saisissez les mots de passe via la carte — pas dans cette conversation.', 'Introduce las contraseñas mediante la tarjeta, no en este chat.'],
   'Recorded': ['記録済み', '기록됨', 'Enregistré', 'Registrado'],
+  'Browser can submit forms, orders and bookings': ['ブラウザはフォーム送信・発注・予約ができます', '브라우저가 양식 제출·주문·예약을 할 수 있습니다', 'Le navigateur peut envoyer des formulaires, des commandes et des réservations', 'El navegador puede enviar formularios, pedidos y reservas'],
+  'Browser is read only': ['ブラウザは読み取りのみです', '브라우저는 읽기 전용입니다', 'Le navigateur est en lecture seule', 'El navegador es de solo lectura'],
   'Waiting for acceptance': ['承認待ち', '승인 대기 중', 'En attente d’acceptation', 'En espera de aceptación'],
   'Not recorded — the check did not pass': ['未記録 — 検証が通りませんでした', '기록되지 않음 — 검사를 통과하지 못했습니다', 'Non enregistré — la vérification n’a pas réussi', 'No registrado — la verificación no se superó'],
   'Not recorded — not a measure this run serves': ['未記録 — この実行が仕える成功条件ではありません', '기록되지 않음 — 이 실행이 담당하는 성공 조건이 아닙니다', 'Non enregistré — ce n’est pas une mesure desservie par cette exécution', 'No registrado — no es una medida que atienda esta ejecución'],

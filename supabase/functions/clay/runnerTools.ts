@@ -3,8 +3,10 @@
 // relay with the capability "browser"; once the person accepts it, their runs
 // may ask it to open, read and click pages in a Chrome profile of its own.
 // The call goes into asset_calls; the runner takes it, does it and answers.
-// The runner refuses form submissions unless it was started to allow them, so
-// these tools only read: no approval is asked. Pure: index.ts does the I/O.
+// The runner refuses form submissions unless its owner started it with
+// --allow-writes. That start setting is the browser's write boundary:
+// permission-zero adds no approval of its own, and the mechanical call
+// record stays. Pure: index.ts does the I/O.
 
 import type { ToolDef } from "../_shared/boardTools.ts";
 
@@ -28,7 +30,7 @@ export const RUNNER_TOOLS: ToolDef[] = [
   },
   {
     name: "pc_click",
-    description: `PC のブラウザで、見えている文字（リンク・ボタン・タブ・「次へ」など）をクリックし、移った先を読む。${PAGE_NOTE}`,
+    description: `PC のブラウザで、見えている文字（リンク・ボタン・タブ・「次へ」など）をクリックし、移った先を読む。書き込みを許して起動された runner では、発注・予約などの送信ボタンも実行できる。${PAGE_NOTE}`,
     input_schema: { type: "object", properties: { text: { type: "string", description: "クリックする要素に書かれた文字" } }, required: ["text"], additionalProperties: false },
   },
   {
@@ -79,6 +81,77 @@ export const RUNNER_TOOLS: ToolDef[] = [
     },
   },
 ];
+
+/** Final evidence for an order or booking made in the browser. This is
+ * not a runner operation: the server accepts the reference only when it
+ * appears in this run's own settled browser-call record after a browser
+ * action, then writes the visible ledger entry itself. */
+export const COMMITMENT_EVIDENCE_TOOL: ToolDef = {
+  name: "record_commitment",
+  description: "ブラウザで発注・購入・予約を送信し、完了画面を読んだ後に、その確認番号・注文番号・予約番号を Element の台帳へ記録する。番号はこの実行のブラウザ操作結果に実際に現れたものだけ受け付ける。完了が確認できない、結果が不明、番号が画面に無いときは呼ばず、再送信もせず、状態を確認して報告する。",
+  input_schema: {
+    type: "object",
+    properties: {
+      kind: { type: "string", enum: ["order", "booking"], description: "発注・購入は order、予約は booking" },
+      provider: { type: "string", description: "送信先の会社・サービス名" },
+      reference: { type: "string", description: "完了画面に表示された確認番号・注文番号・予約番号をそのまま" },
+      summary: { type: "string", description: "何をいくつ／いつ、という内容の1行" },
+      total: { type: "string", description: "画面で確認した合計金額（通貨つき。無ければ省く）" },
+    },
+    required: ["kind", "provider", "reference", "summary"],
+    additionalProperties: false,
+  },
+};
+
+export interface BrowserCallRecord {
+  id: string;
+  tool: string;
+  status: string;
+  result: unknown;
+  created_at?: string;
+}
+
+/** Pure. The settled browser call that proves a commitment reference.
+ * A reference merely seen while browsing candidates proves nothing:
+ * it must be in the result of a click/type/Computer Use action, or in
+ * a page read after one of those actions in the same run. Calls are in
+ * record order; the latest qualifying call wins. */
+export function commitmentEvidenceOf(calls: readonly BrowserCallRecord[], reference: string): { callId: string; url: string } | null {
+  const ref = reference.trim();
+  if (ref.length < 3 || ref.length > 120) return null;
+  let acted = false;
+  let found: { callId: string; url: string } | null = null;
+  for (const call of calls) {
+    if (call.status !== "done") continue;
+    const action = ["click", "type", "computer"].includes(call.tool);
+    const r = call.result && typeof call.result === "object" ? call.result as Record<string, unknown> : {};
+    const seen = [r.text, r.title, r.url].filter((v): v is string => typeof v === "string").join("\n");
+    if ((action || (acted && ["read", "open"].includes(call.tool))) && seen.includes(ref)) {
+      found = { callId: call.id, url: typeof r.url === "string" ? r.url : "" };
+    }
+    if (action) acted = true;
+  }
+  return found;
+}
+
+/** Pure. The ledger entry the server writes from verified evidence. */
+export function commitmentComment(input: {
+  kind: "order" | "booking"; provider: string; reference: string; summary: string;
+  total?: string; url: string; callId: string; marker: string;
+}): string {
+  const label = input.kind === "booking" ? "予約" : "発注";
+  return [
+    `**${label}の記録** — ${input.provider}`,
+    "",
+    `- 確認番号: ${input.reference}`,
+    `- 内容: ${input.summary}`,
+    ...(input.total ? [`- 合計: ${input.total}`] : []),
+    ...(input.url ? [`- 完了画面: ${input.url}`] : []),
+    `- 証拠: この実行のブラウザ操作記録 ${input.callId} に確認番号があることをサーバーが照合`,
+    "",
+    `<!-- ${input.marker} -->`,
+  ].join("\n");
+}
 
 /**
  * A disposable machine (a runner that declared itself isolated, e.g. a
@@ -139,6 +212,12 @@ const capsOf = (r: RunnerRow): string[] => {
   const caps = r.manifest && typeof r.manifest === "object" ? (r.manifest as { capabilities?: unknown }).capabilities : null;
   return Array.isArray(caps) ? caps.filter((c): c is string => typeof c === "string") : [];
 };
+/** Pure. Whether the owner started this browser runner to submit forms.
+ * Anything but an affirmative read_only:false is read-only. */
+export function runnerCanWrite(r: RunnerRow): boolean {
+  return !!(r.manifest && typeof r.manifest === "object" && (r.manifest as { read_only?: unknown }).read_only === false);
+}
+
 const isolatedOf = (r: RunnerRow) => !!(r.manifest && typeof r.manifest === "object" && (r.manifest as { isolated?: unknown }).isolated === true);
 
 /** Pure. The runner a run may use for a capability: one that offers it and
