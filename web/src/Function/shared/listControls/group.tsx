@@ -53,7 +53,8 @@ function bucketize(elements: ElementWithDetails[], groupBy: ListGroupBy): Bucket
   // element through a switch with no matching case. `bucketsOf` CAN bucket by
   // Object — the widgets use that — but doing it here would double a
   // partition the list already made.
-  if (groupBy === 'none' || groupBy === 'object') {
+  // 'portfolio' bands Objects, never Elements.
+  if (groupBy === 'none' || groupBy === 'object' || groupBy === 'portfolio') {
     return [{ id: '__all__', name: '', elements }];
   }
 

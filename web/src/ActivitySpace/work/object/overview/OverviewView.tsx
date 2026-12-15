@@ -136,9 +136,10 @@ export function OverviewView({
               <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
                 filesOf={null} />
         }>
+          {/* Read as a Portfolio's page is: the pinned Note, what is related,
+              the milestones, then the discussion. */}
+          {object.note_id && <LinkedNoteEmbed noteId={object.note_id} onUnlink={() => void linkNote(null)} />}
           <ArtifactsSection subject={{ kind: 'object', id: object.id }} canAdd />
-              {/* The Note pinned to this Object, shown in place. */}
-              {object.note_id && <LinkedNoteEmbed noteId={object.note_id} onUnlink={() => void linkNote(null)} />}
 
               <div ref={milestonesRef}>
               <PageSection title={t('Milestones')} action={
