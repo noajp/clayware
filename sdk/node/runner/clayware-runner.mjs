@@ -585,16 +585,17 @@ async function stopScreencast() {
 }
 
 /** Moving video, only while the owner is watching: Chrome screencast,
- *  throttled to 8fps, latest frame only. A login page stops it. */
+ *  throttled to 8fps, latest frame only. A login page stops it. Says
+ *  whether the owner is watching, or that asking failed. */
 async function syncScreencast() {
-  if (!LIVE_VIEW || !assetToken || !page || page.isClosed()) return stopScreencast();
+  if (!LIVE_VIEW || !assetToken || !page || page.isClosed()) { await stopScreencast(); return 'idle'; }
   try {
-    if (await passwordField(page).catch(() => null)) return stopScreencast();
+    if (await passwordField(page).catch(() => null)) { await stopScreencast(); return 'idle'; }
     const state = await relay('/live/state', {}, assetToken);
     const liveState = `watching=${!!state.watching} controlled=${!!state.controlled}`;
     if (liveState !== lastLiveState) { lastLiveState = liveState; log(`Live state: ${liveState}.`); }
-    if (!state.watching && !state.controlled) return stopScreencast();
-    if (cdp) return;
+    if (!state.watching && !state.controlled) { await stopScreencast(); return 'idle'; }
+    if (cdp) return 'watching';
     cdp = await context.newCDPSession(page);
     cdp.on('Page.screencastFrame', async ({ data, sessionId, metadata }) => {
       await cdp?.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
@@ -621,12 +622,39 @@ async function syncScreencast() {
       format: 'jpeg', quality: screencastQuality, maxWidth: 1280, maxHeight: 900, everyNthFrame: 1,
     });
     log('Live video started.');
+    return 'watching';
   } catch (e) {
     const message = String(e?.message ?? e);
     if (message !== lastLiveError) { lastLiveError = message; log(`Live video unavailable: ${message}`); }
     await stopScreencast();
+    return 'failed';
   }
 }
+
+// How long the live view waits before it asks the relay again: a second
+// while the owner watches, a few seconds otherwise, and twice as long after
+// each failure in a row (up to a minute), so a relay or database in trouble
+// is not asked once a second on top of it.
+const LIVE_WATCHING_MS = 1000;
+const LIVE_IDLE_MS = 3000;
+const LIVE_BACKOFF_MAX_MS = 60000;
+
+function nextLiveCheck(outcome, failures) {
+  if (outcome === 'failed') return Math.min(LIVE_IDLE_MS * 2 ** (failures - 1), LIVE_BACKOFF_MAX_MS);
+  return outcome === 'watching' ? LIVE_WATCHING_MS : LIVE_IDLE_MS;
+}
+
+/** One question to the relay at a time: the next is asked only once the
+ *  last has been answered. */
+async function liveLoop() {
+  let failures = 0;
+  for (;;) {
+    const outcome = await syncScreencast();
+    failures = outcome === 'failed' ? failures + 1 : 0;
+    await new Promise((r) => setTimeout(r, nextLiveCheck(outcome, failures)));
+  }
+}
+
 
 // ── The loop ─────────────────────────────────────────────────────────────────
 
@@ -634,7 +662,7 @@ async function main() {
   let token = await announce();
   assetToken = token;
   log(`Read-only: ${!ALLOW_WRITES}. Live view: ${LIVE_VIEW}. Waiting for work…`);
-  if (LIVE_VIEW) setInterval(() => { void syncScreencast(); }, 1000);
+  if (LIVE_VIEW) void liveLoop();
   let backoff = 1000;
   while (true) {
     try {
