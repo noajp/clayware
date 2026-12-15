@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type ToolDef, type ToolResult } from "./boardTools.ts";
 import { OFFICE_MIME, sheetsText, slidesText, writeDocx, writePptx, writeXlsx, type CellValue, type OfficeFormat, type SheetInput, type SlideInput } from "./officeFiles.ts";
+import { writePdf } from "./pdfFiles.ts";
 import { applyEdit, grepText } from "./textEdit.ts";
 
 // Files as the AI's workspace: the files attached to an Element, an Object, a
@@ -83,14 +84,14 @@ export const FILE_TOOLS: ToolDef[] = [
   },
   {
     name: "createDocument",
-    description: "Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）のファイルを作り、Element・Object・Portfolio・Artifacts のフォルダに置く。同じ名前のファイルがあれば、その新しい版になる。人がダウンロードして開ける本物のファイルになる。name の拡張子で形式が決まり、形式ごとに中身を渡す: .docx は markdown（見出し・段落・箇条書き・番号付き・表・引用・コード・リンク・太字）、.pptx は slides（1 枚ずつ title と、bullets・body・table のどれか。bullets は先頭の空白 2 つで 1 段下げる。notes は話者ノート）と、表紙にする cover、.xlsx は sheets（シートごとに name・columns（見出し行）・rows。数値は数値のまま、yyyy-mm-dd は日付、= で始まる文字列は数式）。",
+    description: "PDF（.pdf）・Word（.docx）・PowerPoint（.pptx）・Excel（.xlsx）のファイルを作り、Element・Object・Portfolio・Artifacts のフォルダに置く。同じ名前のファイルがあれば、その新しい版になる。人がダウンロードして開ける本物のファイルになる。name の拡張子で形式が決まり、形式ごとに中身を渡す: .pdf と .docx は markdown（見出し・段落・箇条書き・番号付き・表・引用・コード・リンク・太字）、.pptx は slides（1 枚ずつ title と、bullets・body・table のどれか。bullets は先頭の空白 2 つで 1 段下げる。notes は話者ノート）と、表紙にする cover、.xlsx は sheets（シートごとに name・columns（見出し行）・rows。数値は数値のまま、yyyy-mm-dd は日付、= で始まる文字列は数式）。",
     input_schema: {
       type: "object",
       properties: {
         ...OWNER_SCHEMA,
         name: { type: "string", description: "拡張子つきのファイル名（例: 週次報告書_2026-11-30.docx）" },
-        title: { type: "string", description: ".docx: 文書の先頭に置く題名" },
-        markdown: { type: "string", description: ".docx の本文（Markdown）" },
+        title: { type: "string", description: ".pdf / .docx: 文書の先頭に置く題名" },
+        markdown: { type: "string", description: ".pdf / .docx の本文（Markdown）" },
         cover: {
           type: "object", description: ".pptx: 表紙",
           properties: { title: { type: "string" }, subtitle: { type: "string" } }, required: ["title"], additionalProperties: false,
@@ -206,15 +207,17 @@ const MAX_SHEET_CELLS = 200_000;
 export function buildDocument(input: Record<string, unknown>): { name: string; mime: string; bytes: Uint8Array; text: string } | { error: string } {
   const name = String(input.name ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
   const ext = /\.([A-Za-z0-9]{1,10})$/.exec(name)?.[1]?.toLowerCase() ?? "";
-  if (!(ext in OFFICE_MIME)) return { error: "name の拡張子は .docx / .pptx / .xlsx のどれかにしてください（テキストのファイルは writeFile）" };
-  const format = ext as OfficeFormat;
+  if (ext !== "pdf" && !(ext in OFFICE_MIME)) return { error: "name の拡張子は .pdf / .docx / .pptx / .xlsx のどれかにしてください（テキストのファイルは writeFile）" };
+  const format = ext as OfficeFormat | "pdf";
   const str = (v: unknown) => (typeof v === "string" ? v : "");
-  if (format === "docx") {
+  if (format === "pdf" || format === "docx") {
     const markdown = str(input.markdown);
-    if (!markdown.trim()) return { error: ".docx には markdown（本文）を渡してください" };
+    if (!markdown.trim()) return { error: `.${format} には markdown（本文）を渡してください` };
     if (markdown.length > MAX_WRITE_CHARS) return { error: `markdown は ${MAX_WRITE_CHARS} 文字までです` };
     const title = str(input.title).trim();
-    return { name, mime: OFFICE_MIME.docx, bytes: writeDocx(markdown, title || undefined), text: [title, markdown].filter(Boolean).join("\n\n") };
+    return format === "pdf"
+      ? { name, mime: "application/pdf", bytes: writePdf(markdown, title || undefined), text: [title, markdown].filter(Boolean).join("\n\n") }
+      : { name, mime: OFFICE_MIME.docx, bytes: writeDocx(markdown, title || undefined), text: [title, markdown].filter(Boolean).join("\n\n") };
   }
   if (format === "pptx") {
     const raw = Array.isArray(input.slides) ? input.slides : [];
