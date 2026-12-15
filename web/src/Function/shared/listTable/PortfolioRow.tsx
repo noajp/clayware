@@ -24,6 +24,10 @@ const MARK_X = 30;
 const MARK = 18;
 /** How far a Portfolio inside another steps in. */
 const NEST_STEP = 22;
+/** The rounding where a tree line turns out to a row: a right angle, softened. */
+const CORNER = 5;
+/** The tree's lines: the strong border, mixed into the card so it is solid. */
+const TREE_LINE = 'color-mix(in srgb, var(--text-tertiary) 45%, var(--card))';
 
 export const PortfolioRow = memo(function PortfolioRow({
   row, visibleColumns, hasTrailingCol, onSelect, onRename, onCustomColumnValueChange, ariaRowIndex,
@@ -45,31 +49,40 @@ export const PortfolioRow = memo(function PortfolioRow({
   // that falls.
   const mark = <ItemIcon icon={row.icon} color={row.color} size={MARK} fallback={<NavPortfolioIcon size={MARK} />} />;
   // The tree's lines, as Linear draws sub-initiatives: down the middle of each
-  // level's marks, and from that line a curve bending out to this row's mark
-  // (the last row of a level ends in it; the others' line runs straight on
-  // past it); and from a mark with Portfolios inside it, down to them.
+  // level's marks, and from that line an arm out to this row's mark, turning
+  // with a small rounded corner (the last row of a level ends in it; the
+  // others' line runs straight on past it); and from a mark with Portfolios
+  // inside it, down to them. One solid colour, so lines that meet do not
+  // darken where they cross.
   const levelX = (level: number) => MARK_X + MARK / 2 + (level - 1) * NEST_STEP;
   const guides = row.depth > 0 ? row.guides ?? [] : [];
-  type Piece = { x: number; kind: 'line'; top: string; bottom: string } | { x: number; kind: 'curve'; width: number };
+  type Piece =
+    | { x: number; kind: 'line'; top: string; bottom: string }
+    | { x: number; kind: 'corner' }
+    | { x: number; kind: 'arm'; width: number };
   const pieces: Piece[] = [];
   guides.forEach((runsOn, k) => {
     const level = k + 1;
+    const x = levelX(level);
     if (level === row.depth) {
-      pieces.push({ x: levelX(level), kind: 'curve', width: MARK_X + indent - levelX(level) - 3 });
-      if (runsOn) pieces.push({ x: levelX(level), kind: 'line', top: '0', bottom: '0' });
-    } else if (runsOn) pieces.push({ x: levelX(level), kind: 'line', top: '0', bottom: '0' });
+      pieces.push({ x, kind: 'line', top: '0', bottom: runsOn ? '0' : `calc(50% + ${CORNER}px)` });
+      pieces.push({ x, kind: 'corner' });
+      pieces.push({ x: x + CORNER, kind: 'arm', width: MARK_X + indent - x - CORNER - 3 });
+    } else if (runsOn) pieces.push({ x, kind: 'line', top: '0', bottom: '0' });
   });
   if (row.hasChildren) pieces.push({ x: levelX(row.depth + 1), kind: 'line', top: `calc(50% + ${MARK / 2 + 3}px)`, bottom: '0' });
   const drawIn = (cell: 'lead' | 'name') => pieces
     .filter((p) => (cell === 'lead' ? p.x < LEAD_W : p.x >= LEAD_W))
     .map((p, i) => {
       const left = p.x - (cell === 'name' ? LEAD_W : 0);
-      return p.kind === 'curve'
-        // A quarter circle: down the line, then round into the arm.
-        ? <span key={i} aria-hidden className="pointer-events-none absolute top-0 border-b border-l border-[var(--border-strong)]"
-            style={{ left, width: p.width, height: 'calc(50% + 0.5px)', borderBottomLeftRadius: p.width }} />
-        : <span key={i} aria-hidden className="pointer-events-none absolute w-px bg-[var(--border-strong)]"
-            style={{ left, top: p.top, bottom: p.bottom }} />;
+      if (p.kind === 'corner') {
+        return <span key={i} aria-hidden className="pointer-events-none absolute border-b border-l"
+          style={{ left, top: `calc(50% - ${CORNER}px)`, width: CORNER + 1, height: CORNER + 1, borderColor: TREE_LINE, borderBottomLeftRadius: CORNER }} />;
+      }
+      if (p.kind === 'arm') {
+        return <span key={i} aria-hidden className="pointer-events-none absolute h-px" style={{ left: left + 1, top: '50%', width: Math.max(0, p.width - 1), background: TREE_LINE }} />;
+      }
+      return <span key={i} aria-hidden className="pointer-events-none absolute w-px" style={{ left, top: p.top, bottom: p.bottom, background: TREE_LINE }} />;
     });
   return (
     <tr data-row data-row-id={row.id} aria-rowindex={ariaRowIndex} tabIndex={0}
