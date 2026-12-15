@@ -64,7 +64,7 @@ import {
   type WidgetHost,
   type Zone,
 } from '@/Function/widget';
-import { AddRelatedMenuItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { addRelatedItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
 import { ObjectTable } from '@/ActivitySpace/work/vision/lists/ActivityListViews';
 import { EmptyState } from '@/Function/shared/EmptyState';
 import { PropertiesToggle, usePropertiesRail } from '@/Function/shared/PropertiesToggle';
@@ -636,6 +636,8 @@ function PortfolioDetailView({
               <AddMenu items={[
                 { id: 'portfolio', label: t('Portfolio'), icon: <NavPortfolioIcon size={14} />, onSelect: () => openPanel('portfolios') },
                 { id: 'object', label: t('Object'), icon: <ObjectIcon size={14} />, onSelect: () => openPanel('objects') },
+                // Related lands in the Overview's section, so it is offered there.
+                ...(shownTab === 'overview' ? addRelatedItems({ kind: 'strategy', id: portfolio.id }, t) : []),
               ]} />
             )}
           </>
@@ -714,8 +716,7 @@ function PortfolioDetailView({
           <UnplacedFrameLines description={liveDescription} />
         </>} actions={
           <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
-            filesOf={null}
-            moreItems={canEdit ? <AddRelatedMenuItems subject={{ kind: 'strategy', id: portfolio.id }} /> : undefined} />
+            filesOf={null} />
         }>
           {portfolio.note_id && <LinkedNoteEmbed noteId={portfolio.note_id} onUnlink={canEdit ? () => void linkNote(null) : undefined} />}
 

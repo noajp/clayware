@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, List as ListIcon, X } from '@/ui/icons';
+import { LayoutGrid, List as ListIcon, NotebookText, Upload, X } from '@/ui/icons';
+import type { AddMenuItem } from '@/Function/shared/AddMenu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { appDialog } from '@/Function/shared/appDialogStore';
@@ -16,8 +17,6 @@ import { createPortal } from 'react-dom';
 import { useEscapeLayer } from '@/Function/shared/keyboard';
 import { PageSection } from '@/Function/shared/PageHead';
 import { getQueryClient } from '@/lib/queryClient';
-import { DropdownMenuItem } from '@/ui/dropdown-menu';
-import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { useWorkers } from '@/hooks/teamData';
 import {
   artifactKey, placeArtifacts, takeArtifactOff, useArtifactChoices, useArtifactLinks,
@@ -61,8 +60,8 @@ function FileDialog({ fileId, onClose }: { fileId: string; onClose: () => void }
   );
 }
 
-/** Asks a page's Artifacts to add something related, from its "…": a file
- *  from this computer, or a Note. The section listens for its own subject. */
+/** Asks a page's Artifacts to add something related, from its "+ Add": a
+ *  file from this computer, or a Note. The section listens for its own subject. */
 const ADD_EVENT = 'clayware:add-related';
 type AddWhat = 'upload' | 'note';
 const subjectKey = (s: ArtifactSubject) => `${s.kind}:${s.id}`;
@@ -79,24 +78,14 @@ function ownerOfSubject(subject: ArtifactSubject): AttachmentOwner | null {
   return { kind: subject.kind, id: subject.id };
 }
 
-/** The page "…"'s ways to add something related: upload a file from this
- *  computer (where the subject keeps files), or add a Note. */
-export function AddRelatedMenuItems({ subject }: { subject: ArtifactSubject }) {
-  const { t } = useI18n();
-  return (
-    <>
-      {ownerOfSubject(subject) && (
-        <DropdownMenuItem onSelect={() => requestAddRelated(subject, 'upload')}>
-          <MenuIcon name="upload" />
-          {t('Upload from this computer')}
-        </DropdownMenuItem>
-      )}
-      <DropdownMenuItem onSelect={() => setTimeout(() => requestAddRelated(subject, 'note'), 0)}>
-        <MenuIcon name="notebook" />
-        {t('Add a Note')}
-      </DropdownMenuItem>
-    </>
-  );
+/** The page "+ Add"'s ways to add something related, under "Related":
+ *  upload a file from this computer (where the subject keeps files), or add a Note. */
+export function addRelatedItems(subject: ArtifactSubject, t: (key: string) => string): AddMenuItem[] {
+  const group = t('Related');
+  return [
+    ...(ownerOfSubject(subject) ? [{ id: 'related-upload', group, label: t('Upload from this computer'), icon: <Upload size={14} />, onSelect: () => requestAddRelated(subject, 'upload') }] : []),
+    { id: 'related-note', group, label: t('Add a Note'), icon: <NotebookText size={14} />, onSelect: () => requestAddRelated(subject, 'note') },
+  ];
 }
 
 type Card = { key: string; kind: ArtifactKind; id: string; name: string; mime: string | null; addedBy: string | null; addedAt: string; linkKey: string | null; upload: Attachment | null };
@@ -104,8 +93,8 @@ type Card = { key: string; kind: ArtifactKind; id: string; name: string; mime: s
 /** A page's related documents — files uploaded to it, and the documents,
  *  Notes and decks placed on it — under "Related": as cards (a preview of it,
  *  its name, who added it and when, the way a team site shows its documents)
- *  as tiles, or as a list — the person's choice, kept in this browser. Added to from the page's paperclip
- *  (`AddRelatedMenuItems`). With nothing in it, it takes no room. */
+ *  as tiles, or as a list — the person's choice, kept in this browser. Added to from the page's
+ *  "+ Add" (`addRelatedItems`). With nothing in it, it takes no room. */
 export function ArtifactsSection({ subject, canAdd, withFiles = true }: {
   subject: ArtifactSubject;
   canAdd: boolean;
