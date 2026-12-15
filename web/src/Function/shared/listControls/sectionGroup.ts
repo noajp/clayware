@@ -66,5 +66,7 @@ export function sectionGroupValues(group: SectionGroup | undefined): SectionGrou
     case 'date_month':
       // The key is YYYY-MM; the 1st is the earliest date inside it.
       return { due_date: value ? `${value}-01` : null, assigneeWorkerIds: [] };
+    default:
+      return { assigneeWorkerIds: [] };
   }
 }

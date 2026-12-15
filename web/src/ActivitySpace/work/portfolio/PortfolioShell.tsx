@@ -64,8 +64,14 @@ import {
   type WidgetHost,
   type Zone,
 } from '@/Function/widget';
-import { AddRelatedMenuItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
-import { ObjectTable } from '@/ActivitySpace/work/vision/lists/ActivityListViews';
+import { addRelatedItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { ObjectListControls, ObjectTable, useListState, useObjectBands, type PortfolioBand } from '@/ActivitySpace/work/vision/lists/ActivityListViews';
+import { OBJECT_LIST_STATE, type ListControlsState } from '@/Function/shared/listControls';
+import { MilestoneList } from '@/Function/widget/widgets/MilestonesWidget';
+import { useObjectMilestones } from '@/hooks/milestoneData';
+
+/** A Portfolio's List starts banded by Portfolio: its own Objects, then each Portfolio inside it. */
+const PORTFOLIO_OBJECTS_STATE: ListControlsState = { ...OBJECT_LIST_STATE, display: { ...OBJECT_LIST_STATE.display, groupBy: 'portfolio', orderBy: 'manual' } };
 import { EmptyState } from '@/Function/shared/EmptyState';
 import { PropertiesToggle, usePropertiesRail } from '@/Function/shared/PropertiesToggle';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
@@ -574,6 +580,15 @@ function PortfolioDetailView({
   ];
   const tabs = PORTFOLIO_TABS;
   const shownTab: PortfolioTab = tab;
+  // The List's Filter / Display, kept for every Portfolio's List alike.
+  const [listControls, setListControls] = useListState('portfolio-list', PORTFOLIO_OBJECTS_STATE);
+  const listObjects = [...new Map(listGroups.flatMap((g) => g.objects).map((o) => [o.id, o])).values()];
+  const portfolioBands: PortfolioBand[] = listGroups.map((g) => ({ id: g.id, name: g.name, icon: g.icon, objectIds: new Set(g.objects.map((o) => o.id)) }));
+  const listed = useObjectBands(listObjects, listControls, portfolioBands);
+  // The Overview's Milestones: those of the Objects under it, read here (an Object adds its own).
+  const milestoneObjectIds = listObjects.map((o) => o.id);
+  const { data: milestonesUnder } = useObjectMilestones(milestoneObjectIds);
+  const milestoneObjectNames = new Map(listObjects.map((o) => [o.id, o.name]));
 
   return (
     <>
@@ -636,6 +651,8 @@ function PortfolioDetailView({
               <AddMenu items={[
                 { id: 'portfolio', label: t('Portfolio'), icon: <NavPortfolioIcon size={14} />, onSelect: () => openPanel('portfolios') },
                 { id: 'object', label: t('Object'), icon: <ObjectIcon size={14} />, onSelect: () => openPanel('objects') },
+                // Related lands in the Overview's section, so it is offered there.
+                ...(shownTab === 'overview' ? addRelatedItems({ kind: 'strategy', id: portfolio.id }, t) : []),
               ]} />
             )}
           </>
@@ -645,6 +662,8 @@ function PortfolioDetailView({
       <ViewTabs tabs={tabs} active={shownTab} onSelect={setTab} label={t('Portfolio views')} renameKey="portfolio"
         actions={shownTab === 'chain' ? (
           <BoardOrientationToggle orientation={boardOrientation} onChange={setBoardOrientation} />
+        ) : shownTab === 'list' ? (
+          <ObjectListControls controls={listControls} onChange={setListControls} start={PORTFOLIO_OBJECTS_STATE} />
         ) : shownTab === 'overview' ? (
           <PropertiesToggle page="portfolio" />
         ) : undefined} />
@@ -661,7 +680,7 @@ function PortfolioDetailView({
               <EmptyState art="initiative" title="Nothing in this Portfolio yet"
                 description="Add a Portfolio or an Object from Add." />
             ) : (
-              <ObjectTable objects={insideObjects} groups={listGroups} colStorageKey="portfolio-list"
+              <ObjectTable objects={listed.shown} groups={listed.groups} colStorageKey="portfolio-list" density={listControls.display.density}
                 onOpenObject={(id) => onOpenObject?.(id)} onChanged={async () => { await refetchObjects(); onSaved(); }} />
             )}
           </div>
@@ -714,8 +733,7 @@ function PortfolioDetailView({
           <UnplacedFrameLines description={liveDescription} />
         </>} actions={
           <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
-            filesOf={null}
-            moreItems={canEdit ? <AddRelatedMenuItems subject={{ kind: 'strategy', id: portfolio.id }} /> : undefined} />
+            filesOf={null} />
         }>
           {portfolio.note_id && <LinkedNoteEmbed noteId={portfolio.note_id} onUnlink={canEdit ? () => void linkNote(null) : undefined} />}
 
@@ -735,14 +753,20 @@ function PortfolioDetailView({
             </div>
           )}
 
-          {/* The document, read top to bottom: what the work produced, then
-              the discussion. Its Portfolios and Objects have tabs of their own;
+          {/* The document, read top to bottom as an Object's is: what is
+              related, the milestones, what the work produced, then the
+              discussion. Its Portfolios and Objects have tabs of their own;
               the work as it runs is on the Board. */}
-
+              <ArtifactsSection subject={{ kind: 'strategy', id: portfolio.id }} canAdd={canEdit} />
+              {milestonesUnder.length > 0 && (
+                <PageSection title={t('Milestones')}>
+                  <MilestoneList ids={milestoneObjectIds} names={milestoneObjectNames} objectId={null} editable={false}
+                    adding={false} onAddingChange={() => {}} elements={listObjects.flatMap((o) => o.elements ?? [])} />
+                </PageSection>
+              )}
               {/* What the work under these Objects has shipped as code, read
                   against this Portfolio's intent. */}
               <PortfolioCodeChanges objects={allObjects.filter((o) => selectedIds.has(o.id))} />
-              <ArtifactsSection subject={{ kind: 'strategy', id: portfolio.id }} canAdd={canEdit} />
               <WidgetZone zone="main" columns={1} />
               {/* The discussion — last, because it grows. */}
               <PageSection title={t('Updates')}>

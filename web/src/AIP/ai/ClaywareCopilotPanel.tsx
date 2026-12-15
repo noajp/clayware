@@ -224,10 +224,12 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, streaming, shown]);
 
-  // Auto-focus the input when the panel opens.
+  // Auto-focus the input when the panel opens, and when another conversation is picked.
   useEffect(() => {
-    if (shown) setTimeout(() => inputRef.current?.focus(), 60);
-  }, [shown]);
+    if (!shown) return;
+    const id = window.setTimeout(() => inputRef.current?.focus(), 60);
+    return () => window.clearTimeout(id);
+  }, [shown, sessionId]);
 
   // ── Floating: move by the title bar, size from any edge ────────────────
   // Both work in the page's coordinates (the pop-up's offset parent) and
@@ -508,7 +510,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           ))}
         </div>
       )}
-      <div className={`flex flex-col border transition-colors focus-within:border-[var(--accent-default)]/55 ${page ? 'rounded-[17px]' : 'rounded-[12px]'} ${
+      <div className={`flex flex-col border transition-colors ${page ? 'rounded-[17px]' : 'rounded-[12px]'} ${
         dragging
           ? 'border-[var(--accent-default)] bg-[var(--accent-subtle)]'
           : page

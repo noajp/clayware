@@ -5,7 +5,7 @@ import { formatError } from '@/Function/shared/formatError';
 
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ElementWithDetails, ClaywareObjectWithChildren } from '@/hooks/useSupabase';
 import { toggleReaction, updateObject, useWorkers } from '@/hooks/useSupabase';
 import { useObjectReactions } from '@/hooks/commentData';
@@ -17,7 +17,8 @@ import { MilestoneList } from '@/Function/widget/widgets/MilestonesWidget';
 import { ObjectCommentsPanel } from '../ObjectCommentsPanel';
 import { ObjectIcon } from '@/Frame/icons';
 import { DetailPage, PageHead, PageSection, SectionButton } from '@/Function/shared/PageHead';
-import { AddRelatedMenuItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { onAddMilestone } from './addMilestone';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import {
@@ -94,6 +95,12 @@ export function OverviewView({
   };
   const { data: workers } = useWorkers();
   const [addingMilestone, setAddingMilestone] = useState(false);
+  // "+ Add" → Milestone in the page's header: open the composer and bring the section into view.
+  const milestonesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => onAddMilestone(object.id, () => {
+    setAddingMilestone(true);
+    milestonesRef.current?.scrollIntoView({ block: 'nearest' });
+  }), [object.id]);
   const milestoneIds = useMemo(() => [object.id], [object.id]);
   const milestoneNames = useMemo(() => new Map([[object.id, object.name]]), [object.id, object.name]);
 
@@ -127,19 +134,21 @@ export function OverviewView({
                 onSaveTitle={handleTitleSave} onSaveDescription={handleDescriptionSave} />
         } actions={
               <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
-                filesOf={null}
-                moreItems={<AddRelatedMenuItems subject={{ kind: 'object', id: object.id }} />} />
+                filesOf={null} />
         }>
+          {/* Read as a Portfolio's page is: the pinned Note, what is related,
+              the milestones, then the discussion. */}
+          {object.note_id && <LinkedNoteEmbed noteId={object.note_id} onUnlink={() => void linkNote(null)} />}
           <ArtifactsSection subject={{ kind: 'object', id: object.id }} canAdd />
-              {/* The Note pinned to this Object, shown in place. */}
-              {object.note_id && <LinkedNoteEmbed noteId={object.note_id} onUnlink={() => void linkNote(null)} />}
 
+              <div ref={milestonesRef}>
               <PageSection title={t('Milestones')} action={
                 <SectionButton label={t('Add milestone')} onClick={() => setAddingMilestone(true)}><Plus size={14} /></SectionButton>
               }>
                 <MilestoneList ids={milestoneIds} names={milestoneNames} objectId={object.id} editable
                   adding={addingMilestone} onAddingChange={setAddingMilestone} elements={elements} />
               </PageSection>
+              </div>
 
               <PageSection title={t('Updates')}>
                 <ObjectCommentsPanel objectId={object.id} objectName={object.name} workers={workers} />
