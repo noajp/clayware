@@ -8,11 +8,11 @@ import { fetchListLayouts, saveListLayout } from '@/hooks/listLayouts';
 import { fromSavedLayout, isSort, toSavedLayout, type ListLayout as Snapshot } from './savedLayout';
 import type { Json } from '@/types/database';
 import type { CustomColumnWithValues } from '@/hooks/useSupabase';
-import { ELEMENT_DEFAULT_VISIBLE, OBJECT_DEFAULT_VISIBLE } from '@/Function/shared/listConfig';
+import { ELEMENT_DEFAULT_VISIBLE, OBJECT_DEFAULT_VISIBLE, PORTFOLIO_DEFAULT_VISIBLE } from '@/Function/shared/listConfig';
 import { STATUS_ORDER } from '@/shared/designTokens';
 import type { ElementCommentActivity, ElementStatus } from '@/types/database';
 
-export type ColumnEntity = 'element' | 'object';
+export type ColumnEntity = 'element' | 'object' | 'portfolio';
 
 // Column-state hook for ListTable. Owns four persisted pieces:
 //   - order:   ColumnId[]              user-chosen left→right sequence
@@ -68,11 +68,17 @@ const OBJECT_BUILTIN_COLUMNS: DataColumn[] = [
   { id: 'elements', label: 'Elements', kind: 'builtin', toggleable: true },
 ];
 
+// A Portfolio carries its Lead (who made it) and the Progress of the work under it.
+const PORTFOLIO_BUILTIN_COLUMNS: DataColumn[] = [
+  { id: 'lead',     label: 'Lead',     kind: 'builtin', toggleable: true },
+  { id: 'progress', label: 'Progress', kind: 'builtin', toggleable: true },
+];
+
 function builtinsFor(entity: ColumnEntity): DataColumn[] {
-  return entity === 'object' ? OBJECT_BUILTIN_COLUMNS : ELEMENT_BUILTIN_COLUMNS;
+  return entity === 'object' ? OBJECT_BUILTIN_COLUMNS : entity === 'portfolio' ? PORTFOLIO_BUILTIN_COLUMNS : ELEMENT_BUILTIN_COLUMNS;
 }
 function defaultVisibleFor(entity: ColumnEntity): ColumnId[] {
-  return entity === 'object' ? OBJECT_DEFAULT_VISIBLE : ELEMENT_DEFAULT_VISIBLE;
+  return entity === 'object' ? OBJECT_DEFAULT_VISIBLE : entity === 'portfolio' ? PORTFOLIO_DEFAULT_VISIBLE : ELEMENT_DEFAULT_VISIBLE;
 }
 
 // Element default — the SSR/empty snapshot fallback (the hook reconciles to the
@@ -278,7 +284,8 @@ export interface UseListColumnsOptions {
   density?: 'comfortable' | 'compact';
   /** Which entity's built-in column set + default visibility to use.
    *  'element' (default) → Type / Due date / Assignee.
-   *  'object' → Type / Due date / Lead / Progress / Elements. */
+   *  'object' → Type / Due date / Lead / Progress / Elements.
+   *  'portfolio' → Lead / Progress. */
   entity?: ColumnEntity;
 }
 
@@ -550,6 +557,9 @@ function keyOf(el: ElementLike, sort: ColumnSort, customColumns: CustomColumnWit
   // ISO timestamps compare lexicographically, so no parsing is needed.
   if (sort.id === 'activity') return el.activity?.lastCommentAt ?? null;
   if (sort.id === 'title') return el.title ?? null;
+  // A Portfolio row carries its Lead's name and its Progress (PortfolioListRow).
+  if (sort.id === 'lead') return (el as { leadName?: string | null }).leadName ?? null;
+  if (sort.id === 'progress') return (el as { progress?: number }).progress ?? null;
   if (sort.id === 'assignee') {
     const first = el.assignees?.[0]?.worker?.name;
     return first ?? null;

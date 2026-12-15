@@ -36,6 +36,26 @@ export function signalsTrackWidth(measured: number, drawnName: number): number {
 
 export const EMPTY_WORKERS: Worker[] = [];
 
+/** One Portfolio as a list row: how deep in its tree it sits, and what its
+ *  Lead and Progress columns show (the work under it, already reckoned). */
+export interface PortfolioListRow {
+  id: string;
+  /** Unique among the rows: a Portfolio held by two others is listed under each. */
+  key: string;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  depth: number;
+  /** Share of the Elements under it marked done, 0–100. */
+  progress: number;
+  lead: Worker | null;
+  /** The Lead's name, which sorting by Lead reads. */
+  leadName: string | null;
+  activity_space_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
 export const EMPTY_ELEMENT_IDS: string[] = [];
 
 export type ElementUpdate = Partial<Pick<ElementWithDetails, 'status' | 'start_date' | 'due_date' | 'title' | 'type'>>;
@@ -55,6 +75,8 @@ export interface ListSection {
    *  "no parent Object"). */
   subtitle?: string;
   objects: ClaywareObjectWithChildren[];
+  /** A Portfolio list's rows (entity 'portfolio'), in the tree's order. */
+  portfolios?: PortfolioListRow[];
   elements?: ElementWithDetails[];
   /** Set when the band is a group bucket rather than an Object — which field
    *  the list is grouped by and which of its values this band holds. The add
