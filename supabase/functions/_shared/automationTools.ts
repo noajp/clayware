@@ -10,8 +10,11 @@ import { connectorMatches, rowNeedsReauth } from "./connectorNeeds.ts";
 // Space owner changes it. A schedule fires on its 5-field cron in its time
 // zone (the every-minute tick, automations/index.ts): it makes an Element in
 // its Object and runs it, following its harness, or — without one — the
-// steps written on the automation itself. Webhook automations stay the
-// screen's: they hand out a token, which no chat should carry.
+// steps written on the automation itself. A chat may also make one that a
+// webhook starts (onWebhook) — the way it would watch for an outside event —
+// but never its token: the automation is made without one, so the URL
+// answers 404 until a person issues the token on the Automation screen,
+// where it is shown once. The token never passes through the model.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The tightest schedule a chat may set. */
@@ -68,7 +71,7 @@ export const AUTOMATION_READ_TOOLS: ToolDef[] = [
 export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
   {
     name: "scheduleWork",
-    description: "決まった時刻に繰り返し行う仕事（cron）または一回きりの予定（runAt、1 年以内の未来の ISO 日時）を予定する。その時刻になると Object に Element を作って AI が実行する（elementId を渡すと新しく作らずその Element を実行する）。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId）か手順（steps）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる。cron は 5 項目（分 時 日 月 曜日）。断られたとき、頼まれた時刻や間隔を自分で変えて作り直さず、人に聞く。答えに connectorWarnings があれば、必ずそのまま人に伝える。",
+    description: "決まった時刻に繰り返し行う仕事（cron）、一回きりの予定（runAt、1 年以内の未来の ISO 日時）、または外部のサービスから届いたときに始める仕事（onWebhook: true）を予定する。その時刻になる（または外から届く）と Object に Element を作って AI が実行する（elementId を渡すと新しく作らずその Element を実行する。onWebhook では使えない）。外から届いた内容は、作られる Element の入力になる。onWebhook で作った自動化は、受信用の URL を返すが、トークンは渡さない：人が Automation 画面で「トークンを発行」を押すまで受信しないので、そのことと URL を必ず人に伝える。実行は予定した人の権限で動く。何をするかは、ハーネス（definitionId）か手順（steps）で渡す。手順だけのときに connectors に連携の名前を並べると、実行はその連携だけに絞られる。cron は 5 項目（分 時 日 月 曜日）。断られたとき、頼まれた時刻や間隔を自分で変えて作り直さず、人に聞く。答えに connectorWarnings があれば、必ずそのまま人に伝える。",
     input_schema: {
       type: "object",
       properties: {
@@ -77,6 +80,7 @@ export const AUTOMATION_WRITE_TOOLS: ToolDef[] = [
         objectId: { type: "string", description: "起動のたびに Element を作る Object の UUID" },
         cron: { type: "string", description: "繰り返しの 5 項目 cron（例: \"0 9 * * 1\"）。runAt を使う場合は省略可" },
         runAt: { type: "string", description: "一回きりの実行日時（ISO 8601、今から 1 年以内の未来。指定すると 1 回実行して自動停止する）" },
+        onWebhook: { type: "boolean", description: "true にすると、時刻ではなく外部のサービスが受信用の URL に POST したときに始める（cron・runAt・elementId とは併用しない）" },
         elementId: { type: "string", description: "既存の Element をそのまま実行したい場合の Element UUID（任意。指定時は新規 Element を作らない）" },
         timezone: { type: "string", description: "IANA の時間帯（既定 Asia/Tokyo）" },
         definitionId: { type: "string", description: "従うハーネスの UUID（listHarnesses / createHarness）" },
@@ -258,6 +262,37 @@ export function groupRecentAutomationEvents(
   return out;
 }
 
+/** What starts the work: a schedule (cron), one time (runAt), or a webhook. */
+export type ScheduledTrigger =
+  | { kind: "schedule"; cron: string; next: Date; reads: string; runOnce: boolean }
+  | { kind: "webhook"; reads: string };
+
+/** Pure. Reads scheduleWork's cron / runAt / onWebhook into one trigger, or
+ *  says which combination it refuses. */
+export function triggerOf(input: Record<string, unknown>, timezone: string, now: Date): ScheduledTrigger | { error: string } {
+  const given = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== "";
+  if (input.onWebhook === true) {
+    if (given(input.cron) || given(input.runAt)) return { error: "onWebhook と cron・runAt は一緒に使えません。外から届いたときに始めるか、時刻で始めるかのどちらかにしてください" };
+    if (given(input.elementId)) return { error: "onWebhook では elementId は使えません。届くたびに、その内容を入力にした新しい Element を作ります" };
+    return { kind: "webhook", reads: "外部のサービスから届いたとき" };
+  }
+  if (given(input.runAt)) {
+    const oneShot = cronFromRunAt(input.runAt, timezone, now);
+    if ("error" in oneShot) return oneShot;
+    return { kind: "schedule", cron: oneShot.cron, next: oneShot.target, reads: oneShot.reads, runOnce: true };
+  }
+  const schedule = checkedSchedule(input.cron, timezone, now);
+  if ("error" in schedule) return schedule;
+  return { kind: "schedule", cron: schedule.cron, next: schedule.next, reads: schedule.reads, runOnce: false };
+}
+
+/** Where an outside service posts to start a webhook automation (the
+ *  automations function's ?hook=). Not a secret: it answers nothing without
+ *  the token, which only a person issues. */
+export function webhookUrlOf(supabaseUrl: string, id: string): string {
+  return `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/automations?hook=${id}`;
+}
+
 const localTime = (d: Date, tz: string) =>
   new Intl.DateTimeFormat("ja-JP", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit" }).format(d);
 
@@ -306,27 +341,11 @@ export async function runAutomationTool(
       const timezone = validTimeZone(input.timezone);
       if (!timezone) return { ok: false, error: `timezone を読めません: ${String(input.timezone)}（例: Asia/Tokyo）` };
 
-      // D11: one-shot `runAt` (ISO timestamp within 1 year) OR recurring 5-field `cron`.
-      const hasRunAt = input.runAt !== undefined && input.runAt !== null && String(input.runAt).trim() !== "";
+      // D11: one-shot `runAt` (ISO timestamp within 1 year), recurring 5-field
+      // `cron`, or a webhook that an outside service calls.
       const now = new Date();
-      let cronExpr: string;
-      let nextRunAt: Date;
-      let reads: string;
-      let runOnce = false;
-      if (hasRunAt) {
-        const oneShot = cronFromRunAt(input.runAt, timezone, now);
-        if ("error" in oneShot) return { ok: false, error: oneShot.error };
-        cronExpr = oneShot.cron;
-        nextRunAt = oneShot.target;
-        reads = oneShot.reads;
-        runOnce = true;
-      } else {
-        const schedule = checkedSchedule(input.cron, timezone, now);
-        if ("error" in schedule) return { ok: false, error: schedule.error };
-        cronExpr = schedule.cron;
-        nextRunAt = schedule.next;
-        reads = schedule.reads;
-      }
+      const trigger = triggerOf(input, timezone, now);
+      if ("error" in trigger) return { ok: false, error: trigger.error };
 
       // Where its work lands: an Object of this Space, as the person sees it.
       const { data: obj } = await db.from("objects").select("id, activity_space_id").eq("id", objectId).maybeSingle();
@@ -361,11 +380,13 @@ export async function runAutomationTool(
       }
 
       const { data, error } = await db.from("automations").insert({
-        activity_space_id: spaceId, name: label, enabled: true, kind: "schedule",
-        cron: cronExpr, timezone, object_id: objectId, definition_id: definitionId,
+        activity_space_id: spaceId, name: label, enabled: true, kind: trigger.kind,
+        cron: trigger.kind === "schedule" ? trigger.cron : null, timezone, object_id: objectId, definition_id: definitionId,
         workflow: steps ? workflowOf(steps, connectors) : "", owner_id: userId,
-        next_run_at: nextRunAt.toISOString(),
-        run_once: runOnce,
+        // A webhook is made without a token (token_hash stays null): it
+        // receives nothing until a person issues one on the screen.
+        next_run_at: trigger.kind === "schedule" ? trigger.next.toISOString() : null,
+        run_once: trigger.kind === "schedule" && trigger.runOnce,
         ...(targetElementId ? { target_element_id: targetElementId } : {}),
         ...(createdFromRunId && UUID.test(createdFromRunId) ? { created_from_run_id: createdFromRunId } : {}),
       }).select(COLUMNS).single();
@@ -394,8 +415,16 @@ export async function runAutomationTool(
       return {
         ok: true,
         data: {
-          ...data, reads, nextRunLocal: localTime(nextRunAt, timezone), runsAs: "予定した人の権限",
-          ...(runOnce ? { runOnce: true } : {}),
+          ...data, reads: trigger.reads, runsAs: "予定した人の権限",
+          ...(trigger.kind === "schedule" ? { nextRunLocal: localTime(trigger.next, timezone) } : {}),
+          ...(trigger.kind === "schedule" && trigger.runOnce ? { runOnce: true } : {}),
+          ...(trigger.kind === "webhook" ? {
+            webhook: {
+              url: webhookUrlOf(Deno.env.get("SUPABASE_URL") ?? "", (data as { id: string }).id),
+              token: "未発行。人が Automation 画面でこの自動化を開き「トークンを発行」を押すと一度だけ表示される。AI には渡らない",
+              howToSend: "外部のサービスから、この URL に JSON を POST し、トークンを x-clayware-token ヘッダに入れる。本文が作られる Element の入力になる",
+            },
+          } : {}),
           ...(warnings.length ? { connectorWarnings: warnings } : {}),
           ...(workerWarn ? { workerWarning: workerWarn } : {}),
         },

@@ -9,6 +9,8 @@ const SHARED = new URL('../../supabase/functions/_shared/', import.meta.url).pat
 const auto = await import(/* @vite-ignore */ SHARED + 'automationTools.ts') as unknown as {
   checkedSchedule: (cron: unknown, tz: string, now: Date) => { cron: string; next: Date; reads: string } | { error: string };
   validTimeZone: (raw: unknown) => string | null;
+  triggerOf: (input: Record<string, unknown>, tz: string, now: Date) => { kind: 'schedule'; cron: string; next: Date; runOnce: boolean } | { kind: 'webhook'; reads: string } | { error: string };
+  webhookUrlOf: (supabaseUrl: string, id: string) => string;
   workflowOf: (steps: string, connectors: string[]) => string;
   connectorWarnings: (names: string[], rows: { name: string; preset?: string | null; enabled?: boolean | null; last_test?: { ok?: boolean; code?: string } | null }[]) => string[];
 };
@@ -110,5 +112,26 @@ describe('a schedule is told when its connectors cannot work', () => {
     // A connectors section written inside the steps limits the firing too.
     const inSteps = def.parseDefinition(auto.workflowOf('受信箱を見る\n\n## 使うコネクタ\n- Slack', [])).connectors;
     expect(auto.connectorWarnings(inSteps, live)[0]).toContain('「Slack」はこの Space に接続されていません');
+  });
+});
+
+describe('work an outside service starts', () => {
+  const now = new Date('2026-12-15T00:00:00Z');
+  it('reads onWebhook as a webhook trigger, with no time to run', () => {
+    expect(auto.triggerOf({ onWebhook: true }, 'Asia/Tokyo', now)).toEqual({ kind: 'webhook', reads: '外部のサービスから届いたとき' });
+  });
+  it('refuses a webhook that also names a time or an existing Element', () => {
+    expect(auto.triggerOf({ onWebhook: true, cron: '0 9 * * 1' }, 'Asia/Tokyo', now)).toHaveProperty('error');
+    expect(auto.triggerOf({ onWebhook: true, runAt: '2026-12-20T09:00:00+09:00' }, 'Asia/Tokyo', now)).toHaveProperty('error');
+    expect(auto.triggerOf({ onWebhook: true, elementId: '00000000-0000-0000-0000-000000000001' }, 'Asia/Tokyo', now)).toHaveProperty('error');
+  });
+  it('keeps cron and runAt as before when onWebhook is not true', () => {
+    const weekly = auto.triggerOf({ cron: '0 9 * * 1', onWebhook: false }, 'Asia/Tokyo', now);
+    expect(weekly).toMatchObject({ kind: 'schedule', cron: '0 9 * * 1', runOnce: false });
+    expect(auto.triggerOf({ runAt: '2026-12-20T09:00:00+09:00' }, 'Asia/Tokyo', now)).toMatchObject({ kind: 'schedule', runOnce: true });
+    expect(auto.triggerOf({}, 'Asia/Tokyo', now)).toHaveProperty('error');
+  });
+  it('points at the automations function the screen shows', () => {
+    expect(auto.webhookUrlOf('https://x.supabase.co/', 'abc')).toBe('https://x.supabase.co/functions/v1/automations?hook=abc');
   });
 });
