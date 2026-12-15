@@ -36,7 +36,7 @@ import { useUserPreferences, type UserPreferences } from './useUserPreferences';
 import { LanguageSelect } from '@/Function/i18n/LanguageSelect';
 import { SettingsIsland, SettingRow, SelectRow, SegmentedRow, SegmentedControl, ToggleRow } from './SettingsControls';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { StrategySettings } from './work/StrategySettings';
+import { PortfolioSettings } from './work/PortfolioSettings';
 import { PlanSettings } from './PlanSettings';
 
 // =============================================================
@@ -80,7 +80,7 @@ export function SettingsView() {
       case 'profile': return <ProfileSettings />;
       case 'notifications': return <NotificationSettings />;
       case 'security': return <AccountSettings />;
-      case 'strategy': return <StrategySettings />;
+      case 'portfolio': return <PortfolioSettings />;
       case 'element-types': return <TypeSettings kind="element" />;
       case 'element-labels': return <LabelSettings />;
       case 'element-templates': return <ElementTemplateSettings />;

@@ -1,12 +1,12 @@
 'use client';
 
-import { ascNullsLast } from '@/hooks/strategyData';
-import type { PhaseCloseWrite } from '@/Function/strategy/phaseClose';
+import { ascNullsLast } from '@/hooks/portfolioData';
+import type { PhaseCloseWrite } from '@/Function/portfolio/phaseClose';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { selectIn } from '@/hooks/chunkedIn';
 import { getQueryClient } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
-import type { ClaywareObject, Element, ElementUpdate, Intent, Phase, PhaseInsert, PhaseStatus, PhaseUpdate, Strategy } from '@/types/database';
+import type { ClaywareObject, Element, ElementUpdate, Intent, Phase, PhaseInsert, PhaseStatus, PhaseUpdate, Portfolio } from '@/types/database';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { onlyActiveObjects } from '@/Function/shared/objectArchive';
@@ -82,8 +82,8 @@ export interface PhaseReschedule {
   decidedByName: string | null
   /** ISO timestamp. */
   decidedAt: string | null
-  strategyId: string
-  strategyName: string
+  portfolioId: string
+  portfolioName: string
 }
 
 async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]> {
@@ -99,21 +99,21 @@ async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]
   if (bindings.length === 0) return []
 
   const intents = await selectIn<
-    Pick<Intent, 'id' | 'title' | 'abandoned' | 'decided_by_name' | 'decided_at' | 'strategy_id'>
+    Pick<Intent, 'id' | 'title' | 'abandoned' | 'decided_by_name' | 'decided_at' | 'portfolio_id'>
   >(
     bindings.map((b) => b.intent_id),
     (chunk) => supabase
       .from('intents')
-      .select('id, title, abandoned, decided_by_name, decided_at, strategy_id')
+      .select('id, title, abandoned, decided_by_name, decided_at, portfolio_id')
       .in('id', chunk),
   )
   const byIntent = new Map(intents.map((i) => [i.id, i]))
 
-  const strategies = await selectIn<Pick<Strategy, 'id' | 'name'>>(
-    [...new Set(intents.map((i) => i.strategy_id))],
-    (chunk) => supabase.from('strategies').select('id, name').in('id', chunk),
+  const portfolios = await selectIn<Pick<Portfolio, 'id' | 'name'>>(
+    [...new Set(intents.map((i) => i.portfolio_id))],
+    (chunk) => supabase.from('portfolios').select('id, name').in('id', chunk),
   )
-  const byStrategy = new Map(strategies.map((s) => [s.id, s]))
+  const byPortfolio = new Map(portfolios.map((s) => [s.id, s]))
 
   // A binding whose Intent is unreadable is dropped rather than shown as a
   // blank row: unlike the Portfolio side, there is nothing a reader could do
@@ -129,8 +129,8 @@ async function fetchPhaseReschedules(phaseId: string): Promise<PhaseReschedule[]
         abandoned: intent.abandoned,
         decidedByName: intent.decided_by_name,
         decidedAt: intent.decided_at,
-        strategyId: intent.strategy_id,
-        strategyName: byStrategy.get(intent.strategy_id)?.name ?? 'Portfolio',
+        portfolioId: intent.portfolio_id,
+        portfolioName: byPortfolio.get(intent.portfolio_id)?.name ?? 'Portfolio',
       }]
     })
     // Newest call first — the latest one is why the dates are what they are

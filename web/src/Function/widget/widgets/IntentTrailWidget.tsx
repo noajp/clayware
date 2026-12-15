@@ -2,15 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import { RailRow } from '@/Function/shared/RailRow';
-import { useIntentBindingsForTargets, useStrategies } from '@/hooks/useSupabase';
-import { collectDecisionReviews } from '@/ActivitySpace/work/strategy/initiative/initiativeReviewModel';
-import { NavStrategyIcon } from '@/Frame/sidebar/NavIcons';
+import { useIntentBindingsForTargets, usePortfolios } from '@/hooks/useSupabase';
+import { collectDecisionReviews } from '@/ActivitySpace/work/portfolio/portfolioReviewModel';
+import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { useWidgetEmpty, useWidgetMeta } from '../WidgetFrame';
 import type { WidgetHost } from '../types';
 import {
   intentTrailRows,
   RELATIONSHIP_LABEL,
-  strategiesOfObjects,
+  portfoliosOfObjects,
   type TrailRow,
   type TrailScope,
 } from './intentTrailModel';
@@ -53,7 +53,7 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
   );
 
   const { bindings, intents, lineage, loading, error } = useIntentBindingsForTargets(targetIds);
-  const { data: strategies, loading: strategiesLoading, error: strategiesError } = useStrategies();
+  const { data: portfolios, loading: portfoliosLoading, error: portfoliosError } = usePortfolios();
 
   // Sampled once per mount, above the early return, so the hook order cannot
   // depend on data — and so every row's review chip is judged against one
@@ -82,9 +82,9 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
   }, [lineage]);
 
   const rows = useMemo(() => {
-    const names = new Map(strategies.map((s) => [s.id, s.name]));
+    const names = new Map(portfolios.map((s) => [s.id, s.name]));
     return intentTrailRows(bindings, intents, scope, names, now, lastReviewedAt);
-  }, [bindings, intents, scope, strategies, now, lastReviewedAt]);
+  }, [bindings, intents, scope, portfolios, now, lastReviewedAt]);
 
   // No named reason: an Element still serves the Portfolios its Objects are in.
   const objectIds = useMemo(() => {
@@ -94,16 +94,16 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
     return el?.objectIds ?? (el?.object_id ? [el.object_id] : []);
   }, [subjectType, subjectId, host.elements]);
   const served = useMemo(
-    () => (rows.length === 0 ? strategiesOfObjects(strategies, objectIds) : []),
-    [rows.length, strategies, objectIds],
+    () => (rows.length === 0 ? portfoliosOfObjects(portfolios, objectIds) : []),
+    [rows.length, portfolios, objectIds],
   );
 
   // An error is not emptiness. Hiding on a failed read would tell the reader
   // that nothing is bound here, which is a different and worse claim than
   // saying the read failed.
   // The fallback is read from the Portfolios, so their read counts too.
-  const failed = error ?? (rows.length === 0 && objectIds.length > 0 ? strategiesError : null);
-  useWidgetEmpty(!failed && (loading || (rows.length === 0 && (strategiesLoading || served.length === 0))));
+  const failed = error ?? (rows.length === 0 && objectIds.length > 0 ? portfoliosError : null);
+  useWidgetEmpty(!failed && (loading || (rows.length === 0 && (portfoliosLoading || served.length === 0))));
   useWidgetMeta(rows.length > 0 ? String(rows.length) : null);
 
   if (failed) {
@@ -113,9 +113,9 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
       </p>
     );
   }
-  const openStrategy = (strategyId: string) => {
-    host.onNavigate?.({ strategyId });
-    host.onViewChange?.('strategy');
+  const openPortfolio = (portfolioId: string) => {
+    host.onNavigate?.({ portfolioId });
+    host.onViewChange?.('portfolio');
   };
 
   if (rows.length === 0) {
@@ -123,7 +123,7 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
     return (
       <div className="py-1">
         {served.map((s) => (
-          <StrategyLink key={s.id} name={s.name} onOpen={() => openStrategy(s.id)} canOpen={Boolean(host.onNavigate)} />
+          <PortfolioLink key={s.id} name={s.name} onOpen={() => openPortfolio(s.id)} canOpen={Boolean(host.onNavigate)} />
         ))}
       </div>
     );
@@ -135,7 +135,7 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
         <TrailRowView
           key={row.intentId}
           row={row}
-          onOpenInitiative={() => openStrategy(row.initiativeId)}
+          onOpenPortfolio={() => openPortfolio(row.portfolioId)}
           canOpen={Boolean(host.onNavigate)}
         />
       ))}
@@ -145,11 +145,11 @@ export function IntentTrailWidget({ host }: { host: WidgetHost }) {
 
 function TrailRowView({
   row,
-  onOpenInitiative,
+  onOpenPortfolio,
   canOpen,
 }: {
   row: TrailRow;
-  onOpenInitiative: () => void;
+  onOpenPortfolio: () => void;
   canOpen: boolean;
 }) {
   const { t } = useI18n();
@@ -193,17 +193,17 @@ function TrailRowView({
         <p className="text-[11px] text-muted-foreground truncate">{t('via {name}', { name: row.via })}</p>
       )}
 
-      <StrategyLink name={row.initiativeName ?? t('Portfolio')} onOpen={onOpenInitiative} canOpen={canOpen} />
+      <PortfolioLink name={row.portfolioName ?? t('Portfolio')} onOpen={onOpenPortfolio} canOpen={canOpen} />
     </div>
   );
 }
 
 // A Portfolio as a property row — the same row the Object's Properties draw.
-function StrategyLink({ name, onOpen, canOpen }: { name: string; onOpen: () => void; canOpen: boolean }) {
+function PortfolioLink({ name, onOpen, canOpen }: { name: string; onOpen: () => void; canOpen: boolean }) {
   const { t } = useI18n();
   return (
     <button type="button" onClick={onOpen} disabled={!canOpen} className="w-full text-left disabled:pointer-events-none">
-      <RailRow icon={<NavStrategyIcon size={14} />} name={t('Portfolio')} label={name} />
+      <RailRow icon={<NavPortfolioIcon size={14} />} name={t('Portfolio')} label={name} />
     </button>
   );
 }

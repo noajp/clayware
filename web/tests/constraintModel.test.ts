@@ -9,7 +9,7 @@ import type { ConstraintDraft, PlanningConstraint } from '@/types/database';
 
 const draft = (over: Partial<ConstraintDraft> = {}): ConstraintDraft => ({
   id: 'cd1', activity_space_id: 's1', scope: 'definition',
-  target_definition_id: 'd1', target_strategy_id: null,
+  target_definition_id: 'd1', target_portfolio_id: null,
   constraint_text: '出典は URL と取得時刻を併記すること',
   derived_from: 'verifier_gap', signature: 'claim:missing-source',
   evidence_outcome_ids: ['o1', 'o2', 'o3'],
@@ -23,7 +23,7 @@ const draft = (over: Partial<ConstraintDraft> = {}): ConstraintDraft => ({
 
 const constraint = (over: Partial<PlanningConstraint> = {}): PlanningConstraint => ({
   id: 'c1', activity_space_id: 's1', scope: 'definition',
-  target_definition_id: 'd1', target_strategy_id: null,
+  target_definition_id: 'd1', target_portfolio_id: null,
   constraint_text: '出典は URL と取得時刻を併記すること',
   draft_id: 'cd1', signature: 'claim:missing-source', derived_from: 'verifier_gap',
   baseline_rate: 0.3333, baseline_outcomes: 9, baseline_with: 3,

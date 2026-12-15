@@ -5,7 +5,7 @@ import type { FilesRoute } from '@/Function/files/filesRoute';
 export interface ElementReturn {
   view: string;
   objectId: string | null;
-  strategyId?: string | null;
+  portfolioId?: string | null;
   visionId?: string | null;
 }
 
@@ -38,12 +38,12 @@ export interface NavigationState {
   /** Table currently open in the Table surface (a `tables` row id). The list
    *  lives in the sidebar; this is which one the main pane shows. */
   tableId?: string | null;
-  /** Portfolio currently open in the Portfolio surface (a `strategies` row
+  /** Portfolio currently open in the Portfolio surface (a `portfolios` row
    *  id). null = the Portfolio list. Lets other surfaces (e.g. an
    *  Object's Properties rail) deep-link straight into a Portfolio. */
-  strategyId?: string | null;
+  portfolioId?: string | null;
   /** The Vision the Portfolio place shows: its page on the 'vision' screen,
-   *  its Portfolios on the 'strategy' list. null = the Space's first. */
+   *  its Portfolios on the 'portfolio-list' list. null = the Space's first. */
   visionId?: string | null;
   /** The Sustainment the 'sustainment' screen shows (a `sustainments` row
    *  id), picked from its button on the ModeRail. */
@@ -61,7 +61,7 @@ export interface NavigationState {
   sustainmentAddFunction?: boolean;
   /** Asked to make a Portfolio ("+", ⌘K, a Vision's page): this tab opens the
    *  dialog over its screen and clears this. */
-  strategyCreate?: boolean | null;
+  portfolioCreate?: boolean | null;
   documentId?: string | null;
   canvasId?: string | null;
   /** The tab the My profile page shows. null = its Overview. */

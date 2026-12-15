@@ -2,7 +2,7 @@
 
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { translate } from '@/Function/i18n/I18nProvider';
-import { linkObjectToStrategy } from './strategyData';
+import { linkObjectToPortfolio } from './portfolioData';
 import { placeArtifacts } from './artifactLinkData';
 
 /** What a create card adds to the thing it just made. The thing exists by
@@ -18,7 +18,7 @@ export async function addToNew(...writes: Promise<unknown>[]): Promise<void> {
 /** A new Object's Portfolios and Artifacts. */
 export function placeNewObject(objectId: string, input: { portfolioIds?: string[]; artifactKeys?: string[] }): Promise<void> {
   return addToNew(
-    ...(input.portfolioIds ?? []).map((id) => linkObjectToStrategy(id, objectId)),
+    ...(input.portfolioIds ?? []).map((id) => linkObjectToPortfolio(id, objectId)),
     placeArtifacts({ kind: 'object', id: objectId }, input.artifactKeys ?? []),
   );
 }

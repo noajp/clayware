@@ -22,6 +22,7 @@ import { DeletedUndoCard } from './DeletedUndoCard';
 import { flattenDeleted, type TurnBlock } from './copilotSteps';
 import { RunAuditTimeline } from '@/Function/shared/RunAuditTimeline';
 import { ChatPlan } from './ChatPlan';
+import { useSteadyText } from './steadyText';
 import { ChatRunCards, type ChatRunCardItem } from './ChatRunCard';
 import { QuestionTicketCard } from './QuestionTicketCard';
 import { StartRunsCard } from './StartRunsCard';
@@ -376,7 +377,9 @@ function Answer({ content, chartColors, settled, writing, compact, onChartColors
   /** Present on a settled answer whose ```choices card can send a reply (UND-14). */
   onPickChoice?: (label: string) => void;
 }) {
-  const parts = useMemo(() => splitAnswer(content), [content]);
+  // While it arrives, the answer is let out at a steady pace, not a piece at a time.
+  const shown = useSteadyText(content, !!writing);
+  const parts = useMemo(() => splitAnswer(shown), [shown]);
   // Each chart part's ordinal among the message's charts (-1 for prose).
   const ordinals = useMemo(() => {
     let n = 0;
@@ -385,7 +388,7 @@ function Answer({ content, chartColors, settled, writing, compact, onChartColors
   return (
     <div className="space-y-2">
       {parts.map((p, i) => p.kind === 'text'
-        ? <MarkdownLite key={i} text={p.text} reveal={writing} size={compact ? 'ui' : 'reading'} className={`break-words ${compact ? 'text-[12.5px]' : ''} ${writing && i === parts.length - 1 ? 'writing-caret' : ''}`} />
+        ? <MarkdownLite key={i} text={p.text} size={compact ? 'ui' : 'reading'} className={`break-words ${compact ? 'text-[12.5px]' : ''} ${writing && i === parts.length - 1 ? 'writing-caret' : ''}`} />
         : p.kind === 'chart'
           ? <ChatChart key={i} spec={p.spec} colors={chartColors?.[ordinals[i]]} interactive={settled}
               onColorsChange={onChartColors ? (next) => onChartColors(ordinals[i], next) : undefined} />

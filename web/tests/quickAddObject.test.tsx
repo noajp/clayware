@@ -1,10 +1,10 @@
 /** @vitest-environment jsdom */
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { QuickAddObjectPopup } from '@/ActivitySpace/work/execution/object/QuickAddObjectPopup';
+import { QuickAddObjectPopup } from '@/ActivitySpace/work/object/QuickAddObjectPopup';
 
 // The pills read the Space's Portfolios and Artifacts; these tests are of the card.
-vi.mock('@/ActivitySpace/work/strategy/createPills', () => ({ ArtifactsPill: () => null, PortfoliosPill: () => null }));
+vi.mock('@/ActivitySpace/work/shared/createPills', () => ({ ArtifactsPill: () => null, PortfoliosPill: () => null }));
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it('retains the input and shows the failure when creation rejects', async () => {

@@ -2,14 +2,14 @@
 
 import { useState, type ReactNode } from 'react';
 import { Plus } from '@/ui/icons';
-import { NavStrategyIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { ElementIcon, ObjectIcon } from '@/Function/shared/conceptIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { SidebarFold } from '@/Function/shared/SidebarFold';
 import { SidebarRow, SidebarRowAction } from '@/Function/shared/SidebarRow';
 import { ActionsButton } from '@/Function/shared/ActionMenus';
-import { useVisionActions } from '@/ActivitySpace/work/strategy/vision/visionActions';
+import { useVisionActions } from '@/ActivitySpace/work/vision/visionActions';
 import { useMyVisionRoles, useVisions } from '@/hooks/visionData';
 import { useArchivedObjects } from '@/hooks/useObjectArchive';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
@@ -25,7 +25,7 @@ function readFolds(): Record<string, boolean> {
 /** The lists under a Vision's name, and the screens that light each one:
  *  its list, and the pages its rows open. */
 const VISION_LISTS = [
-  { view: 'portfolio-list', label: 'Portfolio', Icon: NavStrategyIcon, lights: ['portfolio-list', 'strategy'] },
+  { view: 'portfolio-list', label: 'Portfolio', Icon: NavPortfolioIcon, lights: ['portfolio-list', 'portfolio'] },
   { view: 'object-list', label: 'Objects', Icon: ObjectIcon, lights: ['object-list', 'objects'] },
   { view: 'element-list', label: 'Elements', Icon: ElementIcon, lights: ['element-list', 'element'] },
 ] as const;

@@ -14,7 +14,7 @@ import type { ChartData } from '@/Function/office/chartLayout';
 import { attachmentOwnerOf, attachmentSource, useAttachment, useAttachments, useAttachmentsOf, type Attachment } from '@/hooks/attachmentData';
 import { AttachmentList } from '@/Function/shared/attachments/AttachmentList';
 import { AttachButton } from '@/Function/shared/attachments/AttachButton';
-import { FileImportActions, canImport } from '@/ActivitySpace/work/execution/element/FileImportActions';
+import { FileImportActions, canImport } from '@/ActivitySpace/work/element/FileImportActions';
 import { WidgetHeaderAction, useWidgetMeta } from '../WidgetFrame';
 import type { WidgetProps } from '../types';
 import { MenuIcon } from '@/ui/icons/MenuIcon';

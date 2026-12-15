@@ -78,7 +78,7 @@ describe('runCatalogTool inside a Space', () => {
     const calls: Call[] = [];
     const r = await runCatalogTool(recordingDb(calls), 'search', { query: '請求' }, actor, { entry: 'element', spaceId: SPACE_A });
     expect(r.ok).toBe(true);
-    expect([...new Set(spaceFilters(calls).map((c) => c.table))].sort()).toEqual(['elements', 'notes', 'objects', 'strategies']);
+    expect([...new Set(spaceFilters(calls).map((c) => c.table))].sort()).toEqual(['elements', 'notes', 'objects', 'portfolios']);
     expect(spaceFilters(calls).every((c) => c.args[1] === SPACE_A)).toBe(true);
   });
 

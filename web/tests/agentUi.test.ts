@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseInline, parseMarkdown } from '@/Function/shared/markdownParse';
 import { approvalHeadline, approvalRows, humanizedTitle, readableFields, rememberChoices, sharedColumns } from '@/Function/shared/approvalCardModel';
-import { agentMention, foldAgentRuns, plainFirstLine } from '@/ActivitySpace/work/execution/element/agent/commentAgent';
+import { agentMention, foldAgentRuns, plainFirstLine } from '@/ActivitySpace/work/element/agent/commentAgent';
 
 describe('markdown for agent reports', () => {
   it('reads headings, tables, lists and inline marks', () => {

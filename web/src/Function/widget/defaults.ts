@@ -61,7 +61,7 @@ export const HOME_BOARD: BoardLayout = {
  * What a Portfolio holds — how success is measured, what it takes as true,
  * what was decided — is written as lines of its description, not placed here.
  */
-export const INITIATIVE_BOARD: BoardLayout = {
+export const PORTFOLIO_BOARD: BoardLayout = {
   band: [],
   main: [{ id: 'cmp-tables', type: 'data-view' }],
   // The island beside the Overview: the Portfolio's facts.

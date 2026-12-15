@@ -36,7 +36,7 @@ export function sourceReport(sources: Source[]): { name: string; chars: number; 
 export async function readStrategySources(db: SupabaseClient, strategyId: string): Promise<Source[]> {
   const { data, error } = await db.from("attachments")
     .select("id, name, mime_type, path, previous_id, created_at")
-    .eq("strategy_id", strategyId).is("deleted_at", null).order("created_at");
+    .eq("portfolio_id", strategyId).is("deleted_at", null).order("created_at");
   if (error) throw error;
   const files = latestOnly((data ?? []) as { id: string; name: string; mime_type: string | null; path: string; previous_id: string | null }[]);
   return await Promise.all(files.map(async (f): Promise<Source> => {

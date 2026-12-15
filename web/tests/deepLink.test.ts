@@ -44,6 +44,6 @@ describe('deepLinkScreen', () => {
 
   it('opens an Object as its page and a Portfolio in Portfolio', () => {
     expect(deepLinkScreen({ kind: 'object', id: ID }, { objectId: ID })).toEqual({ view: 'objects', nav: { objectId: ID } });
-    expect(deepLinkScreen({ kind: 'strategy', id: ID }, {})).toEqual({ view: 'strategy', nav: { strategyId: ID } });
+    expect(deepLinkScreen({ kind: 'strategy', id: ID }, {})).toEqual({ view: 'portfolio', nav: { portfolioId: ID } });
   });
 });

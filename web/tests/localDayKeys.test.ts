@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toDateOnlyString } from '@/Function/shared/dateUtils';
-import { dateKey } from '@/Function/strategy/initiativeRiskModel';
-import { todayYMD } from '@/Function/strategy/phaseClose';
+import { dateKey } from '@/Function/portfolio/portfolioRiskModel';
+import { todayYMD } from '@/Function/portfolio/phaseClose';
 
 // Each surface names "today on the viewer's calendar" its own way; all of them
 // delegate to dateUtils, so they cannot drift apart.

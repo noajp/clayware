@@ -3,10 +3,10 @@
 // nests them), each with the Objects it holds — and then every Object no
 // Portfolio holds. An Object may sit in several Portfolios and shows in each.
 
-import { buildInitiativeTree, type InitiativeMember, type InitiativeNode } from '@/ActivitySpace/work/strategy/initiative/initiativeTree';
+import { buildPortfolioTree, type PortfolioMember, type PortfolioNode } from '@/ActivitySpace/work/portfolio/portfolioTree';
 
 export interface TreeObject { id: string; name: string; activity_space_id?: string | null; order_index?: number | null }
-export interface TreePortfolio extends InitiativeMember { vision_id?: string | null }
+export interface TreePortfolio extends PortfolioMember { vision_id?: string | null }
 
 /** A Portfolio's row: its nested Portfolios, then the Objects it holds. */
 export interface PortfolioBranch<P, O> {
@@ -37,13 +37,13 @@ export function activityTree<V extends { id: string }, P extends TreePortfolio, 
 ): ActivityTree<V, P, O> {
   const byId = new Map(objects.map((o) => [o.id, o]));
   const held = new Set<string>();
-  const branch = (n: InitiativeNode<P>): PortfolioBranch<P, O> => {
-    const own = n.initiative.objectIds.flatMap((id) => byId.get(id) ?? []);
+  const branch = (n: PortfolioNode<P>): PortfolioBranch<P, O> => {
+    const own = n.portfolio.objectIds.flatMap((id) => byId.get(id) ?? []);
     for (const o of own) held.add(o.id);
-    return { key: n.key, portfolio: n.initiative, children: n.children.map(branch), objects: sortObjects(own) };
+    return { key: n.key, portfolio: n.portfolio, children: n.children.map(branch), objects: sortObjects(own) };
   };
   const visionIds = new Set(visions.map((v) => v.id));
-  const treeOf = (list: P[]) => buildInitiativeTree(list).map(branch);
+  const treeOf = (list: P[]) => buildPortfolioTree(list).map(branch);
   return {
     visions: visions.map((vision) => ({ vision, portfolios: treeOf(portfolios.filter((p) => p.vision_id === vision.id)) })),
     loose: treeOf(portfolios.filter((p) => !p.vision_id || !visionIds.has(p.vision_id))),

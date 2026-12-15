@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   actionState, buildFleet, chainCardMatches, draftFleet, fleetCard, fleetCardContext, latestRuns, measureOutcomes, missionElementRow, moveDraftTask, orderFleetCards, startableTasks, UNPLACED, missionBarriers, missionSummary, normalizePlan, verdictTallyOf,
   type ChainFilter, type FleetElement, type MissionElementRow, type MissionMeasureRow, type MissionRunRow, handOverLabels, isHandedOver
-} from '@/ActivitySpace/work/strategy/initiative/mission/missionModel';
-import { waitingReasonsByElement, type WaitingReason } from '@/ActivitySpace/work/execution/chain/waiting';
+} from '@/ActivitySpace/work/portfolio/mission/missionModel';
+import { waitingReasonsByElement, type WaitingReason } from '@/ActivitySpace/work/object/chain/waiting';
 import type { RunVerdict } from '@/Function/audit/auditModel';
 
 const el = (id: string, status: string | null = 'todo'): MissionElementRow => ({ id, title: `Task ${id}`, status, display_id: null, object_id: 'o1' });
@@ -234,7 +234,7 @@ describe('Claude Code work', () => {
 
 describe('Planner questions', () => {
   it('keeps at most five questions with unique keys and at most five distinct options', async () => {
-    const { normalizeQuestions } = await import('@/ActivitySpace/work/strategy/initiative/mission/missionModel');
+    const { normalizeQuestions } = await import('@/ActivitySpace/work/portfolio/mission/missionModel');
     const qs = normalizeQuestions([
       { key: 'q1', question: '購入か賃貸か', options: ['購入', '賃貸', '賃貸', ''] },
       { key: 'q1', question: '重複', options: [] },
@@ -250,7 +250,7 @@ describe('Planner questions', () => {
   });
 
   it('passes on only the answered questions, in order', async () => {
-    const { answeredQuestions } = await import('@/ActivitySpace/work/strategy/initiative/mission/missionModel');
+    const { answeredQuestions } = await import('@/ActivitySpace/work/portfolio/mission/missionModel');
     const qs = [{ key: 'a', question: 'A?', options: [] }, { key: 'b', question: 'B?', options: [] }, { key: 'c', question: 'C?', options: [] }];
     expect(answeredQuestions(qs, { c: ' 3 ', a: '1', b: '  ' })).toEqual([{ question: 'A?', answer: '1' }, { question: 'C?', answer: '3' }]);
   });

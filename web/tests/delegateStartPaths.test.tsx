@@ -14,9 +14,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/Function/i18n/I18nProvider';
 import { AuthContext } from '@/providers/authContext';
-import { ElementActionsMenu } from '@/ActivitySpace/work/execution/element/ElementActionsMenu';
-import { DelegateToAiForm } from '@/ActivitySpace/work/execution/element/agent/DelegateToAiForm';
-import { ElementCommentsPanel } from '@/ActivitySpace/work/execution/element/ElementCommentsPanel';
+import { ElementActionsMenu } from '@/ActivitySpace/work/element/ElementActionsMenu';
+import { DelegateToAiForm } from '@/ActivitySpace/work/element/agent/DelegateToAiForm';
+import { ElementCommentsPanel } from '@/ActivitySpace/work/element/ElementCommentsPanel';
 import type { ElementWithDetails, Worker } from '@/hooks/useSupabase';
 
 const createElementComment = vi.fn(async (row: Record<string, unknown>) => ({

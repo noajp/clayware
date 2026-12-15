@@ -17,19 +17,19 @@ const viewLoading = () => (
   </div>
 );
 const InboxView = dynamic(() => import('@/ActivitySpace/action/inbox/InboxView').then(m => m.InboxView), { ssr: false, loading: viewLoading });
-const StrategyShell = dynamic(() => import('@/ActivitySpace/work/strategy/initiative/StrategyShell').then(m => m.StrategyShell), { ssr: false, loading: viewLoading });
-const StrategyCreateDialog = dynamic(() => import('@/ActivitySpace/work/strategy/initiative/StrategyShell').then(m => m.StrategyCreateDialog), { ssr: false });
-const VisionView = dynamic(() => import('@/ActivitySpace/work/strategy/vision/VisionView').then(m => m.VisionView), { ssr: false, loading: viewLoading });
+const PortfolioShell = dynamic(() => import('@/ActivitySpace/work/portfolio/PortfolioShell').then(m => m.PortfolioShell), { ssr: false, loading: viewLoading });
+const PortfolioCreateDialog = dynamic(() => import('@/ActivitySpace/work/portfolio/PortfolioShell').then(m => m.PortfolioCreateDialog), { ssr: false });
+const VisionView = dynamic(() => import('@/ActivitySpace/work/vision/VisionView').then(m => m.VisionView), { ssr: false, loading: viewLoading });
 const PeopleView = dynamic(() => import('@/ActivitySpace/work/people/PeopleView').then(m => m.PeopleView), { ssr: false, loading: viewLoading });
 const NotebookSurface = dynamic(() => import('@/ActivitySpace/work/artifacts/notebook/NotebookSurface').then(m => m.NotebookSurface), { ssr: false, loading: viewLoading });
-const ElementScreen = dynamic(() => import('@/ActivitySpace/work/execution/element/ElementScreen').then(m => m.ElementScreen), { ssr: false, loading: viewLoading });
-const ObjectScreen = dynamic(() => import('@/ActivitySpace/work/execution/object/ObjectScreen').then(m => m.ObjectScreen), { ssr: false, loading: viewLoading });
+const ElementScreen = dynamic(() => import('@/ActivitySpace/work/element/ElementScreen').then(m => m.ElementScreen), { ssr: false, loading: viewLoading });
+const ObjectScreen = dynamic(() => import('@/ActivitySpace/work/object/ObjectScreen').then(m => m.ObjectScreen), { ssr: false, loading: viewLoading });
 const TableView = dynamic(() => import('@/ActivitySpace/work/table').then(m => m.TableView), { ssr: false, loading: viewLoading });
 const FilesView = dynamic(() => import('@/ActivitySpace/work/artifacts').then(m => m.FilesView), { ssr: false, loading: viewLoading });
 const SlidesView = dynamic(() => import('@/ActivitySpace/work/artifacts/slides').then(m => m.SlidesView), { ssr: false, loading: viewLoading });
-const PortfolioListView = dynamic(() => import('@/ActivitySpace/work/strategy/lists/ActivityListViews').then(m => m.PortfolioListView), { ssr: false, loading: viewLoading });
-const ObjectListView = dynamic(() => import('@/ActivitySpace/work/strategy/lists/ActivityListViews').then(m => m.ObjectListView), { ssr: false, loading: viewLoading });
-const ElementListView = dynamic(() => import('@/ActivitySpace/work/strategy/lists/ActivityListViews').then(m => m.ElementListView), { ssr: false, loading: viewLoading });
+const PortfolioListView = dynamic(() => import('@/ActivitySpace/work/vision/lists/ActivityListViews').then(m => m.PortfolioListView), { ssr: false, loading: viewLoading });
+const ObjectListView = dynamic(() => import('@/ActivitySpace/work/vision/lists/ActivityListViews').then(m => m.ObjectListView), { ssr: false, loading: viewLoading });
+const ElementListView = dynamic(() => import('@/ActivitySpace/work/vision/lists/ActivityListViews').then(m => m.ElementListView), { ssr: false, loading: viewLoading });
 const ProfileView = dynamic(() => import('@/ActivitySpace/work/profile/ProfileView').then(m => m.ProfileView), { ssr: false, loading: viewLoading });
 const SustainmentConsole = dynamic(() => import('@/ActivitySpace/sustainment/console/SustainmentConsole').then(m => m.SustainmentConsole), { ssr: false, loading: viewLoading });
 const SustainmentView = dynamic(() => import('@/ActivitySpace/sustainment/SustainmentView').then(m => m.SustainmentView), { ssr: false, loading: viewLoading });
@@ -115,12 +115,12 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {activeActivity === 'strategy' && navigation.strategyId && (
+          {activeActivity === 'portfolio' && navigation.portfolioId && (
             <div className="flex-1 overflow-hidden bg-card">
-              <StrategyShell
-                onOpenVision={(visionId) => { onNavigate({ strategyId: null, visionId }); onViewChange?.('vision'); }}
-                activeStrategyId={navigation.strategyId}
-                onSelectStrategy={(id) => onNavigate({ strategyId: id })}
+              <PortfolioShell
+                onOpenVision={(visionId) => { onNavigate({ portfolioId: null, visionId }); onViewChange?.('vision'); }}
+                activePortfolioId={navigation.portfolioId}
+                onSelectPortfolio={(id) => onNavigate({ portfolioId: id })}
                 onOpenObject={(objectId) => {
                   onNavigate({ objectId });
                   onViewChange?.('objects');
@@ -135,7 +135,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
                 elementId={navigation.elementId}
                 onRefresh={onRefresh}
                 onOpenObject={(objectId) => { onViewChange?.('objects'); onNavigate({ objectId }); }}
-                onOpenPortfolio={(strategyId) => { onNavigate({ strategyId }); onViewChange?.('strategy'); }}
+                onOpenPortfolio={(portfolioId) => { onNavigate({ portfolioId }); onViewChange?.('portfolio'); }}
                 onBack={(objectId) => {
                   // Back puts the screen open before ⌘K back; opened from a
                   // link, it goes to the Element's Object.
@@ -146,7 +146,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
                     if (objectId) onNavigate({ objectId });
                     return;
                   }
-                  onNavigate({ strategyId: back.strategyId ?? null, visionId: back.visionId ?? null });
+                  onNavigate({ portfolioId: back.portfolioId ?? null, visionId: back.visionId ?? null });
                   onNavigate({ objectId: back.objectId });
                   onViewChange?.(back.view);
                 }}
@@ -200,14 +200,14 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
           {activeActivity === 'profile' && <ProfileView tab={navigation.profileTab ?? null} onNavigate={onNavigate} onViewChange={onViewChange} />}
 
           {/* Over whatever is open: the "+" and a Vision's page both ask for it. */}
-          {navigation.strategyCreate && (
-            <StrategyCreateDialog
+          {navigation.portfolioCreate && (
+            <PortfolioCreateDialog
               visionId={navigation.visionId ?? undefined}
-              onClose={() => onNavigate({ strategyCreate: null })}
+              onClose={() => onNavigate({ portfolioCreate: null })}
               onCreated={(id) => {
-                onNavigate({ strategyCreate: null });
-                if (onOpenHere) onOpenHere('strategy', { strategyId: id, strategyCreate: null });
-                else { onNavigate({ strategyId: id }); onViewChange?.('strategy'); }
+                onNavigate({ portfolioCreate: null });
+                if (onOpenHere) onOpenHere('portfolio', { portfolioId: id, portfolioCreate: null });
+                else { onNavigate({ portfolioId: id }); onViewChange?.('portfolio'); }
               }} />
           )}
 

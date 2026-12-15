@@ -26,21 +26,21 @@ describe('what counts as a different screen', () => {
     const base = screen('objects', { objectId: 'o1' });
     expect(routeKeyOf(base)).toBe(routeKeyOf(screen('objects', { objectId: 'o1' })));
     expect(routeKeyOf(base)).not.toBe(routeKeyOf(screen('objects', { objectId: 'o2' })));
-    expect(routeKeyOf(base)).not.toBe(routeKeyOf(screen('strategy', { objectId: 'o1' })));
+    expect(routeKeyOf(base)).not.toBe(routeKeyOf(screen('portfolio', { objectId: 'o1' })));
     expect(routeKeyOf(screen('files', { files: { tab: 'space', fileId: 'f1' } })))
       .not.toBe(routeKeyOf(screen('files', { files: { tab: 'space', fileId: 'f2' } })));
   });
 
   it('tells one Vision from another, and only where the screen shows it', () => {
     expect(routeKeyOf(screen('vision', { visionId: 'v1' }))).not.toBe(routeKeyOf(screen('vision', { visionId: 'v2' })));
-    expect(routeKeyOf(screen('strategy', { visionId: 'v1' }))).not.toBe(routeKeyOf(screen('strategy', { visionId: 'v2' })));
-    expect(routeKeyOf(screen('strategy', { strategyId: 's1', visionId: 'v1' }))).toBe(routeKeyOf(screen('strategy', { strategyId: 's1' })));
+    expect(routeKeyOf(screen('portfolio', { visionId: 'v1' }))).not.toBe(routeKeyOf(screen('portfolio', { visionId: 'v2' })));
+    expect(routeKeyOf(screen('portfolio', { portfolioId: 's1', visionId: 'v1' }))).toBe(routeKeyOf(screen('portfolio', { portfolioId: 's1' })));
     expect(routeKeyOf(screen('objects', { objectId: 'o1', visionId: 'v1' }))).toBe(routeKeyOf(screen('objects', { objectId: 'o1' })));
   });
 
   it('ignores one-shot requests, return addresses and in-surface browsing', () => {
     const base = screen('objects', { objectId: 'o1' });
-    expect(routeKeyOf({ ...base, navigation: { ...base.navigation, strategyCreate: true } })).toBe(routeKeyOf(base));
+    expect(routeKeyOf({ ...base, navigation: { ...base.navigation, portfolioCreate: true } })).toBe(routeKeyOf(base));
     expect(routeKeyOf({ ...base, navigation: { ...base.navigation, elementReturn: { view: 'note', objectId: null } } })).toBe(routeKeyOf(base));
     expect(routeKeyOf(screen('note', { noteId: 'n1', noteFolderId: 'f9', noteSectionId: 's9' })))
       .toBe(routeKeyOf(screen('note', { noteId: 'n1', noteFolderId: 'f1', noteSectionId: 's1' })));
@@ -61,15 +61,15 @@ describe('recording where the person has been', () => {
 
   it('consumes the Vision when a Portfolio opened from it is closed', () => {
     const vision = screen('vision', { visionId: 'v1' });
-    const detail = screen('strategy', { strategyId: 's1', visionId: 'v1' });
+    const detail = screen('portfolio', { portfolioId: 's1', visionId: 'v1' });
     const stack = recordNavigation([screen('inbox')], vision, detail);
-    expect(recordNavigation(stack, detail, screen('strategy', { strategyId: null, visionId: 'v1' }))).toEqual([screen('inbox')]);
+    expect(recordNavigation(stack, detail, screen('portfolio', { portfolioId: null, visionId: 'v1' }))).toEqual([screen('inbox')]);
   });
 
   it('does not ask again for a Portfolio on the way back', () => {
-    const before = screen('vision', { visionId: 'v1', strategyCreate: true });
-    const stack = recordNavigation([], before, screen('strategy', { strategyId: 's1' }));
-    expect(stack[0].navigation.strategyCreate).toBeUndefined();
+    const before = screen('vision', { visionId: 'v1', portfolioCreate: true });
+    const stack = recordNavigation([], before, screen('portfolio', { portfolioId: 's1' }));
+    expect(stack[0].navigation.portfolioCreate).toBeUndefined();
   });
 
   it('never records a screen left before it named anything', () => {
@@ -106,7 +106,7 @@ describe('recording where the person has been', () => {
   });
 
   it('leaves Settings out in both directions — its own return owns that', () => {
-    const a = screen('strategy', { strategyId: 's1' });
+    const a = screen('portfolio', { portfolioId: 's1' });
     const settings = screen('settings');
     expect(recordNavigation([], a, settings)).toEqual([]);
     expect(recordNavigation([], settings, a)).toEqual([]);
@@ -129,26 +129,26 @@ describe('closes pop instead of pushing', () => {
 
   it('a close that lands somewhere else still records where it came from', () => {
     const list = screen('vision');
-    const strategy = screen('strategy', { strategyId: 's1' });
+    const portfolio = screen('portfolio', { portfolioId: 's1' });
     const detail = screen('element', { elementId: 'e1', objectId: 'o1' });
-    const stack = recordNavigation(recordNavigation([], list, strategy), strategy, detail);
+    const stack = recordNavigation(recordNavigation([], list, portfolio), portfolio, detail);
     // Closing the detail returns to the Object page, not the stack's top:
     // the detail screen is pushed, so Back can still revisit it.
     const closed = recordNavigation(stack, detail, screen('objects', { objectId: 'o1' }));
-    expect(closed).toEqual([list, strategy, detail]);
+    expect(closed).toEqual([list, portfolio, detail]);
   });
 
   it('a fresh navigation is not mistaken for a close, even back to a screen on the stack', () => {
     const inbox = screen('inbox');
     const object = screen('objects', { objectId: 'o1' });
-    const strategy = screen('strategy', { strategyId: 's1', objectId: 'o1' });
+    const portfolio = screen('portfolio', { portfolioId: 's1', objectId: 'o1' });
     // The navigation is one bag: the Object route is still in it while the
     // Portfolio is open, and still in it when the Object is opened again —
     // nothing is cleared, so this is a fresh go and pushes.
-    const objectAgain = screen('objects', { objectId: 'o1', strategyId: 's1' });
+    const objectAgain = screen('objects', { objectId: 'o1', portfolioId: 's1' });
     let stack = recordNavigation([], inbox, object);
-    stack = recordNavigation(stack, object, strategy);
-    expect(recordNavigation(stack, strategy, objectAgain)).toEqual([inbox, object, strategy]);
+    stack = recordNavigation(stack, object, portfolio);
+    expect(recordNavigation(stack, portfolio, objectAgain)).toEqual([inbox, object, portfolio]);
   });
 });
 
@@ -193,8 +193,8 @@ describe('going forward again', () => {
   });
 
   it('a fresh navigation after going back empties the Forward stack', () => {
-    const strategy = screen('strategy', { strategyId: 's1' });
-    expect(forwardAfterNavigation([object], list, strategy)).toEqual([]);
+    const portfolio = screen('portfolio', { portfolioId: 's1' });
+    expect(forwardAfterNavigation([object], list, portfolio)).toEqual([]);
     // A retreat records a move too, so it also kills Forward.
     expect(forwardAfterNavigation([object], object, list)).toEqual([]);
   });

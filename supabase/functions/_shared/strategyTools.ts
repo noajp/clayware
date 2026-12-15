@@ -60,14 +60,14 @@ export async function runStrategyTool(
     switch (name) {
       case "listInitiatives": {
         let q = supabase
-          .from("strategies")
+          .from("portfolios")
           .select("id, name, description, status, updated_at")
           .order("updated_at", { ascending: false })
           .limit(200);
         if (input.parentId) {
-          const edges = await supabase.from("strategy_children").select("child_strategy_id").eq("parent_strategy_id", String(input.parentId));
+          const edges = await supabase.from("portfolio_children").select("child_portfolio_id").eq("parent_portfolio_id", String(input.parentId));
           if (edges.error) throw edges.error;
-          q = q.in("id", (edges.data ?? []).map((e) => e.child_strategy_id));
+          q = q.in("id", (edges.data ?? []).map((e) => e.child_portfolio_id));
         }
         if (input.spaceId) q = q.eq("activity_space_id", String(input.spaceId));
         if (input.status) q = q.eq("status", String(input.status));
@@ -76,10 +76,10 @@ export async function runStrategyTool(
         const rows = (data ?? []) as { id: string }[];
         const parents = new Map<string, string[]>();
         if (rows.length) {
-          const e = await supabase.from("strategy_children").select("parent_strategy_id, child_strategy_id").in("child_strategy_id", rows.map((r) => r.id));
+          const e = await supabase.from("portfolio_children").select("parent_portfolio_id, child_portfolio_id").in("child_portfolio_id", rows.map((r) => r.id));
           if (e.error) throw e.error;
-          for (const edge of (e.data ?? []) as { parent_strategy_id: string; child_strategy_id: string }[]) {
-            parents.set(edge.child_strategy_id, [...(parents.get(edge.child_strategy_id) ?? []), edge.parent_strategy_id]);
+          for (const edge of (e.data ?? []) as { parent_portfolio_id: string; child_portfolio_id: string }[]) {
+            parents.set(edge.child_portfolio_id, [...(parents.get(edge.child_portfolio_id) ?? []), edge.parent_portfolio_id]);
           }
         }
         const list = rows.map((r) => ({ ...r, parentIds: parents.get(r.id) ?? [] }));
@@ -91,14 +91,14 @@ export async function runStrategyTool(
         if (!id) return { ok: false, error: "id is required" };
         // A name in place of the UUID: the one visible Initiative it names.
         if (!UUID.test(id)) {
-          const { data: named, error: nameError } = await supabase.from("strategies").select("id, name").ilike("name", id).limit(2);
+          const { data: named, error: nameError } = await supabase.from("portfolios").select("id, name").ilike("name", id).limit(2);
           if (nameError) throw nameError;
           if (!named?.length) return { ok: false, error: `「${id}」という Initiative は見つかりません。listInitiatives で id を確かめてください。` };
           if (named.length > 1) return { ok: false, error: `「${id}」という名前の Initiative が複数あります。listInitiatives で id を確かめてください。` };
           id = named[0].id as string;
         }
         const { data: initiative, error } = await supabase
-          .from("strategies")
+          .from("portfolios")
           .select("id, name, description, status, created_at, updated_at")
           .eq("id", id).maybeSingle();
         if (error) throw error;
@@ -106,10 +106,10 @@ export async function runStrategyTool(
         const [intents, links, children] = await Promise.all([
           supabase.from("intents")
             .select("id, kind, title, subtitle, status, verdict, horizon, target_value, actual_value, unit, direction, measured_at, decided_by_name, decided_at")
-            .eq("strategy_id", id).is("superseded_by_intent_id", null)
+            .eq("portfolio_id", id).is("superseded_by_intent_id", null)
             .order("order_index", { ascending: true }),
-          supabase.from("strategy_objects").select("object_id").eq("strategy_id", id),
-          supabase.from("strategy_children").select("child_strategy_id").eq("parent_strategy_id", id)
+          supabase.from("portfolio_objects").select("object_id").eq("portfolio_id", id),
+          supabase.from("portfolio_children").select("child_portfolio_id").eq("parent_portfolio_id", id)
             .order("order_index", { ascending: true }),
         ]);
         if (intents.error) throw intents.error;
@@ -123,7 +123,7 @@ export async function runStrategyTool(
             ...initiative,
             intents: intents.data ?? [],
             objects,
-            childInitiativeIds: (children.data ?? []).map((c: { child_strategy_id: string }) => c.child_strategy_id),
+            childInitiativeIds: (children.data ?? []).map((c: { child_portfolio_id: string }) => c.child_portfolio_id),
           },
         };
       }
@@ -132,16 +132,16 @@ export async function runStrategyTool(
         let id = String(input.id ?? "").trim();
         if (!id) return { ok: false, error: "id is required" };
         if (!UUID.test(id)) {
-          const { data: named, error: nameError } = await supabase.from("strategies").select("id, name").ilike("name", id).limit(2);
+          const { data: named, error: nameError } = await supabase.from("portfolios").select("id, name").ilike("name", id).limit(2);
           if (nameError) throw nameError;
           if (!named?.length) return { ok: false, error: `「${id}」という Initiative は見つかりません。listInitiatives で id を確かめてください。` };
           if (named.length > 1) return { ok: false, error: `「${id}」という名前の Initiative が複数あります。listInitiatives で id を確かめてください。` };
           id = named[0].id as string;
         }
-        const { data: initiative, error } = await supabase.from("strategies").select("id, name").eq("id", id).maybeSingle();
+        const { data: initiative, error } = await supabase.from("portfolios").select("id, name").eq("id", id).maybeSingle();
         if (error) throw error;
         if (!initiative) return { ok: false, error: "Initiative not found" };
-        const links = await supabase.from("strategy_objects").select("object_id").eq("strategy_id", id);
+        const links = await supabase.from("portfolio_objects").select("object_id").eq("portfolio_id", id);
         if (links.error) throw links.error;
         const objectIds = (links.data ?? []).map((l: { object_id: string }) => l.object_id);
         const objectRows = (objectIds.length
@@ -491,14 +491,14 @@ export function intentPatch(kind: IntentKind, input: Record<string, unknown>, cr
 /** The Initiative's root intent — every other intent hangs under it. Made on first use. */
 async function rootIntent(db: SupabaseClient, initiativeId: string, name: string): Promise<string> {
   const read = async () => {
-    const { data, error } = await db.from("intents").select("id").eq("strategy_id", initiativeId).is("parent_intent_id", null).maybeSingle();
+    const { data, error } = await db.from("intents").select("id").eq("portfolio_id", initiativeId).is("parent_intent_id", null).maybeSingle();
     if (error) throw error;
     return (data as { id: string } | null)?.id ?? null;
   };
   const found = await read();
   if (found) return found;
   const { data, error } = await db.from("intents")
-    .insert({ strategy_id: initiativeId, parent_intent_id: null, kind: "master", title: name, status: "on_track", order_index: 0 })
+    .insert({ portfolio_id: initiativeId, parent_intent_id: null, kind: "master", title: name, status: "on_track", order_index: 0 })
     .select("id").single();
   if (error) {
     // Someone else made it meanwhile (the one-root index).
@@ -509,7 +509,7 @@ async function rootIntent(db: SupabaseClient, initiativeId: string, name: string
 }
 
 async function ownInitiative(db: SupabaseClient, id: string) {
-  const { data, error } = await db.from("strategies").select("id, name, activity_space_id, definition_id").eq("id", id).maybeSingle();
+  const { data, error } = await db.from("portfolios").select("id, name, activity_space_id, definition_id").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Initiative が見つかりません");
   return data as { id: string; name: string; activity_space_id: string | null; definition_id: string | null };
@@ -526,7 +526,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         if (input.delegation !== "manual" && input.delegation !== "auto") {
           return { ok: false, error: "delegation は manual か auto を渡してください" };
         }
-        const { data: stratRow } = await db.from("strategies").select("id, activity_space_id, created_by").eq("id", id).maybeSingle();
+        const { data: stratRow } = await db.from("portfolios").select("id, activity_space_id, created_by").eq("id", id).maybeSingle();
         if (!stratRow) return { ok: false, error: "Initiative が見つかりません" };
         const s = stratRow as { id: string; activity_space_id: string | null; created_by: string | null };
         const { data: userRes } = await db.auth.getUser().catch(() => ({ data: { user: null } }));
@@ -542,7 +542,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
           return { ok: false, error: "Portfolio の自律度（delegation）を変更できるのは Space の owner / admin または作成者だけです" };
         }
         const { data, error } = await db
-          .from("strategies")
+          .from("portfolios")
           .update({ delegation: input.delegation, updated_at: new Date().toISOString() })
           .eq("id", id)
           .select("id, name, delegation");
@@ -560,7 +560,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
             return { ok: false, error: "delegation は manual か auto を渡してください" };
           }
           // D9: only the Space owner (or the Initiative's creator) may switch delegation.
-          const { data: stratRow } = await db.from("strategies").select("id, activity_space_id, created_by").eq("id", id).maybeSingle();
+          const { data: stratRow } = await db.from("portfolios").select("id, activity_space_id, created_by").eq("id", id).maybeSingle();
           if (!stratRow) return { ok: false, error: "Initiative が見つかりません" };
           const s = stratRow as { id: string; activity_space_id: string | null; created_by: string | null };
           const { data: userRes } = await db.auth.getUser().catch(() => ({ data: { user: null } }));
@@ -578,7 +578,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
           patch.delegation = input.delegation;
         }
         if (Object.keys(patch).length === 1) return { ok: false, error: "name、description、delegation のいずれかを渡してください" };
-        const { data, error } = await db.from("strategies").update(patch).eq("id", id).select("id, name, description, delegation");
+        const { data, error } = await db.from("portfolios").update(patch).eq("id", id).select("id, name, description, delegation");
         if (error) throw error;
         if (!data?.length) return { ok: false, error: NOT_OWNER };
         return { ok: true, data: data[0] };
@@ -594,7 +594,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         // top-level one to the Vision named (whose Space it is made in).
         let visionId: string | null = null;
         if (parent) {
-          const { data: p } = await db.from("strategies").select("vision_id").eq("id", parent.id).maybeSingle();
+          const { data: p } = await db.from("portfolios").select("vision_id").eq("id", parent.id).maybeSingle();
           visionId = (p as { vision_id?: string | null } | null)?.vision_id ?? null;
         } else if (input.visionId) {
           const { data: v, error: vErr } = await db.from("visions").select("id, activity_space_id").eq("id", uuidOf(input.visionId, "visionId")).maybeSingle();
@@ -608,16 +608,16 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         if (!parent && !spaceId) return { ok: false, error: "parentId（Sub Portfolio）か visionId / spaceId（最上位）を渡してください" };
         const { data: auth } = await db.auth.getUser();
         if (!auth.user) throw new Error("サインインが切れています");
-        const { data: created, error } = await db.from("strategies").insert({
+        const { data: created, error } = await db.from("portfolios").insert({
           name: textOf(input.name, "name", 200),
           description: typeof input.description === "string" ? input.description.trim().slice(0, 4000) || null : null,
           created_by: auth.user.id, activity_space_id: spaceId, ...(visionId ? { vision_id: visionId } : {}),
         }).select("id, name, vision_id").single();
         if (error) throw error;
         if (parent) {
-          const link = await db.from("strategy_children").insert({ parent_strategy_id: parent.id, child_strategy_id: created.id });
+          const link = await db.from("portfolio_children").insert({ parent_portfolio_id: parent.id, child_portfolio_id: created.id });
           if (link.error) {
-            await db.from("strategies").delete().eq("id", created.id);
+            await db.from("portfolios").delete().eq("id", created.id);
             throw link.error;
           }
         }
@@ -634,10 +634,10 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         if (space !== initiative.activity_space_id) {
           return { ok: false, error: "Object は Initiative と同じ Space のものだけを結び付けられます" };
         }
-        // As the app links one (strategyData.linkObjectToStrategy): a link
+        // As the app links one (portfolioData.linkObjectToPortfolio): a link
         // already there, even one made a moment ago, is left as it is.
-        const { data: made, error } = await db.from("strategy_objects")
-          .upsert({ strategy_id: initiative.id, object_id: objectId }, { onConflict: "strategy_id,object_id", ignoreDuplicates: true })
+        const { data: made, error } = await db.from("portfolio_objects")
+          .upsert({ portfolio_id: initiative.id, object_id: objectId }, { onConflict: "portfolio_id,object_id", ignoreDuplicates: true })
           .select("id");
         if (error?.code === "42501") return { ok: false, error: NOT_OWNER };
         if (error) throw error;
@@ -645,7 +645,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
       }
       case "deleteInitiative": {
         const id = uuidOf(input.id, "id");
-        const { data, error } = await db.from("strategies").delete().eq("id", id).select("id");
+        const { data, error } = await db.from("portfolios").delete().eq("id", id).select("id");
         if (error) {
           if (error.code === "23503") return { ok: false, error: "この Portfolio を指している取り組みがあります。先にそれを外してください。" };
           throw error;
@@ -661,7 +661,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         const root = await rootIntent(db, initiative.id, initiative.name);
         const { count } = await db.from("intents").select("id", { count: "exact", head: true }).eq("parent_intent_id", root);
         const { data, error } = await db.from("intents").insert({
-          ...patch, strategy_id: initiative.id, parent_intent_id: root, kind,
+          ...patch, portfolio_id: initiative.id, parent_intent_id: root, kind,
           ...(kind === "measure" ? {} : { decided_at: new Date().toISOString() }),
           order_index: (count ?? 0) + 1,
         }).setHeader("x-alcon-reading-source", "agent").select("id, kind, title").single();
@@ -672,7 +672,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
       case "removeIntent": {
         const initiativeId = uuidOf(input.initiativeId, "initiativeId");
         const id = uuidOf(input.id, "id");
-        const { data: row, error: readError } = await db.from("intents").select("id, kind, parent_intent_id").eq("id", id).eq("strategy_id", initiativeId).maybeSingle();
+        const { data: row, error: readError } = await db.from("intents").select("id, kind, parent_intent_id").eq("id", id).eq("portfolio_id", initiativeId).maybeSingle();
         if (readError) throw readError;
         if (!row || row.parent_intent_id === null) return { ok: false, error: "その意図はこの Initiative にありません" };
         const kind = (INTENT_KINDS as string[]).includes(row.kind) ? row.kind as IntentKind : "decision";
@@ -702,7 +702,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
         }
         if (definitionId) {
           const [others, elements] = await Promise.all([
-            db.from("strategies").select("id", { count: "exact", head: true }).eq("definition_id", definitionId).neq("id", initiative.id),
+            db.from("portfolios").select("id", { count: "exact", head: true }).eq("definition_id", definitionId).neq("id", initiative.id),
             db.from("elements").select("id", { count: "exact", head: true }).eq("definition_id", definitionId),
           ]);
           if ((others.count ?? 0) > 0 || (elements.count ?? 0) > 0) definitionId = null;
@@ -718,7 +718,7 @@ export async function runStrategyWriteTool(db: SupabaseClient, name: string, inp
             .insert({ activity_space_id: initiative.activity_space_id, name: defName, body, created_by: auth.user?.id ?? null }).select("id").single();
           if (error) throw error;
           definitionId = (data as { id: string }).id;
-          const { data: linked, error: linkError } = await db.from("strategies").update({ definition_id: definitionId }).eq("id", initiative.id).select("id");
+          const { data: linked, error: linkError } = await db.from("portfolios").update({ definition_id: definitionId }).eq("id", initiative.id).select("id");
           if (linkError) throw linkError;
           if (!linked?.length) return { ok: false, error: NOT_OWNER };
         }

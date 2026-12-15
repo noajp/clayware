@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePlan } from '@/ActivitySpace/work/strategy/initiative/mission/missionModel';
+import { normalizePlan } from '@/ActivitySpace/work/portfolio/mission/missionModel';
 
 const cfg = await import(new URL('../../supabase/functions/clay/agentConfig.ts', import.meta.url).pathname);
 const tl = await import(new URL('../../supabase/functions/_shared/toolLoading.ts', import.meta.url).pathname);

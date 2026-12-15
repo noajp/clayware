@@ -3,7 +3,7 @@
 // show — each once, in section order.
 
 import { describe, expect, it } from 'vitest';
-import { sectionElements } from '@/ActivitySpace/work/execution/element/sectionElements';
+import { sectionElements } from '@/ActivitySpace/work/element/sectionElements';
 import type { ListSection } from '@/Function/shared/listTable/shared';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 

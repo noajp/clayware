@@ -77,31 +77,31 @@ export async function deleteWorkStatus(spaceId: string, rowId: string): Promise<
 
 /** How many Objects and Portfolios of the Space stand in each status, keyed
  *  `<stage>` for a stage's own and `<status id>` for one the Space added. */
-export function useWorkStatusCounts(spaceId: string | null | undefined): Record<string, { objects: number; strategies: number }> {
+export function useWorkStatusCounts(spaceId: string | null | undefined): Record<string, { objects: number; portfolios: number }> {
   const query = useQuery({
     queryKey: ['workStatusCounts', spaceId ?? ''],
     enabled: !!spaceId,
     staleTime: 30_000,
     queryFn: async () => {
-      const [objects, strategies] = await Promise.all([
+      const [objects, portfolios] = await Promise.all([
         supabase.from('objects').select('work_stage, work_status_id').eq('activity_space_id', spaceId!).is('archived_at', null),
-        supabase.from('strategies').select('work_stage, work_status_id').eq('activity_space_id', spaceId!),
+        supabase.from('portfolios').select('work_stage, work_status_id').eq('activity_space_id', spaceId!),
       ]);
       if (objects.error) throw objects.error;
-      if (strategies.error) throw strategies.error;
-      const out: Record<string, { objects: number; strategies: number }> = {};
-      const add = (row: { work_stage: string; work_status_id: string | null }, kind: 'objects' | 'strategies') => {
+      if (portfolios.error) throw portfolios.error;
+      const out: Record<string, { objects: number; portfolios: number }> = {};
+      const add = (row: { work_stage: string; work_status_id: string | null }, kind: 'objects' | 'portfolios') => {
         const key = row.work_status_id ?? row.work_stage;
-        (out[key] ??= { objects: 0, strategies: 0 })[kind] += 1;
+        (out[key] ??= { objects: 0, portfolios: 0 })[kind] += 1;
       };
       for (const row of objects.data ?? []) add(row, 'objects');
-      for (const row of strategies.data ?? []) add(row, 'strategies');
+      for (const row of portfolios.data ?? []) add(row, 'portfolios');
       return out;
     },
   });
   return query.data ?? NO_COUNTS;
 }
-const NO_COUNTS: Record<string, { objects: number; strategies: number }> = {};
+const NO_COUNTS: Record<string, { objects: number; portfolios: number }> = {};
 
 /** How many Elements of the Space stand in each status, keyed `<stage>` for a
  *  stage's own and `<status id>` for one the Space added. Archived and

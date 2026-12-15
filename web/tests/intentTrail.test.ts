@@ -18,14 +18,14 @@
 //   - assumptions carry no review chip, whatever their horizon column says
 
 import { describe, expect, it } from 'vitest';
-import { intentTrailRows, strategiesOfObjects, type TrailScope } from '@/Function/widget/widgets/intentTrailModel';
+import { intentTrailRows, portfoliosOfObjects, type TrailScope } from '@/Function/widget/widgets/intentTrailModel';
 import type { Intent, IntentBinding } from '@/types/database';
 
 const NOW = new Date(2026, 8, 2); // 2026-09-02, local
 
 function intent(over: Partial<Intent> & { id: string; kind: Intent['kind'] }): Intent {
   return {
-    strategy_id: 'cmp-1',
+    portfolio_id: 'cmp-1',
     parent_intent_id: 'root',
     target_value: null,
     actual_value: null,
@@ -87,7 +87,7 @@ describe('intentTrailRows', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].via).toBe('Price survey +1');
     expect(rows[0].relationships).toEqual(['delivers', 'reschedules']);
-    expect(rows[0].initiativeName).toBe('MERIDIAN');
+    expect(rows[0].portfolioName).toBe('MERIDIAN');
   });
 
   it('drops "via" once the intent is bound to the subject itself', () => {
@@ -194,9 +194,9 @@ describe('intentTrailRows', () => {
         binding({ intent_id: 'a0', target_id: 'el-1' }),
       ],
       [
-        intent({ id: 'a0', kind: 'decision', strategy_id: 'cmp-a', order_index: 0 }),
-        intent({ id: 'a1', kind: 'decision', strategy_id: 'cmp-a', order_index: 1 }),
-        intent({ id: 'b0', kind: 'decision', strategy_id: 'cmp-b', order_index: 0 }),
+        intent({ id: 'a0', kind: 'decision', portfolio_id: 'cmp-a', order_index: 0 }),
+        intent({ id: 'a1', kind: 'decision', portfolio_id: 'cmp-a', order_index: 1 }),
+        intent({ id: 'b0', kind: 'decision', portfolio_id: 'cmp-b', order_index: 0 }),
       ],
       objectScope,
       new Map([['cmp-a', 'ALPHA'], ['cmp-b', 'BRAVO']]),
@@ -247,20 +247,20 @@ describe('intentTrailRows', () => {
       NOW,
     );
     expect(rows).toEqual([
-      expect.objectContaining({ title: 'Ship the pilot', via: null, initiativeName: null }),
+      expect.objectContaining({ title: 'Ship the pilot', via: null, portfolioName: null }),
     ]);
   });
 });
 
-describe('strategiesOfObjects', () => {
+describe('portfoliosOfObjects', () => {
   it('names the Portfolios an Element\'s Objects belong to, by name, and none for an Object in none', () => {
-    const strategies = [
+    const portfolios = [
       { id: 's2', name: 'Retention', objectIds: ['o1', 'o9'] },
       { id: 's1', name: 'Acquisition', objectIds: ['o1'] },
       { id: 's3', name: 'Elsewhere', objectIds: ['o5'] },
     ];
-    expect(strategiesOfObjects(strategies, ['o1'])).toEqual([{ id: 's1', name: 'Acquisition' }, { id: 's2', name: 'Retention' }]);
-    expect(strategiesOfObjects(strategies, ['o7'])).toEqual([]);
-    expect(strategiesOfObjects(strategies, [])).toEqual([]);
+    expect(portfoliosOfObjects(portfolios, ['o1'])).toEqual([{ id: 's1', name: 'Acquisition' }, { id: 's2', name: 'Retention' }]);
+    expect(portfoliosOfObjects(portfolios, ['o7'])).toEqual([]);
+    expect(portfoliosOfObjects(portfolios, [])).toEqual([]);
   });
 });

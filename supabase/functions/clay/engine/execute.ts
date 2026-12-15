@@ -1674,7 +1674,7 @@ export async function execute(a: ExecArgs): Promise<void> {
         if (!run.activity_space_id) return { content: "この実行には Space がないため、質問を出すことができません。", is_error: true };
         const { ticket, created } = await ensureQuestionTicket(admin, {
           spaceId: run.activity_space_id, runId: run.id, elementId: run.element_id,
-          strategyId: recordScope?.strategyId ?? run.strategy_id ?? null,
+          strategyId: recordScope?.strategyId ?? run.portfolio_id ?? null,
           toolUseId: call.id, ask: v.value, now: new Date(),
         });
         // A slice retried after the filing (its outcome was never
@@ -1816,9 +1816,9 @@ export async function execute(a: ExecArgs): Promise<void> {
     if (!target || target === "inbox") return;
     let recipients: string[] = [];
     let fellBack = false;
-    if (target === "strategy" && run.strategy_id) {
-      const { data: st } = await admin.from("strategies").select("created_by")
-        .eq("id", run.strategy_id).maybeSingle();
+    if (target === "strategy" && run.portfolio_id) {
+      const { data: st } = await admin.from("portfolios").select("created_by")
+        .eq("id", run.portfolio_id).maybeSingle();
       const createdBy = (st as { created_by: string | null } | null)?.created_by ?? null;
       if (createdBy) recipients = [createdBy];
     }
@@ -2895,9 +2895,9 @@ export async function execute(a: ExecArgs): Promise<void> {
       if (!el) return null;
       const intents: string[] = [];
       if (el.object_id) {
-        const { data: links } = await userDb.from("strategy_objects").select("strategy_id").eq("object_id", el.object_id).limit(2);
-        for (const l of (links ?? []) as { strategy_id: string }[]) {
-          const r = await runStrategyTool(userDb, "getInitiative", { id: l.strategy_id });
+        const { data: links } = await userDb.from("portfolio_objects").select("portfolio_id").eq("object_id", el.object_id).limit(2);
+        for (const l of (links ?? []) as { portfolio_id: string }[]) {
+          const r = await runStrategyTool(userDb, "getInitiative", { id: l.portfolio_id });
           if (!r.ok) continue;
           const d = r.data as { name: string; description: string | null; intents?: { kind: string | null; title: string }[] };
           intents.push(`${d.name}${d.description ? `：${d.description}` : ""}`);

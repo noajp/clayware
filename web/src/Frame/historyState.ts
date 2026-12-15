@@ -18,7 +18,7 @@ const SETTINGS_VIEW = 'settings';
 
 /** The parts of a screen that name a different place: the view plus the
  *  deep selections of the navigation. One-shot requests riding on the
- *  navigation (strategyCreate) are not places, elementReturn is
+ *  navigation (portfolioCreate) are not places, elementReturn is
  *  a return address rather than a place, and in-surface browsing
  *  (noteFolderId / noteSectionId / tableBrowse) stays within one screen —
  *  none of those move the key. A Vision names a place only where it is what
@@ -29,7 +29,7 @@ function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
     shownView(screen.view, n),
     n.objectId ?? null,
     n.elementId ?? null,
-    n.strategyId ?? null,
+    n.portfolioId ?? null,
     n.tableId ?? null,
     n.noteId ?? null,
     n.documentId ?? null,
@@ -103,7 +103,7 @@ export function recordNavigation(
   // (one that comes to rest so is stored as the Vision's page).
   if (shownView(before.view, before.navigation) !== before.view) return [...stack];
   // A request riding on the navigation is not asked again on the way back.
-  const { strategyCreate: _once, ...navigation } = before.navigation;
+  const { portfolioCreate: _once, ...navigation } = before.navigation;
   void _once;
   const next = [...stack, { ...before, navigation }];
   return next.length > MAX_BACK_ENTRIES ? next.slice(next.length - MAX_BACK_ENTRIES) : next;

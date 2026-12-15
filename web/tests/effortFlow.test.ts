@@ -35,7 +35,7 @@ function worker(id: string) {
 
 const ctx: DimensionContext = {
   objectNames: new Map([['o1', 'GTM'], ['o2', 'Platform']]),
-  initiativesByObject: new Map([
+  portfoliosByObject: new Map([
     ['o1', [{ id: 'c1', name: 'ALPHA' }, { id: 'c2', name: 'BRAVO' }]],
     ['o2', [{ id: 'c2', name: 'BRAVO' }]],
   ]),
@@ -99,7 +99,7 @@ describe('effortFlow', () => {
     // Portfolio column would be a single box every ribbon lands in.
     const single: DimensionContext = {
       ...ctx,
-      initiativesByObject: new Map([['o1', [{ id: 'c1', name: 'ALPHA' }]]]),
+      portfoliosByObject: new Map([['o1', [{ id: 'c1', name: 'ALPHA' }]]]),
     };
     const flow = effortFlow(
       [el({ assignees: [worker('w1')] as never }), el({ assignees: [worker('w2')] as never })],

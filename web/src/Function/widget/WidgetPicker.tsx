@@ -13,7 +13,7 @@ import type { SubjectKind, WidgetDefinition, WidgetGroup, Zone } from './types';
 // usually built: what the thing is, then how it is going, then the detail.
 const GROUP_LABEL: Record<WidgetGroup, string> = {
   content: 'Documents & data',
-  strategy: 'Intent & judgment',
+  portfolio: 'Intent & judgment',
   related: 'Connections',
   progress: 'Progress',
   schedule: 'Schedule',
@@ -21,7 +21,7 @@ const GROUP_LABEL: Record<WidgetGroup, string> = {
   list: 'Lists',
 };
 
-const GROUP_ORDER: WidgetGroup[] = ['strategy', 'progress', 'schedule', 'content', 'related', 'chart', 'list'];
+const GROUP_ORDER: WidgetGroup[] = ['portfolio', 'progress', 'schedule', 'content', 'related', 'chart', 'list'];
 
 /**
  * The one + on a surface, top right.

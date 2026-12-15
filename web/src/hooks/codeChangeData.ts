@@ -323,24 +323,24 @@ export function useElementIntent(elementId: string | null) {
       const [subs, links] = await Promise.all([
         supabase.from('elements').select('title, status').eq('parent_id', elementId!).order('order_index'),
         el.object_id
-          ? supabase.from('strategy_objects').select('strategy_id').eq('object_id', el.object_id)
-          : Promise.resolve({ data: [] as { strategy_id: string }[], error: null }),
+          ? supabase.from('portfolio_objects').select('portfolio_id').eq('object_id', el.object_id)
+          : Promise.resolve({ data: [] as { portfolio_id: string }[], error: null }),
       ]);
-      const strategyIds = ((links.data ?? []) as { strategy_id: string }[]).map((l) => l.strategy_id);
-      const [strategies, intents] = strategyIds.length
+      const portfolioIds = ((links.data ?? []) as { portfolio_id: string }[]).map((l) => l.portfolio_id);
+      const [portfolios, intents] = portfolioIds.length
         ? await Promise.all([
-          supabase.from('strategies').select('id, name, description').in('id', strategyIds),
-          supabase.from('intents').select('id, strategy_id, kind, title, subtitle, order_index')
-            .in('strategy_id', strategyIds).is('superseded_by_intent_id', null).order('order_index'),
+          supabase.from('portfolios').select('id, name, description').in('id', portfolioIds),
+          supabase.from('intents').select('id, portfolio_id, kind, title, subtitle, order_index')
+            .in('portfolio_id', portfolioIds).is('superseded_by_intent_id', null).order('order_index'),
         ])
         : [{ data: [] }, { data: [] }];
-      const intentRows = (intents.data ?? []) as { id: string; strategy_id: string; kind: string | null; title: string; subtitle: string | null }[];
+      const intentRows = (intents.data ?? []) as { id: string; portfolio_id: string; kind: string | null; title: string; subtitle: string | null }[];
       return {
         element: { id: el.id, display_id: el.display_id, title: el.title, description: el.description },
         subElements: ((subs.data ?? []) as { title: string; status: string | null }[]).map((s) => ({ title: s.title, done: s.status === 'done' })),
-        initiatives: ((strategies.data ?? []) as { id: string; name: string; description: string | null }[]).map((s) => ({
+        initiatives: ((portfolios.data ?? []) as { id: string; name: string; description: string | null }[]).map((s) => ({
           ...s,
-          intents: intentRows.filter((i) => i.strategy_id === s.id && i.title?.trim())
+          intents: intentRows.filter((i) => i.portfolio_id === s.id && i.title?.trim())
             .map((i) => ({ id: i.id, kind: i.kind ?? 'decision', title: i.title, subtitle: i.subtitle })),
         })),
       };

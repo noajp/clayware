@@ -60,12 +60,12 @@ function useAllFollows() {
       const idsOf = (kind: FollowKind) => (pins ?? []).filter((p) => p.entity_type === kind).map((p) => p.entity_id as string);
       const elementIds = idsOf('element');
       const objectIds = idsOf('object');
-      const strategyIds = idsOf('strategy');
+      const portfolioIds = idsOf('strategy');
       const visionIds = idsOf('vision');
       const [
         { data: elementRows, error: elementsError },
         { data: objects, error: objectsError },
-        { data: strategies, error: strategiesError },
+        { data: portfolios, error: portfoliosError },
         { data: visions, error: visionsError },
       ] = await Promise.all([
         elementIds.length
@@ -74,8 +74,8 @@ function useAllFollows() {
         objectIds.length
           ? supabase.from('objects').select('id, name, activity_space_id').in('id', objectIds)
           : Promise.resolve({ data: [], error: null }),
-        strategyIds.length
-          ? supabase.from('strategies').select('id, name, activity_space_id').in('id', strategyIds)
+        portfolioIds.length
+          ? supabase.from('portfolios').select('id, name, activity_space_id').in('id', portfolioIds)
           : Promise.resolve({ data: [], error: null }),
         visionIds.length
           ? supabase.from('visions').select('id, name, activity_space_id').in('id', visionIds)
@@ -83,14 +83,14 @@ function useAllFollows() {
       ]);
       if (elementsError) throw elementsError;
       if (objectsError) throw objectsError;
-      if (strategiesError) throw strategiesError;
+      if (portfoliosError) throw portfoliosError;
       if (visionsError) throw visionsError;
       const visionById = new Map((visions ?? []).map((v) => [v.id as string, v]));
       type ObjectHome = { activity_space_id: string | null };
       const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
       const elements = (elementRows ?? []) as unknown as Array<{ id: string; title: string; status: string | null; object_id: string | null; object: ObjectHome | ObjectHome[] | null }>;
       const spaceOfElement = (e: (typeof elements)[number]) => one(e.object)?.activity_space_id ?? null;
-      const strategyById = new Map((strategies ?? []).map((st) => [st.id as string, st]));
+      const portfolioById = new Map((portfolios ?? []).map((st) => [st.id as string, st]));
       const objectById = new Map((objects ?? []).map((o) => [o.id, o]));
       const elementById = new Map(elements.map((e) => [e.id, e]));
       const out: Followed[] = [];
@@ -99,7 +99,7 @@ function useAllFollows() {
           const v = visionById.get(p.entity_id as string);
           if (v) out.push({ kind: 'vision', id: v.id as string, label: v.name as string, objectId: null, status: null, spaceId: (v.activity_space_id as string | null) ?? null });
         } else if (p.entity_type === 'strategy') {
-          const st = strategyById.get(p.entity_id as string);
+          const st = portfolioById.get(p.entity_id as string);
           if (st) out.push({ kind: 'strategy', id: st.id as string, label: st.name as string, objectId: null, status: null, spaceId: (st.activity_space_id as string | null) ?? null });
         } else if (p.entity_type === 'object') {
           const o = objectById.get(p.entity_id as string);

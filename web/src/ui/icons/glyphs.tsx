@@ -248,7 +248,12 @@ export const FolderX = glyph('FolderX', {
 // as lines — the same weight as the arrows it sits beside. The outline is the
 // folder; the arrow sits inside, a little finer.
 const FOLDER_OUTLINE = 'M3.1 5v6.15a1.25 1.25 0 0 0 1.25 1.25h7.3a1.25 1.25 0 0 0 1.25-1.25V6.5a1.25 1.25 0 0 0-1.25-1.25H8.6a1 1 0 0 1-.72-.31l-.74-.83a1 1 0 0 0-.74-.36H4.35A1.25 1.25 0 0 0 3.1 5Z';
-export const FolderLine = glyph('FolderLine', { line: <path d={FOLDER_OUTLINE} /> });
+// A folder as lines: the whole folder with its tab, and inside it the
+// front's top edge, rounded into the sides. Drawn a little finer than the
+// other line marks, so the edge keeps clear of the top at 16px.
+export const FolderLine = glyph('FolderLine', {
+  line: <path strokeWidth={1.2} d="M3.55 3.69H5.98Q6.48 3.69 6.79 4.02L7.2 4.46Q7.5 4.8 8 4.8H12.45Q13.25 4.8 13.25 5.68V11.43Q13.25 12.31 12.45 12.31H3.55Q2.75 12.31 2.75 11.43V4.57Q2.75 3.69 3.55 3.69ZM2.75 7.89Q2.75 7 3.55 7H12.45Q13.25 7 13.25 7.89" />,
+});
 export const FolderInput = glyph('FolderInput', {
   line: <><path d={FOLDER_OUTLINE} /><path d="M6.1 8.85h3.7M8.45 7.5l1.4 1.35-1.4 1.35" strokeWidth={1.3} /></>,
 });
@@ -594,12 +599,6 @@ export const Blocks = glyph('Blocks', {
 });
 export const Columns3 = glyph('Columns3', { solid: <rect x="2.5" y="2.75" width="11" height="10.5" rx="1.9" />, cut: <path d="M6.2 2v12M9.8 2v12" /> });
 export const Rows3 = glyph('Rows3', { solid: <rect x="2.5" y="2.75" width="11" height="10.5" rx="1.9" />, cut: <path d="M2 6.3h12M2 9.7h12" /> });
-// Cards in one row that runs on past the edge: two whole, the third cut off
-// at the right — a row that scrolls sideways.
-export const ScrollRow = glyph('ScrollRow', {
-  solid: <><rect x="1.25" y="4" width="5.5" height="8" rx="1.3" /><rect x="8" y="4" width="5.5" height="8" rx="1.3" /><rect x="14.75" y="4" width="1.25" height="8" rx="0.5" /></>,
-});
-
 export const GripVertical = glyph('GripVertical', {
   solid: <>{[4.25, 8, 11.75].flatMap((y) => [6, 10].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.05" />))}</>,
 });

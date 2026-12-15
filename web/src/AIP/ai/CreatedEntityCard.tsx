@@ -10,7 +10,7 @@ import { CARD_HOVER, statusLabel } from '@/shared/designTokens';
 import { VIEW_REGISTRY } from '@/Frame/viewRegistry';
 import { useElementById } from '@/hooks/elementData';
 import { useObjectById } from '@/hooks/useObjectArchive';
-import { useStrategies } from '@/hooks/strategyData';
+import { usePortfolios } from '@/hooks/portfolioData';
 import { useCodeChangeById } from '@/hooks/codeChangeData';
 import { ChevronRight, FileText, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from '@/ui/icons';
 import type { CodeChange, ElementStatus } from '@/types/database';
@@ -114,15 +114,15 @@ function ObjectCreatedCard({ entity }: { entity: CreatedEntity }) {
   );
 }
 
-function StrategyCreatedCard({ entity }: { entity: CreatedEntity }) {
+function PortfolioCreatedCard({ entity }: { entity: CreatedEntity }) {
   const { t } = useI18n();
-  const { data, loading } = useStrategies();
+  const { data, loading } = usePortfolios();
   const live = data.find((s) => s.id === entity.id);
   const gone = !loading && !live;
-  const Glyph = VIEW_REGISTRY.strategy.icon;
+  const Glyph = VIEW_REGISTRY.portfolio.icon;
   return (
     <CardShell muted={gone}
-      onOpen={gone ? undefined : () => openInApp('strategy', { strategyId: entity.id })}>
+      onOpen={gone ? undefined : () => openInApp('portfolio', { portfolioId: entity.id })}>
       {Glyph && (
         <span className="shrink-0 text-muted-foreground"><Glyph size={16} /></span>
       )}
@@ -140,7 +140,7 @@ function StrategyCreatedCard({ entity }: { entity: CreatedEntity }) {
 const PR_STATES: readonly string[] = ['open', 'draft', 'merged', 'closed'];
 
 /** A PR state's mark and word, mirroring the code-changes surface's
- *  own table (ActivitySpace/work/execution/codeChanges/codeChangeLabels): that module
+ *  own table (ActivitySpace/work/element/codeChanges/codeChangeLabels): that module
  *  lives on the surface layer, which this layer may not import, so
  *  the four marks are restated here from the same glyphs and the
  *  same label strings — the translations resolve identically. */
@@ -223,7 +223,7 @@ export function CreatedEntityCard({ entity }: { entity: CreatedEntity }) {
     case 'object':
       return <ObjectCreatedCard entity={entity} />;
     case 'strategy':
-      return <StrategyCreatedCard entity={entity} />;
+      return <PortfolioCreatedCard entity={entity} />;
     case 'pull_request':
       return <PullRequestCreatedCard entity={entity} />;
     case 'file':

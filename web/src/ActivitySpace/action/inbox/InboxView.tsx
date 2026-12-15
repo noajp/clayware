@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { Archive, ArrowLeft, Check, Inbox } from '@/ui/icons';
-import { ElementDetailView } from '@/ActivitySpace/work/execution/element/ElementDetailView';
+import { ElementDetailView } from '@/ActivitySpace/work/element/ElementDetailView';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { readableBody } from './inboxRow';
 import { InvitationCard } from '@/Function/membership/InvitationCard';

@@ -19,7 +19,7 @@ import {
   MenuCheck,
 } from "@/ui/dropdown-menu";
 import { MenuShell } from "@/Function/shared/menu";
-import { useDataTables, useStrategyTables } from "@/hooks/tableData";
+import { useDataTables, usePortfolioTables } from "@/hooks/tableData";
 import { useTableData } from "@/hooks/useTableData";
 import type { DataTableColumn, DataTableColumnType } from "@/types/database";
 import { WidgetHeaderAction, useWidgetEmpty, useWidgetMeta } from "../WidgetFrame";
@@ -198,18 +198,18 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
   const tables = useDataTables();
   // On a Portfolio with no Table chosen, the widget follows the Portfolio's own
   // Tables — the ones its runs keep — so a new one shows up here by itself.
-  const strategyId = host.subject.kind === "initiative" ? host.subject.id : null;
-  const follows = !params.tableId && !!strategyId;
-  const strategyTables = useStrategyTables(follows ? strategyId : null);
+  const portfolioId = host.subject.kind === "initiative" ? host.subject.id : null;
+  const follows = !params.tableId && !!portfolioId;
+  const portfolioTables = usePortfolioTables(follows ? portfolioId : null);
   const [picked, setPicked] = useState<string | null>(null);
   const followed = follows
-    ? strategyTables.data.find((s) => s.id === picked) ?? strategyTables.data[0] ?? null
+    ? portfolioTables.data.find((s) => s.id === picked) ?? portfolioTables.data[0] ?? null
     : null;
   const tableId = params.tableId ?? followed?.id ?? null;
   const source = useTableData(tableId, { live: follows });
-  const [configure, setConfigure] = useState(!params.tableId && !strategyId);
+  const [configure, setConfigure] = useState(!params.tableId && !portfolioId);
   // Nothing to show until the Portfolio has a Table.
-  useWidgetEmpty(follows && !strategyTables.loading && !strategyTables.data.length);
+  useWidgetEmpty(follows && !portfolioTables.loading && !portfolioTables.data.length);
   const [editData, setEditData] = useState(false);
   const [newTable, setNewTable] = useState("");
   const [newColumn, setNewColumn] = useState("");
@@ -317,7 +317,7 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
               label={t("Table")}
               value={follows ? "" : params.tableId}
               options={[
-                ...(strategyId ? [{ id: "", label: t("This Portfolio’s Tables") }] : []),
+                ...(portfolioId ? [{ id: "", label: t("This Portfolio’s Tables") }] : []),
                 ...(tables.data ?? []).map((t) => ({
                   id: t.id,
                   label: t.name,
@@ -500,9 +500,9 @@ export function DataViewWidget({ host, params: rawParams, setParams }: WidgetPro
             </Button>
           </div>
         )}
-        {follows && strategyTables.data.length > 1 && (
+        {follows && portfolioTables.data.length > 1 && (
           <div className="flex flex-wrap gap-1" role="tablist" aria-label={t("This Portfolio’s Tables")}>
-            {strategyTables.data.map((table) => (
+            {portfolioTables.data.map((table) => (
               <Button
                 key={table.id}
                 role="tab"

@@ -10,7 +10,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/Function/i18n/I18nProvider';
-import { ExecutePlanDialog } from '@/ActivitySpace/work/execution/element/agent/ExecutePlanDialog';
+import { ExecutePlanDialog } from '@/ActivitySpace/work/element/agent/ExecutePlanDialog';
 import type { AgentAction, ElementWithDetails } from '@/types/database';
 
 const agentStub = {

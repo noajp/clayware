@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { useObjects, useStrategies } from '@/hooks/useSupabase';
+import { useObjects, usePortfolios } from '@/hooks/useSupabase';
 import {
   tallyInNaturalOrder,
   type Dimension,
@@ -45,24 +45,24 @@ export interface BreakdownParams extends WidgetParams {
 export function BreakdownWidget({ host, params, setParams }: WidgetProps) {
   const { t } = useI18n();
   const { dimension, shape } = params as BreakdownParams;
-  const { data: strategies } = useStrategies();
+  const { data: portfolios } = usePortfolios();
   const { data: explorer } = useObjects();
 
   // Only the Object and Portfolio dimensions need names the rows cannot supply.
   const ctx = useMemo<DimensionContext>(() => {
     const objectNames = new Map(explorer.objects.map((o) => [o.id, o.name]));
 
-    const initiativesByObject = new Map<string, { id: string; name: string }[]>();
-    for (const s of strategies) {
+    const portfoliosByObject = new Map<string, { id: string; name: string }[]>();
+    for (const s of portfolios) {
       for (const objectId of s.objectIds) {
-        initiativesByObject.set(objectId, [
-          ...(initiativesByObject.get(objectId) ?? []),
+        portfoliosByObject.set(objectId, [
+          ...(portfoliosByObject.get(objectId) ?? []),
           { id: s.id, name: s.name },
         ]);
       }
     }
-    return { objectNames, initiativesByObject };
-  }, [explorer.objects, strategies]);
+    return { objectNames, portfoliosByObject };
+  }, [explorer.objects, portfolios]);
 
   // Status names, and the "No …" bucket, are the product's own
   // words and follow the viewer's language; every other label is user data.

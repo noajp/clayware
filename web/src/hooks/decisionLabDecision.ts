@@ -9,7 +9,7 @@ export async function recordDecisionLabDecision(input: IntentInsert & { id: stri
   if (error) throw new Error('Could not confirm the decision was saved. Retry to confirm this same record.');
   const { data: saved, error: readError } = await supabase.from('intents').select('*').eq('id', input.id).single();
   if (readError || !saved) throw new Error('Could not confirm the saved decision. Retry to confirm this same record.');
-  if (saved.strategy_id !== input.strategy_id || saved.parent_intent_id !== (input.parent_intent_id ?? null)
+  if (saved.portfolio_id !== input.portfolio_id || saved.parent_intent_id !== (input.parent_intent_id ?? null)
     || saved.subtitle !== (input.subtitle ?? null) || saved.created_by !== userId
     || saved.title !== input.title || saved.abandoned !== (input.abandoned ?? null)
     || saved.kind !== (input.kind ?? 'decision') || saved.slug !== (input.slug ?? null)) {

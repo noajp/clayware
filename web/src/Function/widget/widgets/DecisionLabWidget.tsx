@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useDecisionLab } from '@/hooks/useDecisionLab';
 import { recordDecisionLabDecision } from '@/hooks/decisionLabDecision';
-import { DecisionLab, type DecisionLabChoice } from '@/ActivitySpace/work/strategy/initiative/DecisionLab';
-import { decisionLabRecord } from '@/ActivitySpace/work/strategy/initiative/decisionLabRecord';
-import { compareDecisionLab } from '@/ActivitySpace/work/strategy/initiative/decisionLabModel';
-import { useInitiativeIntentContext } from '@/ActivitySpace/work/strategy/initiative/InitiativeIntent';
+import { DecisionLab, type DecisionLabChoice } from '@/ActivitySpace/work/portfolio/DecisionLab';
+import { decisionLabRecord } from '@/ActivitySpace/work/portfolio/decisionLabRecord';
+import { compareDecisionLab } from '@/ActivitySpace/work/portfolio/decisionLabModel';
+import { usePortfolioIntentContext } from '@/ActivitySpace/work/portfolio/PortfolioIntent';
 import { toDateOnlyString } from '@/Function/shared/dateUtils';
 import { translate, useI18n } from '@/Function/i18n/I18nProvider';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/ui/dialog';
 import type { WidgetHost } from '../types';
 
-const ElementDetailView = dynamic(() => import('@/ActivitySpace/work/execution/element/ElementDetailView').then((module) => module.ElementDetailView), {
+const ElementDetailView = dynamic(() => import('@/ActivitySpace/work/element/ElementDetailView').then((module) => module.ElementDetailView), {
   loading: () => <p className="p-4 text-[13px] leading-5 text-muted-foreground">{translate('Loading Element…')}</p>,
 });
 
@@ -25,7 +25,7 @@ export function DecisionLabWidget({ host }: { host: WidgetHost }) {
 
 function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnType<typeof useDecisionLab> }) {
   const { t } = useI18n();
-  const initiative = useInitiativeIntentContext();
+  const portfolio = usePortfolioIntentContext();
   const [openId, setOpenId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const identity = useRef<{ key: string; decisionId: string; bindingId: string; at: string } | null>(null);
@@ -35,7 +35,7 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
   const input = useMemo(() => data ? { ...data, today: toDateOnlyString(new Date()) } : null, [data]);
   const selected = data?.elements.find((element) => element.id === openId);
   const selectedObject = data?.objects.find((object) => object.id === selected?.object_id || selected?.objectIds?.includes(object.id));
-  const records = (initiative?.data?.subs ?? []).filter((intent) => intent.slug === 'decision-lab')
+  const records = (portfolio?.data?.subs ?? []).filter((intent) => intent.slug === 'decision-lab')
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   async function refresh() {
@@ -45,9 +45,9 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
   }
 
   async function record(choice: DecisionLabChoice) {
-    if (!initiative || !data || !input) throw new Error(t('The Portfolio is not ready. Refresh and try again.'));
+    if (!portfolio || !data || !input) throw new Error(t('The Portfolio is not ready. Refresh and try again.'));
     if (!query.canRecord) throw new Error(t('Only the Portfolio owner can record decisions.'));
-    if (initiative.initiativeId !== host.subject.id) throw new Error(t('The Portfolio changed. Reopen Decision Lab.'));
+    if (portfolio.portfolioId !== host.subject.id) throw new Error(t('The Portfolio changed. Reopen Decision Lab.'));
     const record = decisionLabRecord(choice.input, choice.comparison, choice.scenario, choice.label, choice.reason);
     if (!record.targetId) throw new Error(t('Choose an Element first.'));
     const key = JSON.stringify([host.subject.id, choice.comparison.fingerprint, record]);
@@ -60,15 +60,15 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
       identity.current = { key, decisionId: crypto.randomUUID(), bindingId: crypto.randomUUID(), at: new Date().toISOString() };
     }
     const pending = identity.current!;
-    const parentId = await initiative.ensureRoot();
+    const parentId = await portfolio.ensureRoot();
     if (!alive.current) throw new Error(t('The Portfolio changed. Reopen Decision Lab.'));
     await recordDecisionLabDecision({
-      id: pending.decisionId, strategy_id: initiative.initiativeId, parent_intent_id: parentId,
+      id: pending.decisionId, portfolio_id: portfolio.portfolioId, parent_intent_id: parentId,
       kind: 'decision', slug: 'decision-lab', title: record.title, subtitle: record.subtitle,
       abandoned: record.abandoned, decided_at: pending.at, status: 'on_track',
-      order_index: (initiative.data?.subs.length ?? 0) + 1,
+      order_index: (portfolio.data?.subs.length ?? 0) + 1,
     }, pending.bindingId, record.targetId);
-    initiative.refetch();
+    portfolio.refetch();
   }
 
   const close = () => setOpenId(null);
@@ -98,7 +98,7 @@ function DecisionLabSession({ host, query }: { host: WidgetHost; query: ReturnTy
           onBack={close} onNavigateRoot={close}
           onRefresh={() => { void refresh().catch(() => undefined); host.onRefresh?.(); }}
           onNavigateObject={navigate}
-          onOpenStrategy={(strategyId) => { close(); host.onNavigate?.({ strategyId }); }} /> : <div className="space-y-2 p-4">
+          onOpenPortfolio={(portfolioId) => { close(); host.onNavigate?.({ portfolioId }); }} /> : <div className="space-y-2 p-4">
             <p className="text-[13px] leading-5">{t('This Element is no longer available.')}</p><Button variant="ghost" size="sm" onClick={close}>{t('Back to comparison')}</Button>
           </div>}
       </DialogContent>

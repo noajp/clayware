@@ -23,19 +23,19 @@ export function topicKeyOf(topic: string | null | undefined): string | null {
  *  fingerprinted with it, so a Space that already holds the fact
  *  recognises the copy as its duplicate. */
 export function fingerprintOf(
-  m: { topic_key: string | null; title: string; element_id: string | null; strategy_id: string | null; integration_name: string | null },
+  m: { topic_key: string | null; title: string; element_id: string | null; portfolio_id: string | null; integration_name: string | null },
   scope: 'space' | 'personal', spaceId: string | null, userId: string | null,
 ): string {
   const scopeKey = scope === 'space' ? `space:${spaceId ?? ''}` : `person:${userId ?? ''}`;
   const about = m.topic_key ?? `title:${m.title.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')}`;
-  const target = m.element_id ?? m.strategy_id ?? m.integration_name ?? '';
+  const target = m.element_id ?? m.portfolio_id ?? m.integration_name ?? '';
   return `${scopeKey}|${about}|${target}`;
 }
 
 export interface MemoryRowLike {
   id?: unknown; layer?: unknown; kind?: unknown; status?: unknown; scope?: unknown;
   activity_space_id?: unknown; user_id?: unknown; title?: unknown; gist?: unknown; body?: unknown;
-  topic_key?: unknown; fingerprint?: unknown; element_id?: unknown; strategy_id?: unknown;
+  topic_key?: unknown; fingerprint?: unknown; element_id?: unknown; portfolio_id?: unknown;
   integration_name?: unknown; origin?: unknown; created_by?: unknown; edited_by?: unknown;
   source_run_id?: unknown; source_session_id?: unknown; supersedes_id?: unknown;
   pinned?: unknown; use_count?: unknown; last_used_at?: unknown; expires_at?: unknown;
@@ -64,7 +64,7 @@ export function memoryOf(row: MemoryRowLike | null | undefined): Memory | null {
     topic_key: nullableText(row.topic_key),
     fingerprint: nullableText(row.fingerprint),
     element_id: nullableText(row.element_id),
-    strategy_id: nullableText(row.strategy_id),
+    portfolio_id: nullableText(row.portfolio_id),
     integration_name: nullableText(row.integration_name),
     origin: oneOf(row.origin, ['clay', 'person'] as const, 'clay'),
     created_by: nullableText(row.created_by),

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ActivityFeed } from '@/ActivitySpace/work/execution/element/ActivityFeed';
+import { ActivityFeed } from '@/ActivitySpace/work/element/ActivityFeed';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { AppRuntime } from '@/Function/widget/generated/AppRuntime';
 import { useSustainmentApp, useSustainmentAppHistory, useSustainmentViewer } from '@/hooks/useSustainmentApp';

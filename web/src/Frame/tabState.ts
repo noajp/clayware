@@ -26,14 +26,14 @@ const SETTINGS_VIEW = 'settings';
  *  carries (an Object, Element, Portfolio, Table, Note, Review, or an
  *  Audit/Files drill-in)? Item opens get a tab of their own; a screen
  *  with no deep selection is a plain view switch and reuses the active
- *  tab. One-shot requests (strategyCreate) and in-surface
+ *  tab. One-shot requests (portfolioCreate) and in-surface
  *  browsing (noteFolderId, tableBrowse) name no thing, as in routeKeyOf. */
 export function isItemScreen(screen: ScreenSnapshot): boolean {
   const n = screen.navigation;
   return Boolean(
     n.objectId
     || n.elementId
-    || n.strategyId
+    || n.portfolioId
     || n.tableId
     || n.noteId
     || n.documentId

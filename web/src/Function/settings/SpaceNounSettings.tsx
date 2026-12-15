@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { NOUN_KINDS, MAX_NOUN, cleanNouns, nounTable, pluralOf, renameNouns, type NounKey, type SpaceNouns } from '@/Function/i18n/spaceNouns';
 import { saveSpaceNouns } from '@/hooks/spaceNouns';
-import { NavStrategyIcon, NavObjectsIcon, NavMyTasksIcon } from '@/Frame/sidebar/NavIcons';
+import { NavPortfolioIcon, NavObjectsIcon, NavMyTasksIcon } from '@/Frame/sidebar/NavIcons';
 import { Button } from '@/ui/button';
 import { FIELD, CARD_FLAT } from '@/shared/designTokens';
 import { SettingsIsland } from './SettingsControls';
@@ -14,7 +14,7 @@ import { SettingsIsland } from './SettingsControls';
 // row a name is typed into still says which thing it renames; the preview
 // beside it reads the words as typed, before they are saved.
 
-const ICONS = { strategy: NavStrategyIcon, object: NavObjectsIcon, element: NavMyTasksIcon } as const;
+const ICONS = { strategy: NavPortfolioIcon, object: NavObjectsIcon, element: NavMyTasksIcon } as const;
 // Lines the preview shows: a sidebar's rows and a sentence from the product.
 const SAMPLE_LINES = ['Add Elements to this Object', 'Each Portfolio is carried out by Objects, and each Object by Elements.'] as const;
 

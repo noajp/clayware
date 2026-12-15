@@ -6,7 +6,7 @@ import { sanitizeHtml } from '@/Function/notebook/htmlSanitizer';
 
 const md = [
   '## 観察',
-  'APL_Div の Object は **どれも** `strategy_objects` に行がない。',
+  'APL_Div の Object は **どれも** `portfolio_objects` に行がない。',
   '## 受け入れ条件',
   '- 開くと見える\n- 紐づけると切り替わる',
   '1. first\n2. second',

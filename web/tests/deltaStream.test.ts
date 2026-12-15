@@ -162,9 +162,9 @@ describe('applyWorkspaceDelta', () => {
   it('a strategy comment lands on its thread', () => {
     const qc = seed();
     qc.setQueryData(['strategy-comments', 'st1'], []);
-    applyWorkspaceDelta(qc, ctx, delta('strategy_comments', 'INSERT', { id: 'sc1', strategy_id: 'st1', content: 'x' }));
+    applyWorkspaceDelta(qc, ctx, delta('portfolio_comments', 'INSERT', { id: 'sc1', portfolio_id: 'st1', content: 'x' }));
     expect(qc.getQueryData<unknown[]>(['strategy-comments', 'st1'])!.length).toBe(1);
-    applyWorkspaceDelta(qc, ctx, delta('strategy_comments', 'DELETE', {}, { id: 'sc1' }));
+    applyWorkspaceDelta(qc, ctx, delta('portfolio_comments', 'DELETE', {}, { id: 'sc1' }));
     expect(qc.getQueryData<unknown[]>(['strategy-comments', 'st1'])!.length).toBe(0);
   });
 
@@ -218,13 +218,13 @@ it('refreshes initiative lenses after source edits and primary-key-only deletes'
   vi.useFakeTimers();
   try {
     const qc = new QueryClient();
-    qc.setQueryData(['initiativeRisk', 'initiative-a'], { openTotal: 3 });
+    qc.setQueryData(['portfolioRisk', 'initiative-a'], { openTotal: 3 });
     qc.setQueryData(['initiative-measures', ['initiative-a']], []);
     qc.setQueryData(['strategy-intent-bundle', 'initiative-a'], {});
     applyWorkspaceDelta(qc, ctx, delta('element_assignees', 'DELETE', {}, { id: 'seat-a' }));
     applyWorkspaceDelta(qc, ctx, delta('intents', 'UPDATE', { id: 'measure-a', actual_value: 25 }));
     await vi.advanceTimersByTimeAsync(200);
-    expect(qc.getQueryState(['initiativeRisk', 'initiative-a'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(['portfolioRisk', 'initiative-a'])?.isInvalidated).toBe(true);
     expect(qc.getQueryState(['initiative-measures', ['initiative-a']])?.isInvalidated).toBe(true);
     expect(qc.getQueryState(['strategy-intent-bundle', 'initiative-a'])?.isInvalidated).toBe(true);
     qc.clear();
