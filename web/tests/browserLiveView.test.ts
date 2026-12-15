@@ -26,7 +26,7 @@ describe('browser live view', () => {
   it('is moving video only while watching', () => {
     const runner = read('sdk/node/runner/clayware-runner.mjs');
     expect(runner).toContain('Page.startScreencast');
-    expect(runner).toContain('now - lastFrameAt < 125');
+    expect(runner).toContain('now - lastFrameAt < LIVE_FRAME_EVERY_MS');
     expect(runner).toContain('only while the owner is watching');
     const hook2 = read('web/src/hooks/browserLiveViewData.ts');
     expect(hook2).toContain('watch_browser_live');
@@ -56,6 +56,26 @@ describe('browser live view', () => {
     // A frame fits one broadcast on both ends.
     expect(runner).toContain('const LIVE_FRAME_MAX_CHARS = 240_000');
     expect(relay).toContain('const LIVE_FRAME_MAX_CHARS = 240_000');
+  });
+
+  it('never hammers a small database: backoff, caches and slow polls', () => {
+    const runner = read('sdk/node/runner/clayware-runner.mjs');
+    const relay = read('supabase/functions/asset-relay/index.ts');
+    const hook = read('web/src/hooks/browserLiveViewData.ts');
+    // 4fps, and a failed frame or state check pauses all live traffic
+    // with exponential backoff instead of retrying at frame rate.
+    expect(runner).toContain('const LIVE_FRAME_EVERY_MS = 250');
+    expect(runner).toContain('noteLiveFailure(); /* a failed frame pauses the stream');
+    expect(runner).toContain('Math.min(liveBackoffMs * 2, 30000)');
+    expect(runner).toContain('const LIVE_STATE_IDLE_MS = 5000');
+    expect(runner).not.toContain('syncScreencast(); }, 1000)');
+    // The relay answers who the runner is from memory, and its idle long
+    // poll reads the tables every two seconds, not every 800ms.
+    expect(relay).toContain('const RESOLVE_CACHE_MS = 30_000');
+    expect(relay).toContain('const CALL_POLL_MS = 2000');
+    expect(relay).toContain('const CONTROL_POLL_MS = 500');
+    expect(hook).toContain('const SESSION_EVERY_MS = 6000');
+    expect(read('supabase/functions/clay/engine/execute.ts')).not.toContain('setTimeout(r, 700)');
   });
 
   it('shows the frame and controls on the run', () => {

@@ -528,9 +528,26 @@ let capturing = false;
 // A frame travels as one Realtime broadcast (256 KB at most), so it is kept
 // under this many base64 characters; the relay drops a larger one.
 const LIVE_FRAME_MAX_CHARS = 240_000;
+// Load, not looks, sets these numbers. Every frame is one Edge invocation
+// plus one Realtime broadcast, and the database behind them is small:
+// 4fps still moves, at half the cost of 8. The watch state is asked every
+// few seconds, never every second, and any live failure (a 546 resource
+// limit, a 504, a dropped connection) pauses all live traffic with
+// exponential backoff instead of hammering a struggling server at frame
+// rate — the work itself keeps going, only the picture waits.
+const LIVE_FRAME_EVERY_MS = 250;
+const LIVE_STATE_IDLE_MS = 5000;
+const LIVE_STATE_WATCHING_MS = 2000;
+let liveBackoffMs = 0;
+let livePausedUntil = 0;
+function noteLiveFailure() {
+  liveBackoffMs = liveBackoffMs ? Math.min(liveBackoffMs * 2, 30000) : 2000;
+  livePausedUntil = Date.now() + liveBackoffMs;
+}
+function noteLiveSuccess() { liveBackoffMs = 0; livePausedUntil = 0; }
 
 async function sendLiveFrame(callId = liveCallId) {
-  if (!LIVE_VIEW || !assetToken || !page || page.isClosed() || capturing) return;
+  if (!LIVE_VIEW || !assetToken || !page || page.isClosed() || capturing || Date.now() < livePausedUntil) return;
   capturing = true;
   try {
     // A login page never leaves this computer, even with dots for a password.
@@ -547,7 +564,8 @@ async function sendLiveFrame(callId = liveCallId) {
       url: page.url(), title: await page.title().catch(() => ''),
       width: size.width, height: size.height,
     }, assetToken);
-  } catch { /* the work itself never fails because its picture did */ }
+    noteLiveSuccess();
+  } catch { noteLiveFailure(); /* the work itself never fails because its picture did */ }
   finally { capturing = false; }
 }
 
@@ -585,16 +603,19 @@ async function stopScreencast() {
 }
 
 /** Moving video, only while the owner is watching: Chrome screencast,
- *  throttled to 8fps, latest frame only. A login page stops it. */
+ *  throttled to 4fps, latest frame only. A login page stops it. Returns
+ *  how long to wait before asking again. */
 async function syncScreencast() {
-  if (!LIVE_VIEW || !assetToken || !page || page.isClosed()) return stopScreencast();
+  if (Date.now() < livePausedUntil) return livePausedUntil - Date.now();
+  if (!LIVE_VIEW || !assetToken || !page || page.isClosed()) { await stopScreencast(); return LIVE_STATE_IDLE_MS; }
   try {
-    if (await passwordField(page).catch(() => null)) return stopScreencast();
+    if (await passwordField(page).catch(() => null)) { await stopScreencast(); return LIVE_STATE_IDLE_MS; }
     const state = await relay('/live/state', {}, assetToken);
     const liveState = `watching=${!!state.watching} controlled=${!!state.controlled}`;
     if (liveState !== lastLiveState) { lastLiveState = liveState; log(`Live state: ${liveState}.`); }
-    if (!state.watching && !state.controlled) return stopScreencast();
-    if (cdp) return;
+    noteLiveSuccess();
+    if (!state.watching && !state.controlled) { await stopScreencast(); return LIVE_STATE_IDLE_MS; }
+    if (cdp) return LIVE_STATE_WATCHING_MS;
     cdp = await context.newCDPSession(page);
     cdp.on('Page.screencastFrame', async ({ data, sessionId, metadata }) => {
       await cdp?.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
@@ -604,7 +625,7 @@ async function syncScreencast() {
         return;
       }
       const now = Date.now();
-      if (sendingFrame || now - lastFrameAt < 125) return;
+      if (sendingFrame || now - lastFrameAt < LIVE_FRAME_EVERY_MS || now < livePausedUntil) return;
       lastFrameAt = now;
       sendingFrame = true;
       try {
@@ -614,17 +635,21 @@ async function syncScreencast() {
           width: Math.round(metadata?.deviceWidth ?? 1280),
           height: Math.round(metadata?.deviceHeight ?? 900),
         }, assetToken);
-      } catch { /* a dropped frame is replaced by the next one */ }
+        noteLiveSuccess();
+      } catch { noteLiveFailure(); /* a failed frame pauses the stream; it is never retried at frame rate */ }
       finally { sendingFrame = false; }
     });
     await cdp.send('Page.startScreencast', {
       format: 'jpeg', quality: screencastQuality, maxWidth: 1280, maxHeight: 900, everyNthFrame: 1,
     });
     log('Live video started.');
+    return LIVE_STATE_WATCHING_MS;
   } catch (e) {
+    noteLiveFailure();
     const message = String(e?.message ?? e);
     if (message !== lastLiveError) { lastLiveError = message; log(`Live video unavailable: ${message}`); }
     await stopScreencast();
+    return liveBackoffMs;
   }
 }
 
@@ -634,7 +659,10 @@ async function main() {
   let token = await announce();
   assetToken = token;
   log(`Read-only: ${!ALLOW_WRITES}. Live view: ${LIVE_VIEW}. Waiting for work…`);
-  if (LIVE_VIEW) setInterval(() => { void syncScreencast(); }, 1000);
+  if (LIVE_VIEW) {
+    const liveLoop = async () => { setTimeout(liveLoop, await syncScreencast().catch(() => LIVE_STATE_IDLE_MS)); };
+    void liveLoop();
+  }
   let backoff = 1000;
   while (true) {
     try {

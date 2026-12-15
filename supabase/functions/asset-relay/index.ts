@@ -114,12 +114,25 @@ interface ResolvedAsset {
   claimed_at: string | null;
 }
 
+// A live stream asks who the runner is with every frame; that answer is
+// kept per isolate for half a minute, keyed by the token's hash, so a
+// stream costs the database no lookup per frame. A revocation lands
+// within that half minute.
+const RESOLVE_CACHE_MS = 30_000;
+const resolvedAssets = new Map<string, { asset: ResolvedAsset; at: number }>();
+
 async function resolve(db: SupabaseClient, token: string): Promise<ResolvedAsset | null> {
   if (!token.startsWith(TOKEN_PREFIX) || token.length < TOKEN_PREFIX.length + 32) return null;
-  const { data, error } = await db.rpc("resolve_asset_token", { p_hash: await sha256Hex(token) });
+  const hash = await sha256Hex(token);
+  const kept = resolvedAssets.get(hash);
+  if (kept && Date.now() - kept.at < RESOLVE_CACHE_MS) return kept.asset;
+  const { data, error } = await db.rpc("resolve_asset_token", { p_hash: hash });
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
-  return row ? (row as ResolvedAsset) : null;
+  if (!row) { resolvedAssets.delete(hash); return null; }
+  if (resolvedAssets.size > 500) resolvedAssets.clear();
+  resolvedAssets.set(hash, { asset: row as ResolvedAsset, at: Date.now() });
+  return row as ResolvedAsset;
 }
 
 interface HelloBody {
@@ -236,7 +249,11 @@ function parsePair(text: string): { username: string; password: string } | null 
 }
 
 const CALL_WAIT_MS = 20_000;
-const CALL_POLL_MS = 800;
+// The long poll reads two tables each round, for every runner, all day:
+// two seconds idle (a call still starts within two seconds), and faster
+// only while a person is controlling the browser and clicks should land.
+const CALL_POLL_MS = 2000;
+const CONTROL_POLL_MS = 500;
 /** A call nobody picked up for this long is stale: the run has given up on it. */
 const CALL_STALE_MS = 90_000;
 const MAX_RESULT_BYTES = 256 * 1024;
@@ -261,8 +278,8 @@ async function nextCall(db: SupabaseClient, asset: ResolvedAsset): Promise<Respo
           .eq("id", input.id).eq("status", "pending").select("id").maybeSingle();
         if (claimed) return json(200, { call: { id: input.id, tool: "live_input", input: { kind: input.kind, ...(isObject(input.payload) ? input.payload : {}) } } });
       }
-      if (Date.now() + CALL_POLL_MS > until) return json(200, { call: null, status: asset.status, controlled: true });
-      await new Promise((r) => setTimeout(r, CALL_POLL_MS));
+      if (Date.now() + CONTROL_POLL_MS > until) return json(200, { call: null, status: asset.status, controlled: true });
+      await new Promise((r) => setTimeout(r, CONTROL_POLL_MS));
       continue;
     }
     const { data: pending } = await db.from("asset_calls").select("id, tool, input, created_at")
