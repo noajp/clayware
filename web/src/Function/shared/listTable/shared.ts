@@ -46,6 +46,9 @@ export interface PortfolioListRow {
   icon: string | null;
   color: string | null;
   depth: number;
+  /** The Portfolios it sits inside, outermost first: shown before its name
+   *  when the row stands on its own (a flat list), so the nesting still reads. */
+  path?: string[];
   /** Share of the Elements under it marked done, 0–100. */
   progress: number;
   lead: Worker | null;

@@ -149,8 +149,10 @@ function useVisionScope(visionId: string | null) {
  *  `flat`, side by side in the order given), then Lead, Progress and the
  *  Space's Portfolio fields. The name is renamed with a click on its words;
  *  the rest of a row opens the Portfolio. */
-function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed, flat, colStorageKey }: {
+function PortfolioTable({ portfolios, all, allObjects, onOpenPortfolio, onRenamed, flat, colStorageKey }: {
   portfolios: PortfolioWithObjects[];
+  /** Every Portfolio of the Vision, filtered out or not: whom a row sits inside. */
+  all: readonly PortfolioWithObjects[];
   allObjects: readonly ClaywareObjectWithChildren[];
   onOpenPortfolio: (id: string) => void;
   onRenamed?: () => void | Promise<void>;
@@ -163,6 +165,20 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed, fl
   // The Space's Portfolio fields, as columns the Fields menu adds and shows.
   const fields = useRecordFields('portfolio', { colStorageKey });
   const sections = useMemo<ListSection[]>(() => {
+    // Whom each sits inside, outermost first (by its first holder, as the tree places it).
+    const byId = new Map(all.map((p) => [p.id, p]));
+    const pathOf = (p: PortfolioWithObjects): string[] => {
+      const out: string[] = [];
+      const seen = new Set([p.id]);
+      let next = p.parentIds.find((id) => byId.has(id));
+      while (next && !seen.has(next)) {
+        seen.add(next);
+        const parent = byId.get(next)!;
+        out.unshift(parent.name);
+        next = parent.parentIds.find((id) => byId.has(id));
+      }
+      return out;
+    };
     const nodes: PortfolioNode<PortfolioWithObjects>[] = flat
       ? portfolios.map((p) => ({ portfolio: p, depth: 0, key: p.id, children: [] }))
       : buildPortfolioTree(portfolios).flatMap(function walk(n): PortfolioNode<PortfolioWithObjects>[] { return [n, ...n.children.flatMap(walk)]; });
@@ -170,14 +186,14 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed, fl
       const ids = new Set(p.objectIds);
       const lead = (p.created_by ? byUser.get(p.created_by) : undefined) ?? null;
       return {
-        id: p.id, key, name: p.name, icon: p.icon ?? null, color: p.color ?? null, depth,
+        id: p.id, key, name: p.name, icon: p.icon ?? null, color: p.color ?? null, depth, path: pathOf(p),
         progress: completionOf(allObjects.filter((o) => ids.has(o.id)).flatMap((o) => o.elements ?? [])).pct,
         lead, leadName: lead?.name ?? null, activity_space_id: p.activity_space_id ?? null,
         created_at: p.created_at, updated_at: p.updated_at,
       };
     });
     return [{ id: 'portfolios', name: '', objects: [], portfolios: rows }];
-  }, [portfolios, allObjects, byUser, flat]);
+  }, [portfolios, all, allObjects, byUser, flat]);
   const rename = async (id: string, name: string) => {
     try { await updatePortfolio(id, { name }); }
     catch (e) { void appDialog.alert(formatError(e)); }
@@ -218,7 +234,7 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
           description="A Portfolio is a way to reach a Vision."
           cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('portfolio-list', { visionId: vision.id, portfolioCreate: true }) : undefined} />
       ) : undefined}>
-      <PortfolioTable portfolios={shown} allObjects={allObjects} flat={flat} colStorageKey="activity-portfolios"
+      <PortfolioTable portfolios={shown} all={portfolios} allObjects={allObjects} flat={flat} colStorageKey="activity-portfolios"
         onOpenPortfolio={(id) => onOpen('portfolio', { portfolioId: id, visionId: vision?.id ?? null })}
         onRenamed={() => refetchPortfolios?.()} />
     </ListTabView>

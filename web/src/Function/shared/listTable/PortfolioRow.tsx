@@ -8,6 +8,7 @@ import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { CELL_TRIGGER_BASE, CustomColumnCell } from '@/Function/property/CustomColumnCell';
 import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { ChevronRight } from '@/ui/icons';
 import type { DataColumn } from './useListColumns';
 import { LEAD_CELL, LEAD_CELL_HOVER, ROW_END_HOVER, ROW_ROUND_BASE, type PortfolioListRow } from './shared';
 import { SectionNameInput } from './SectionParts';
@@ -63,14 +64,20 @@ export const PortfolioRow = memo(function PortfolioRow({
           {renaming && onRename ? (
             <SectionNameInput initial={row.name} placeholder={t('Portfolio name')} className="w-full text-[13px]"
               onDone={(name) => { setRenaming(false); if (name && name !== row.name) void onRename(row.id, name); }} />
-          ) : (
+          ) : (<>
+            {row.depth === 0 && row.path && row.path.length > 0 && (
+              <span className="mr-1.5 flex min-w-0 max-w-[50%] shrink items-center gap-1 text-[13px] text-muted-foreground" title={row.path.join(' › ')}>
+                <span className="truncate">{row.path.join(' › ')}</span>
+                <ChevronRight size={12} className="shrink-0 opacity-60" />
+              </span>
+            )}
             <span className={`list-row-title text-[13px] font-medium text-foreground truncate min-w-0 ${onRename ? 'cursor-text' : ''}`}
               onClick={onRename ? (e) => {
                 if (e.shiftKey || e.metaKey || e.ctrlKey) return;
                 e.stopPropagation();
                 setRenaming(true);
               } : undefined}>{row.name}</span>
-          )}
+          </>)}
           <span className="flex-1" />
         </div>
       </td>
