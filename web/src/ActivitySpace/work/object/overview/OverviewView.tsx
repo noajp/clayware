@@ -5,20 +5,15 @@ import { formatError } from '@/Function/shared/formatError';
 
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import type { ElementWithDetails, ClaywareObjectWithChildren } from '@/hooks/useSupabase';
 import { toggleReaction, updateObject, useWorkers } from '@/hooks/useSupabase';
 import { useObjectReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
-import { Plus } from '@/ui/icons';
-import { PageActionRow } from '@/Function/shared/PageActionRow';
-import { LinkedNoteEmbed } from '@/ActivitySpace/work/artifacts/notebook/LinkedNoteEmbed';
-import { MilestoneList } from '@/Function/widget/widgets/MilestonesWidget';
 import { ObjectCommentsPanel } from '../ObjectCommentsPanel';
 import { ObjectIcon } from '@/Frame/icons';
-import { DetailPage, PageHead, PageSection, SectionButton } from '@/Function/shared/PageHead';
-import { ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
-import { onAddMilestone } from './addMilestone';
+import { PageHead } from '@/Function/shared/PageHead';
+import { OverviewTabView } from '@/ActivitySpace/work/shared/OverviewTabView';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import {
@@ -94,13 +89,6 @@ export function OverviewView({
     }
   };
   const { data: workers } = useWorkers();
-  const [addingMilestone, setAddingMilestone] = useState(false);
-  // "+ Add" → Milestone in the page's header: open the composer and bring the section into view.
-  const milestonesRef = useRef<HTMLDivElement>(null);
-  useEffect(() => onAddMilestone(object.id, () => {
-    setAddingMilestone(true);
-    milestonesRef.current?.scrollIntoView({ block: 'nearest' });
-  }), [object.id]);
   const milestoneIds = useMemo(() => [object.id], [object.id]);
   const milestoneNames = useMemo(() => new Map([[object.id, object.name]]), [object.id, object.name]);
 
@@ -125,35 +113,19 @@ export function OverviewView({
   return (
     <div className="h-full overflow-y-auto bg-card">
       <WidgetSurface board={board} host={host} zones={SURFACE_ZONES}>
-        <DetailPage rail={<WidgetZone zone="rail" />} railHidden={!railOpen} head={
-              <PageHead key={object.id}
-                icon={<ItemIconButton value={look} onChange={changeLook} defaultIcon={<ObjectIcon size={22} />} />}
-                title={object.name} description={object.description ?? ''} canEdit
-                titleLabel={t('Object name')} titlePlaceholder={t('Object name')}
-                descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Object…')}
-                onSaveTitle={handleTitleSave} onSaveDescription={handleDescriptionSave} />
-        } actions={
-              <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
-                filesOf={null} />
-        }>
-          {/* Read as a Portfolio's page is: the pinned Note, what is related,
-              the milestones, then the discussion. */}
-          {object.note_id && <LinkedNoteEmbed noteId={object.note_id} onUnlink={() => void linkNote(null)} />}
-          <ArtifactsSection subject={{ kind: 'object', id: object.id }} canAdd />
-
-              <div ref={milestonesRef}>
-              <PageSection title={t('Milestones')} action={
-                <SectionButton label={t('Add milestone')} onClick={() => setAddingMilestone(true)}><Plus size={14} /></SectionButton>
-              }>
-                <MilestoneList ids={milestoneIds} names={milestoneNames} objectId={object.id} editable
-                  adding={addingMilestone} onAddingChange={setAddingMilestone} elements={elements} />
-              </PageSection>
-              </div>
-
-              <PageSection title={t('Updates')}>
-                <ObjectCommentsPanel objectId={object.id} objectName={object.name} workers={workers} />
-              </PageSection>
-        </DetailPage>
+        <OverviewTabView rail={<WidgetZone zone="rail" />} railHidden={!railOpen} head={
+          <PageHead key={object.id}
+            icon={<ItemIconButton value={look} onChange={changeLook} defaultIcon={<ObjectIcon size={22} />} />}
+            title={object.name} description={object.description ?? ''} canEdit
+            titleLabel={t('Object name')} titlePlaceholder={t('Object name')}
+            descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Object…')}
+            onSaveTitle={handleTitleSave} onSaveDescription={handleDescriptionSave} />
+        }
+          reactions={{ list: reactions, userId, onReact: (e) => void reactWith(e) }}
+          related={{ subject: { kind: 'object', id: object.id }, canAdd: true }}
+          note={object.note_id ? { id: object.note_id, onUnlink: () => void linkNote(null) } : null}
+          milestones={{ ids: milestoneIds, names: milestoneNames, objectId: object.id, elements }}
+          updates={<ObjectCommentsPanel objectId={object.id} objectName={object.name} workers={workers} />} />
       </WidgetSurface>
     </div>
   );

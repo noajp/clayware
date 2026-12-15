@@ -37,13 +37,13 @@ import type { NavigationState } from '@/types/navigation';
 // shown, under the keys it has always had.
 const ACTIVE_TAB_PREFIX = 'domain:objectActiveTabType:';
 const VISIBLE_TABS_PREFIX = 'domain:objectVisibleTabs:';
-const DEFAULT_TABS: ObjectTabType[] = ['overview', 'elements'];
+const DEFAULT_TABS: ObjectTabType[] = ['overview', 'elements', 'timeline'];
 const TAB_TITLE: Record<ObjectTabType, string> = {
-  summary: 'Dashboard', elements: 'List', overview: 'Overview',
+  summary: 'Dashboard', elements: 'List', overview: 'Overview', timeline: 'Timeline',
   workers: 'Member', resource: 'Team', note: 'Note',
 };
 // An Object's people are not a tab: they open from its ⋯ menu.
-const ALL_TABS: ObjectTabType[] = ['overview', 'elements'];
+const ALL_TABS: ObjectTabType[] = ['overview', 'elements', 'timeline'];
 // Tabs that show its Elements through the Elements tab's Filter / Display.
 const FILTERED_TABS: ObjectTabType[] = ['elements'];
 // Elements are added on these, never on Overview or Member.
@@ -57,7 +57,15 @@ function loadVisibleTabs(key: string, fallback: ObjectTabType[]): ObjectTabType[
     const valid = Array.isArray(parsed)
       ? parsed.filter((t): t is ObjectTabType => ALL_TABS.includes(t))
       : [];
-    return valid.length > 0 ? Array.from(new Set(valid)) : fallback;
+    if (valid.length === 0) return fallback;
+    // Timeline came after the tabs were first kept: a list kept before it
+    // (no mark) gains it once; closed after that, it stays closed.
+    const seen = window.localStorage.getItem(`${key}:timeline`) !== null;
+    if (!seen) {
+      window.localStorage.setItem(`${key}:timeline`, '1');
+      if (!valid.includes('timeline')) valid.push('timeline');
+    }
+    return Array.from(new Set(valid));
   } catch {
     return fallback;
   }

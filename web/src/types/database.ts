@@ -695,6 +695,7 @@ export type ObjectTabType =
   | 'summary'
   | 'elements'
   | 'overview'
+  | 'timeline'
   | 'workers'
   | 'resource'
   | 'note'
