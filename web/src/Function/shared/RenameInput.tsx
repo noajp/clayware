@@ -19,7 +19,8 @@ export function RenameInput({
       autoFocus
       defaultValue={initial}
       onClick={(e) => e.stopPropagation()}
-      onFocus={(e) => e.currentTarget.select()}
+      // Select it all with the caret at the start, so a long name shows from its first word.
+      onFocus={(e) => { const el = e.currentTarget; el.setSelectionRange(0, el.value.length, 'backward'); el.scrollLeft = 0; }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
           e.preventDefault();
