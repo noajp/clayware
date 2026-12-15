@@ -275,6 +275,7 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
  *  Portfolio it was opened from while that still holds it, else the first
  *  that does. Empty when no Portfolio holds it. */
 function useObjectPath(objectId: string, openedFromId: string | null, open: (view: string, nav?: Partial<NavigationState>) => void) {
+  const { t } = useI18n();
   const { data: portfolios } = usePortfoliosInSpace();
   const { data: visions } = useVisions();
   return useMemo(() => {
@@ -283,7 +284,9 @@ function useObjectPath(objectId: string, openedFromId: string | null, open: (vie
     const vision = visions.find((v) => v.id === portfolio.vision_id);
     return [
       ...(vision ? [{ id: vision.id, label: vision.name, onClick: () => open('vision', { visionId: vision.id, portfolioId: null }) }] : []),
+      // Its Vision's All Portfolios, then the Portfolio holding it.
+      { id: 'portfolio-list', label: t('Portfolio'), onClick: () => open('portfolio-list', { visionId: portfolio.vision_id }) },
       { id: portfolio.id, label: portfolio.name, onClick: () => open('portfolio', { portfolioId: portfolio.id, visionId: portfolio.vision_id }) },
     ];
-  }, [objectId, openedFromId, portfolios, visions, open]);
+  }, [objectId, openedFromId, portfolios, visions, open, t]);
 }

@@ -11,6 +11,8 @@ import { OBJECT_DRAG_PREFIX, DROP_LINE_CLASS, DROP_LINE_SQUARE, dropLineVar, ROW
 import { ObjectCell } from './cells';
 import { SectionNameInput } from './SectionParts';
 import { useI18n } from '@/Function/i18n/I18nProvider';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/ui/context-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // Object row — sortable + selectable, mirrors ElementRow at the structural
 // level. The checkbox affordance, hover/selected bg, and sticky-left
@@ -37,12 +39,15 @@ interface ObjectRowProps {
   onCustomColumnValueChange?: (columnId: string, objectId: string, value: Json) => void | Promise<void>;
   /** The row's place among all the list's rows, when only some are drawn. */
   ariaRowIndex?: number;
+  /** The host's own items for the row's right-click menu (Remove from
+   *  Portfolio), after Open and Rename. None, no menu. */
+  menu?: React.ReactNode;
 }
 
 export const ObjectRow = memo(function ObjectRow({
   obj, isSelected, hasSelectionRef, visibleColumns, hasTrailingCol,
   elementTypes, canRowSelect, onAddType, onRemoveType, dropEdge, selPrev, selNext, onSelectObject, onRowSelect,
-  onObjectUpdate, objectWorkers, onCustomColumnValueChange, ariaRowIndex,
+  onObjectUpdate, objectWorkers, onCustomColumnValueChange, ariaRowIndex, menu,
 }: ObjectRowProps) {
   const { t } = useI18n();
   // The name is renamed where it stands, as an Element's title is: a click
@@ -65,7 +70,7 @@ export const ObjectRow = memo(function ObjectRow({
     opacity: isDragging ? 0.4 : undefined,
     ['--drop-line' as string]: dropLineVar(dropEdge),
   };
-  return (
+  const row = (
     <tr
       ref={setNodeRef}
       data-row
@@ -153,5 +158,17 @@ export const ObjectRow = memo(function ObjectRow({
         <td className="table-cell w-8 px-1 py-2" />
       )}
     </tr>
+  );
+  if (!menu) return row;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onSelect={() => onSelectObject(obj.id)}><MenuIcon name="right" />{t('Open')}</ContextMenuItem>
+        {onObjectUpdate && <ContextMenuItem onSelect={() => setTimeout(() => setRenaming(true), 0)}><MenuIcon name="rename" />{t('Rename')}</ContextMenuItem>}
+        <ContextMenuSeparator />
+        {menu}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 });

@@ -2,14 +2,18 @@
 import { Button } from '@/ui/button';
 
 import { useCallback, useMemo } from 'react';
-import { Calendar, Contrast, Gauge, User as UserIcon } from '@/ui/icons';
+import { Calendar, Contrast, Gauge, Plus, User as UserIcon } from '@/ui/icons';
+import { linkObjectToPortfolio, unlinkObjectFromPortfolio } from '@/hooks/portfolioData';
+import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
+import { appDialog } from '@/Function/shared/appDialogStore';
+import { formatError } from '@/Function/shared/formatError';
 import {
   updateObject,
   usePortfolios,
   useWorkerById,
   useAssignableWorkers,
 } from '@/hooks/useSupabase';
-import type { Worker } from '@/types/database';
+import type { PortfolioWithObjects, Worker } from '@/types/database';
 import { ElementTypeIcon } from '@/Frame/icons';
 import { RecordFieldRows } from '@/Function/property/RecordFieldRows';
 import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
@@ -118,28 +122,13 @@ export function ObjectPropertiesWidget({ host }: { host: WidgetHost }) {
   return (
     <>
       {/* Portfolio — which Portfolio(s) this Object is grouped under (it can
-          belong to more than one). A gap, not a line, separates it from the
-          Object's own fields below, since it reads more like provenance than
-          an editable property. */}
-      {owningPortfolios.length > 0 && (
-        <>
-          {owningPortfolios.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => { host.onNavigate?.({ portfolioId: s.id }); host.onViewChange?.('portfolio'); }}
-              className="w-full text-left"
-            >
-              <RailRow
-                icon={<NavPortfolioIcon size={14} />}
-                name={t('Portfolio')}
-                label={s.name}
-              />
-            </button>
-          ))}
-          <div aria-hidden className="h-2" />
-        </>
-      )}
+          belong to more than one): each opens, or lets the Object go; "+"
+          picks them. A gap, not a line, separates it from the Object's own
+          fields below. */}
+      <PortfolioMembershipRow objectId={object.id} spaceId={object.activity_space_id ?? null} holding={owningPortfolios}
+        candidates={allPortfolios} onOpen={(id) => { host.onNavigate?.({ portfolioId: id }); host.onViewChange?.('portfolio'); }}
+        onChanged={() => onRefresh?.()} />
+      <div aria-hidden className="h-2" />
 
       {/* The stage it stands in, and the Space's own status within it. */}
       <WorkStatusPicker scope="work" rows={statusRows} stage={object.work_stage} statusId={object.work_status_id} progress={stats.progress}
@@ -378,5 +367,70 @@ function LeadPickerRow({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The Portfolios holding the Object, each a chip that opens it or takes
+ *  the Object out of it, and "+" to tick the Portfolios of its Space it
+ *  belongs to. */
+function PortfolioMembershipRow({ objectId, spaceId, holding, candidates, onOpen, onChanged }: {
+  objectId: string;
+  spaceId: string | null;
+  holding: readonly PortfolioWithObjects[];
+  candidates: readonly PortfolioWithObjects[];
+  onOpen: (portfolioId: string) => void;
+  onChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const held = new Set(holding.map((p) => p.id));
+  // The Space's Portfolios, by name: the ones it can be put in.
+  const offered = candidates.filter((p) => !spaceId || p.activity_space_id === spaceId || held.has(p.id))
+    .slice().sort((a, b) => a.name.localeCompare(b.name));
+  const change = async (portfolioId: string, want: boolean) => {
+    try {
+      await (want ? linkObjectToPortfolio : unlinkObjectFromPortfolio)(portfolioId, objectId);
+      onChanged();
+    } catch (e) {
+      void appDialog.alert(formatError(e));
+    }
+  };
+  const chip = 'inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--border-default)] px-2 py-0.5 text-[12.5px] text-foreground transition-colors hover:bg-[var(--surface-strong)] data-[state=open]:bg-[var(--surface-strong)]';
+  return (
+    <RailRow icon={<NavPortfolioIcon size={14} />} name={t('Portfolio')} label={
+      <span className="flex flex-wrap items-center gap-1 whitespace-normal py-0.5">
+        {holding.map((p) => (
+          <DropdownMenu key={p.id}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className={chip} title={p.name}>
+                <ItemIcon icon={p.icon} color={p.color} size={13} fallback={<NavPortfolioIcon size={13} />} />
+                <span className="truncate">{p.name}</span>
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem onSelect={() => onOpen(p.id)}><MenuIcon name="right" />{t('Open Portfolio')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void change(p.id, false)}><MenuIcon name="moveOut" />{t('Remove from Portfolio')}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label={t('Change Portfolios')} title={t('Change Portfolios')}
+              className={holding.length ? 'inline-flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground data-[state=open]:bg-[var(--surface-strong)]'
+                : 'text-[13px] text-muted-foreground transition-colors hover:text-foreground'}>
+              {holding.length ? <Plus size={13} /> : t('Add to Portfolio')}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+            {offered.map((p) => (
+              <DropdownMenuItem key={p.id} onSelect={(e) => { e.preventDefault(); void change(p.id, !held.has(p.id)); }}>
+                <ItemIcon icon={p.icon} color={p.color} size={14} fallback={<NavPortfolioIcon size={14} />} />
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                {held.has(p.id) && <MenuCheck />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </span>
+    } />
   );
 }
