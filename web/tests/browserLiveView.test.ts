@@ -58,6 +58,22 @@ describe('browser live view', () => {
     expect(relay).toContain('const LIVE_FRAME_MAX_CHARS = 240_000');
   });
 
+  it('asks the relay one question at a time, less often when nobody watches or it fails', () => {
+    const runner = read('sdk/node/runner/clayware-runner.mjs');
+    // No timer that asks again before the last answer came back.
+    expect(runner).not.toMatch(/setInterval\([^)]*syncScreencast/);
+    expect(runner).toContain('const outcome = await syncScreencast();');
+    // The cadence itself, taken from the runner as it is.
+    const start = runner.indexOf('const LIVE_WATCHING_MS');
+    const end = runner.indexOf('/** One question to the relay at a time');
+    const nextLiveCheck = new Function(`${runner.slice(start, end)}; return nextLiveCheck;`)() as
+      (outcome: 'watching' | 'idle' | 'failed', failures: number) => number;
+    expect(nextLiveCheck('watching', 0)).toBe(1000);
+    expect(nextLiveCheck('idle', 0)).toBe(3000);
+    expect([1, 2, 3, 4].map((n) => nextLiveCheck('failed', n))).toEqual([3000, 6000, 12000, 24000]);
+    expect(nextLiveCheck('failed', 10)).toBe(60000);
+  });
+
   it('shows the frame and controls on the run', () => {
     expect(read('web/src/ActivitySpace/work/element/agent/AgentRunPanel.tsx')).toContain('<BrowserLiveView runId={run.id} />');
     const ui = read('web/src/Function/shared/BrowserLiveView.tsx');
