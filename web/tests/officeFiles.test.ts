@@ -141,9 +141,19 @@ describe('buildDocument (createDocument)', () => {
     const xl = files.buildDocument({ name: 'a.xlsx', sheets: [{ name: 'S', columns: ['x'], rows: [[1]] }] });
     expect('error' in xl ? xl.error : xl.text).toContain('x\n1');
   });
+  it('makes a Japanese PDF with extractable UCS2 text and pages', () => {
+    const pdf = files.buildDocument({ name: '報告.pdf', title: '週次報告', markdown: '# 要点\n完了は5件です。\n\n- 次の仕事' });
+    if ('error' in pdf) throw new Error(pdf.error);
+    const raw = new TextDecoder().decode(pdf.bytes);
+    expect(pdf.mime).toBe('application/pdf');
+    expect(raw.startsWith('%PDF-1.4')).toBe(true);
+    expect(raw).toContain('/HeiseiKakuGo-W5');
+    expect(raw).toContain('90316b215831544a'); // 週次報告 in UTF-16BE
+    expect(raw.trimEnd().endsWith('%%EOF')).toBe(true);
+  });
   it('refuses a missing body, an unknown extension and a slide without a title', () => {
     expect(files.buildDocument({ name: 'a.docx' })).toHaveProperty('error');
-    expect(files.buildDocument({ name: 'a.pdf', markdown: 'x' })).toHaveProperty('error');
+    expect(files.buildDocument({ name: 'a.rtf', markdown: 'x' })).toHaveProperty('error');
     expect(files.buildDocument({ name: 'a.pptx', slides: [{ bullets: ['x'] }] })).toHaveProperty('error');
   });
 });
