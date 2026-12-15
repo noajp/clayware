@@ -94,6 +94,10 @@ const SHARED_MESSAGES: Record<string, Row> = {
   'Remove from Portfolio': ['Portfolio から外す', 'Portfolio에서 빼기', 'Retirer du Portfolio', 'Quitar del Portfolio'],
   'Change Portfolios': ['Portfolio を選ぶ', 'Portfolio 선택', 'Choisir les Portfolios', 'Elegir los Portfolios'],
   'Add to Portfolio': ['Portfolio に入れる', 'Portfolio에 넣기', 'Ajouter à un Portfolio', 'Añadir a un Portfolio'],
+  // Clay's composer.
+  'Add files and more': ['ファイルなどを追加', '파일 등 추가', 'Ajouter des fichiers et plus', 'Añadir archivos y más'],
+  'Scroll to the latest': ['最新へ', '최신으로', 'Aller au plus récent', 'Ir a lo más reciente'],
+  'Clay is working': ['Clay が作業中', 'Clay 작업 중', 'Clay travaille', 'Clay está trabajando'],
   'Due — by week': ['期限 — 週ごと', '마감일 — 주별', 'Échéance — par semaine', 'Fecha límite — por semana'],
   'Due — by month': ['期限 — 月ごと', '마감일 — 월별', 'Échéance — par mois', 'Fecha límite — por mes'],
   'No status': ['ステータスなし', '상태 없음', 'Aucun statut', 'Sin estado'],

@@ -6,6 +6,7 @@ import { Button } from '@/ui/button';
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowUp,
   Calendar,
   Clock,
@@ -14,7 +15,7 @@ import {
   ListChecks,
   Maximize2,
   Minimize2,
-  Paperclip,
+  Plus,
   RotateCcw,
   Square,
   X,
@@ -35,9 +36,13 @@ import { usePortfoliosInSpace } from '@/hooks/portfolioData';
 import { CopilotMessageView, AttachmentChips } from './CopilotMessages';
 import { ChatPlan } from './ChatPlan';
 import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
-import { ClaywareFilePicker } from './ClaywareFilePicker';
+import { ClaywareFileList } from './ClaywareFilePicker';
 import { CopilotFolderPicker } from './CopilotFolderPicker';
-import { useCopilotConversation } from './CopilotProvider';
+import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
+import { MENU_ROW } from '@/Function/shared/menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
+import { useClayWork, useCopilotConversation } from './CopilotProvider';
+import { ClayMark } from '@/ui/icons/ClayMark';
 import { CredentialChatHint } from '@/AIP/connectors/CredentialChatHint';
 import { getActiveSpaceId, useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { useIsSpaceOwner } from '@/AIP/connectors/data';
@@ -46,6 +51,9 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useSpacePlan } from '@/hooks/spacePlanData';
 import { planHasClay } from '@/Function/space/spacePlan';
 import { openPlanSettings } from '@/Function/settings/settingsNav';
+
+/** The model and effort under the page's composer: quiet words that open a list. */
+const META_SELECT = 'h-6 rounded-md bg-transparent px-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50';
 
 const SlidesAssistant = dynamic(() => import('@/ActivitySpace/work/artifacts/slides/SlidesAssistant').then((m) => m.SlidesAssistant), { ssr: false });
 
@@ -151,6 +159,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [plusOpen, setPlusOpen] = useState<null | 'menu' | 'files'>(null);
   const {
     messages,
     streaming,
@@ -218,11 +227,30 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onOpenChange, floating, page]);
 
-  // Auto-scroll to bottom on new content while streaming.
+  // New content keeps the conversation at its end while the reader is there;
+  // scrolled up to read, it stays put, and the round button over the
+  // composer brings them back down.
+  const [atEnd, setAtEnd] = useState(true);
+  const atEndRef = useRef(true);
+  const readEnd = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const end = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    atEndRef.current = end;
+    setAtEnd(end);
+  };
+  const toEnd = (smooth: boolean) => {
+    const el = listRef.current;
+    if (!el) return;
+    atEndRef.current = true;
+    setAtEnd(true);
+    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  };
   useEffect(() => {
-    if (!listRef.current) return;
+    if (!listRef.current || !atEndRef.current) return;
     listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, streaming, shown]);
+  const clayWork = useClayWork();
 
   // Auto-focus the input when the panel opens, and when another conversation is picked.
   useEffect(() => {
@@ -359,6 +387,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     const text = input.trim();
     if ((!text && files.length === 0) || stopping || noClay) return;
     if (streaming && !text) return;
+    // What is sent is read at the end of the conversation.
+    atEndRef.current = true;
+    setAtEnd(true);
     setInput('');
     setTrigger(null);
     const attachments = streaming ? [] : files;
@@ -443,21 +474,70 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const canSend = !noClay && !stopping && (input.trim().length > 0 || files.length > 0);
   const starters = page ? QUICK_STARTERS : QUICK_STARTERS.slice(0, 3);
 
+  // The page composer's "+": a file from this computer, or one kept in
+  // Clayware — the list opening in the same pop-over.
+  const plusMenu = (
+    <Popover open={plusOpen !== null} onOpenChange={(o) => setPlusOpen(o ? 'menu' : null)}>
+      <input ref={fileInputRef} type="file" accept={ATTACH_ACCEPT} multiple hidden
+        onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />
+      <PopoverTrigger asChild>
+        <button type="button" disabled={streaming} aria-label={t('Add files and more')} title={t('Add files and more')}
+          className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50 data-[state=open]:bg-[var(--surface-strong)]">
+          <Plus size={18} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" side="top" className={plusOpen === 'files' ? 'w-80 p-1.5' : 'w-64 p-1'}>
+        {plusOpen === 'files' ? (
+          <ClaywareFileList onPick={(f) => { setFileError(null); setFiles((prev) => [...prev, f]); setPlusOpen(null); }} />
+        ) : (
+          <>
+            <button type="button" className={MENU_ROW} onClick={() => { setPlusOpen(null); fileInputRef.current?.click(); }}>
+              <MenuIcon name="upload" />{t('Upload from this computer')}
+            </button>
+            <button type="button" className={MENU_ROW} disabled={files.length >= MAX_FILES} onClick={() => setPlusOpen('files')}>
+              <MenuIcon name="document" />{t('Add a file from Clayware')}
+            </button>
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+  // Send — or, while a turn runs, Stop (and Send queues what is typed).
+  const sendOrStop = (
+    <div className="flex shrink-0 items-center gap-1">
+      {streaming || stopping ? (
+        <>
+          {streaming && !stopping && input.trim().length > 0 && (
+            <button type="submit" title={t('Queue message')} aria-label={t('Queue message')}
+              className="flex size-9 items-center justify-center rounded-full bg-[var(--accent-default)] text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]">
+              <ArrowUp size={17} />
+            </button>
+          )}
+          <button type="button" onClick={cancel} disabled={stopping}
+            title={stopping ? t('Stopping…') : t('Stop')} aria-label={stopping ? t('Stopping…') : t('Stop')}
+            className="flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-[var(--surface-strong)] disabled:opacity-50">
+            <Square size={14} className="fill-current" />
+          </button>
+        </>
+      ) : (
+        <button type="submit" disabled={!canSend} title={t('Send (Enter)')} aria-label={t('Send')}
+          className={`flex size-9 items-center justify-center rounded-full transition-colors ${
+            canSend ? 'bg-[var(--accent-default)] text-primary-foreground hover:bg-[var(--accent-hover)]' : 'bg-[var(--surface-strong)] text-muted-foreground/70 cursor-not-allowed'
+          }`}>
+          <ArrowUp size={17} />
+        </button>
+      )}
+    </div>
+  );
+
   const composerForm = (
     <form
       onSubmit={(e) => { e.preventDefault(); submit(); }}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); } }}
-      className={`flex flex-col ${page ? 'rounded-[22px] bg-[var(--surface-muted)] p-1.5 dark:bg-[var(--surface-rail)]' : ''} ${column}`}
+      className={`flex flex-col ${column}`}
     >
-      {/* The page's composer says which folder the conversation is kept in;
-          the Main chat is in none. */}
-      {page && !isMainChat && (
-        <div className="flex min-w-0 items-center px-0.5 pb-1.5">
-          <CopilotFolderPicker />
-        </div>
-      )}
       {/* G13 / CUX-04: Queued follow-up messages above the composer while a turn runs (up to 5). */}
       {queuedMessages.length > 0 && (
         <div className="mb-1.5 flex flex-col gap-1">
@@ -510,11 +590,11 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           ))}
         </div>
       )}
-      <div className={`flex flex-col border transition-colors ${page ? 'rounded-[17px]' : 'rounded-[12px]'} ${
+      <div className={`flex flex-col border transition-colors ${page ? 'rounded-[18px]' : 'rounded-[12px]'} ${
         dragging
           ? 'border-[var(--accent-default)] bg-[var(--accent-subtle)]'
           : page
-            ? 'border-[var(--border-subtle)] bg-card'
+            ? 'border-[var(--border-default)] bg-[var(--surface-muted)] dark:bg-[var(--surface-rail)]'
             : 'border-[var(--border-default)] bg-[var(--surface-muted)]/65 focus-within:bg-[var(--surface-raised)] dark:bg-[var(--surface-rail)] dark:focus-within:bg-[var(--surface-rail)]'
       }`}>
       {(files.length > 0 || refs.length > 0) && (
@@ -538,6 +618,10 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           ))}
         </div>
       )}
+      {/* The page's composer is one row: "+" to attach, the text, then Send —
+          or Stop while a turn runs. */}
+      <div className={page ? 'flex items-end gap-1 px-2 py-2' : 'contents'}>
+      {page && plusMenu}
       <textarea
         ref={inputRef}
         value={input}
@@ -597,10 +681,12 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         }
         aria-label={t('Message AI')}
         className={`max-h-48 w-full resize-none overflow-hidden bg-transparent leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
-          page ? 'min-h-[52px] px-4 pb-1.5 pt-3.5 text-[14px]' : 'min-h-[34px] px-2.5 py-2 text-[12.5px]'
+          page ? 'min-h-[40px] flex-1 px-1.5 py-[9px] text-[14px]' : 'min-h-[34px] px-2.5 py-2 text-[12.5px]'
         }`}
         style={{ fontWeight: 'var(--font-weight-normal)' }}
       />
+      {page && sendOrStop}
+      </div>
       {/* The pop-up's composer is the text alone: Enter sends, a file comes in by
           paste or drop, and the model is the one last chosen on the Agent screen.
           While a turn runs it offers Stop (Esc does the same). */}
@@ -613,95 +699,25 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           </Button>
         </div>
       )}
-      {page && (
-      <div className={`flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1`}>
-        <div className="flex items-center gap-0.5">
-          <input ref={fileInputRef} type="file" accept={ATTACH_ACCEPT} multiple hidden
-            onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />
-          <Button size="icon-xs" type="button" variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={streaming}
-            title={t('Attach a file (PDF, image, Office, CSV, text)')} aria-label={t('Attach a file (PDF, image, Office, CSV, text)')}
-            className="rounded-full text-muted-foreground hover:text-foreground">
-            <Paperclip size={14} />
-          </Button>
-          <ClaywareFilePicker disabled={streaming || files.length >= MAX_FILES} onPick={(f) => { setFileError(null); setFiles((prev) => [...prev, f]); }} />
-          {/* CUX-10: Model & effort selectors */}
-          <select
-            aria-label={t('Model')}
-            value={chatSettings.model}
-            disabled={streaming}
-            onChange={(e) => updateModel(e.target.value as ChatModelId)}
-            className="h-6 rounded-md bg-transparent px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50"
-          >
-            {CHAT_MODEL_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>{opt.label}</option>
-            ))}
-          </select>
-          <select
-            aria-label={t('Effort')}
-            value={chatSettings.effort}
-            disabled={streaming}
-            onChange={(e) => updateEffort(e.target.value as ChatEffortLevel)}
-            className="h-6 rounded-md bg-transparent px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50"
-          >
-            {CHAT_EFFORT_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>{opt.label}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex items-center gap-2">
-          {page && !streaming && input.trim().length > 0 && (
-            <span className="hidden items-center gap-1 text-[11px] text-muted-foreground/70 sm:inline-flex">
-              <kbd className="kbd-key">↵</kbd>
-              <span>{t('Send')}</span>
-            </span>
-          )}
-          {streaming || stopping ? (
-            <>
-              {streaming && !stopping && input.trim().length > 0 && (
-                <button
-                  type="submit"
-                  title={t('Queue message')}
-                  aria-label={t('Queue message')}
-                  className={`flex ${page ? 'size-8' : 'size-7'} items-center justify-center rounded-full bg-[var(--accent-default)] text-primary-foreground transition-colors hover:bg-[var(--accent-hover)]`}
-                >
-                  <ArrowUp size={page ? 16 : 15} />
-                </button>
-              )}
-              <Button
-                size="xs"
-                type="button"
-                onClick={cancel}
-                disabled={stopping}
-                title={stopping ? t('Stopping…') : t('Stop')}
-                aria-label={stopping ? t('Stopping…') : t('Stop')}
-                variant="secondary"
-                shape="tab"
-                className="px-2.5"
-              >
-                <Square size={12} />
-                <span>{stopping ? t('Stopping…') : t('Stop')}</span>
-              </Button>
-            </>
-          ) : (
-            <button
-              type="submit"
-              disabled={!canSend}
-              title={t('Send (Enter)')}
-              aria-label={t('Send')}
-              className={`flex ${page ? 'size-8' : 'size-7'} items-center justify-center rounded-full transition-colors ${
-                canSend
-                  ? 'bg-[var(--accent-default)] text-primary-foreground hover:bg-[var(--accent-hover)]'
-                  : 'bg-[var(--surface-strong)] text-muted-foreground/70 cursor-not-allowed'
-              }`}
-            >
-              <ArrowUp size={page ? 16 : 15} />
-            </button>
-          )}
-        </div>
-      </div>
-      )}
       {fileError && <span role="alert" className="truncate px-4 pb-2.5 text-[12px] text-[var(--status-danger)]" title={fileError}>{fileError}</span>}
       </div>
+      {/* Under it: the folder the conversation is kept in (the Main chat is
+          in none), and the model and how hard it thinks. */}
+      {page && (
+        <div className="flex min-w-0 items-center justify-between gap-2 px-1.5 pt-1.5">
+          <div className="min-w-0">{!isMainChat && <CopilotFolderPicker />}</div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <select aria-label={t('Model')} value={chatSettings.model} disabled={streaming}
+              onChange={(e) => updateModel(e.target.value as ChatModelId)} className={META_SELECT}>
+              {CHAT_MODEL_OPTIONS.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
+            </select>
+            <select aria-label={t('Effort')} value={chatSettings.effort} disabled={streaming}
+              onChange={(e) => updateEffort(e.target.value as ChatEffortLevel)} className={META_SELECT}>
+              {CHAT_EFFORT_OPTIONS.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
+            </select>
+          </div>
+        </div>
+      )}
     </form>
   );
 
@@ -803,6 +819,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
           <div
             ref={listRef}
+            onScroll={readEnd}
             className={`${GLIDE} min-h-0 overflow-y-auto ${page ? 'px-8 text-[13.5px] leading-[1.65]' : 'px-3 text-[12.5px] leading-[1.6]'}`}
             style={{ flexGrow: isEmpty ? 0 : 1, flexBasis: 0 }}
           >
@@ -846,7 +863,24 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             )}
           </div>
 
-          <div className={`flex-none ${page ? 'bg-gradient-to-t from-card via-card to-transparent px-8 pb-5 pt-3' : 'px-2.5 pb-2.5 pt-2'}`}>
+          <div className={`relative flex-none ${page ? 'bg-gradient-to-t from-card via-card to-transparent px-8 pb-5 pt-3' : 'px-2.5 pb-2.5 pt-2'}`}>
+            {/* Over the composer, in the middle: back to the end of the
+                conversation when scrolled up, else Clay at work. */}
+            {!isEmpty && (!atEnd || clayWork.working) && (
+              <div className={`pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 ${page ? '-top-8' : '-top-7'}`}>
+                {!atEnd ? (
+                  <button type="button" onClick={() => toEnd(true)} aria-label={t('Scroll to the latest')} title={t('Scroll to the latest')}
+                    className={`pointer-events-auto flex ${page ? 'size-10' : 'size-8'} items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--surface-raised)] text-foreground shadow-md transition-colors hover:bg-[var(--surface-strong)]`}>
+                    <ArrowDown size={page ? 18 : 15} />
+                  </button>
+                ) : (
+                  <span role="status" aria-label={t('Clay is working')}
+                    className={`flex ${page ? 'size-10' : 'size-8'} items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--surface-raised)] text-foreground shadow-md`}>
+                    <ClayMark size={page ? 18 : 15} working cells={clayWork.cells} />
+                  </span>
+                )}
+              </div>
+            )}
             <div className={column}>
               {livePlan && livePlan.length > 0 && <ChatPlan steps={livePlan} pinned />}
               <CredentialChatHint requestIds={credentialRequestIds} />
