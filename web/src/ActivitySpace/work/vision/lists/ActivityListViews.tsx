@@ -179,14 +179,28 @@ function PortfolioTable({ portfolios, all, allObjects, onOpenPortfolio, onRename
       }
       return out;
     };
-    const nodes: PortfolioNode<PortfolioWithObjects>[] = flat
-      ? portfolios.map((p) => ({ portfolio: p, depth: 0, key: p.id, children: [] }))
-      : buildPortfolioTree(portfolios).flatMap(function walk(n): PortfolioNode<PortfolioWithObjects>[] { return [n, ...n.children.flatMap(walk)]; });
-    const rows: PortfolioListRow[] = nodes.map(({ portfolio: p, depth, key }) => {
+    // In the tree, each row learns which levels' guide lines run on past it
+    // (a level runs on while rows remain at it) and whether any sit inside it.
+    type Placed = { node: PortfolioNode<PortfolioWithObjects>; guides?: boolean[] };
+    const placed: Placed[] = [];
+    if (flat) for (const p of portfolios) placed.push({ node: { portfolio: p, depth: 0, key: p.id, children: [] } });
+    else {
+      const walk = (list: PortfolioNode<PortfolioWithObjects>[], above: boolean[]) => list.forEach((n, i) => {
+        const runsOn = i < list.length - 1;
+        placed.push({ node: n, guides: n.depth > 0 ? [...above, runsOn] : [] });
+        walk(n.children, n.depth > 0 ? [...above, runsOn] : []);
+      });
+      walk(buildPortfolioTree(portfolios), []);
+    }
+    const rows: PortfolioListRow[] = placed.map(({ node: { portfolio: p, depth, key, children }, guides }) => {
       const ids = new Set(p.objectIds);
       const lead = (p.created_by ? byUser.get(p.created_by) : undefined) ?? null;
       return {
-        id: p.id, key, name: p.name, icon: p.icon ?? null, color: p.color ?? null, depth, path: pathOf(p),
+        id: p.id, key, name: p.name, icon: p.icon ?? null, color: p.color ?? null, depth,
+        // Standing on its own (side by side, or its holder filtered out),
+        // whom it sits inside is said before its name; in the tree the lines say it.
+        path: pathOf(p), guides, hasChildren: !flat && children.length > 0,
+        description: p.description,
         progress: completionOf(allObjects.filter((o) => ids.has(o.id)).flatMap((o) => o.elements ?? [])).pct,
         lead, leadName: lead?.name ?? null, activity_space_id: p.activity_space_id ?? null,
         created_at: p.created_at, updated_at: p.updated_at,
@@ -216,7 +230,7 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
   const { t } = useI18n();
   const { vision, portfolios, allObjects, refetchPortfolios, loading } = useVisionScope(visionId);
   const { data: workers } = useWorkers();
-  const [controls, setControls] = useListState('activity-portfolios', PORTFOLIO_LIST_STATE);
+  const [controls, setControls] = useListState('all-portfolios', PORTFOLIO_LIST_STATE);
   const userOf = useMemo(() => new Map(workers.filter((w) => w.user_id).map((w) => [w.id, w.user_id as string])), [workers]);
   const { filter, display } = controls;
   // Side by side at first; grouped by Portfolio, each stands under the one that holds it.
