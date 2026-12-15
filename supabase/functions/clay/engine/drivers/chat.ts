@@ -85,7 +85,7 @@ import {
   startElementRuns, supportsMidConversationSystem, type DelegatedRunNotice, type DelegationDeps,
 } from "../../../_shared/delegationTools.ts";
 import {
-  EXPLORE_MODEL, EXPLORE_SLICE_RESERVE_MS, EXPLORE_SYSTEM_PROMPT, EXPLORE_TOOL, runExploreSubLoop,
+  EXPLORE_MODEL, EXPLORE_SLICE_RESERVE_MS, EXPLORE_TOOL, exploreSystemPrompt, hasPageReading, runExploreSubLoop,
 } from "../../../_shared/subLoop.ts";
 import { MAX_PDF_BASE64, requestContent } from "../../../_shared/attachments.ts";
 import {
@@ -337,6 +337,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         run: async (question, scope) => {
           const client = new Anthropic({ apiKey: a.anthropicKey! });
           await bound("action", `調査: ${question.slice(0, 120)}`, scope ?? null);
+          // The web tools filter with code in a container: a turn resumed
+          // after pause_turn goes back to the same one.
+          let exploreContainer: string | null = null;
           return await runExploreSubLoop({
             question,
             scope,
@@ -348,11 +351,15 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
                 model: EXPLORE_MODEL,
                 max_tokens: 16000,
                 output_config: { effort: "low" },
-                system: [{ type: "text", text: EXPLORE_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+                system: [{ type: "text", text: exploreSystemPrompt(hasPageReading(toolParams)), cache_control: { type: "ephemeral" } }],
                 tools: toolParams,
                 messages: msgs,
+                ...(exploreContainer ? { container: exploreContainer } : {}),
               // deno-lint-ignore no-explicit-any
               } as any, { signal: AbortSignal.timeout(Math.max(10_000, deadline - Date.now())) });
+              // deno-lint-ignore no-explicit-any
+              const container = (res as any).container?.id;
+              if (typeof container === "string" && container) exploreContainer = container;
               // deno-lint-ignore no-explicit-any
               return { content: res.content as any, stop_reason: res.stop_reason, usage: res.usage, meta: { model: EXPLORE_MODEL, stopReason: res.stop_reason ?? null } };
             },
