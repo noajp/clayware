@@ -36,7 +36,7 @@ const rpc = (fn: string, args: Record<string, unknown>) =>
 
 /** How often the session row is read again: it changes when the page or the
  *  control does, not with every frame. */
-const SESSION_EVERY_MS = 3000;
+const SESSION_EVERY_MS = 6000;
 /** The watch lease is ten seconds; renewing it this often keeps it open. */
 const WATCH_EVERY_MS = 5000;
 

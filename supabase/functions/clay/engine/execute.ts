@@ -1225,7 +1225,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     // platform's wall clock, which the slice deadline leaves room under).
     const until = Date.now() + 45_000;
     while (Date.now() < until) {
-      await new Promise((r) => setTimeout(r, 700));
+      await new Promise((r) => setTimeout(r, 1500));
       const { data: c } = await admin.from("asset_calls").select("status, result, error").eq("id", id).maybeSingle();
       if (c?.status === "done") {
         // A screenshot is for this one model turn, not a record:
@@ -3076,7 +3076,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     };
     const until = Date.now() + 55_000;
     while (Date.now() < until) {
-      await new Promise((r) => setTimeout(r, 700));
+      await new Promise((r) => setTimeout(r, 1500));
       const { data: c } = await admin.from("asset_calls").select("status, result, error").eq("id", queued.id).maybeSingle();
       if (c?.status === "done") {
         const r = (c.result ?? {}) as { exit_code?: unknown; stdout?: unknown; stderr?: unknown };

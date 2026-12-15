@@ -528,9 +528,22 @@ let capturing = false;
 // A frame travels as one Realtime broadcast (256 KB at most), so it is kept
 // under this many base64 characters; the relay drops a larger one.
 const LIVE_FRAME_MAX_CHARS = 240_000;
+// Load, not looks, sets the frame rate: every frame is one Edge invocation
+// plus one Realtime broadcast, and the database behind them is small.
+// 4fps still moves, at half the cost of 8. A failed frame (a 546 resource
+// limit, a 504) pauses frames with exponential backoff instead of
+// hammering a struggling server at frame rate; the work keeps going.
+const LIVE_FRAME_EVERY_MS = 250;
+let liveBackoffMs = 0;
+let livePausedUntil = 0;
+function noteLiveFailure() {
+  liveBackoffMs = liveBackoffMs ? Math.min(liveBackoffMs * 2, 30000) : 2000;
+  livePausedUntil = Date.now() + liveBackoffMs;
+}
+function noteLiveSuccess() { liveBackoffMs = 0; livePausedUntil = 0; }
 
 async function sendLiveFrame(callId = liveCallId) {
-  if (!LIVE_VIEW || !assetToken || !page || page.isClosed() || capturing) return;
+  if (!LIVE_VIEW || !assetToken || !page || page.isClosed() || capturing || Date.now() < livePausedUntil) return;
   capturing = true;
   try {
     // A login page never leaves this computer, even with dots for a password.
@@ -547,7 +560,8 @@ async function sendLiveFrame(callId = liveCallId) {
       url: page.url(), title: await page.title().catch(() => ''),
       width: size.width, height: size.height,
     }, assetToken);
-  } catch { /* the work itself never fails because its picture did */ }
+    noteLiveSuccess();
+  } catch { noteLiveFailure(); /* the work itself never fails because its picture did */ }
   finally { capturing = false; }
 }
 
@@ -585,7 +599,7 @@ async function stopScreencast() {
 }
 
 /** Moving video, only while the owner is watching: Chrome screencast,
- *  throttled to 8fps, latest frame only. A login page stops it. Says
+ *  throttled to 4fps, latest frame only. A login page stops it. Says
  *  whether the owner is watching, or that asking failed. */
 async function syncScreencast() {
   if (!LIVE_VIEW || !assetToken || !page || page.isClosed()) { await stopScreencast(); return 'idle'; }
@@ -605,7 +619,7 @@ async function syncScreencast() {
         return;
       }
       const now = Date.now();
-      if (sendingFrame || now - lastFrameAt < 125) return;
+      if (sendingFrame || now - lastFrameAt < LIVE_FRAME_EVERY_MS || now < livePausedUntil) return;
       lastFrameAt = now;
       sendingFrame = true;
       try {
@@ -615,7 +629,8 @@ async function syncScreencast() {
           width: Math.round(metadata?.deviceWidth ?? 1280),
           height: Math.round(metadata?.deviceHeight ?? 900),
         }, assetToken);
-      } catch { /* a dropped frame is replaced by the next one */ }
+        noteLiveSuccess();
+      } catch { noteLiveFailure(); /* a failed frame pauses the stream; it is never retried at frame rate */ }
       finally { sendingFrame = false; }
     });
     await cdp.send('Page.startScreencast', {
@@ -631,12 +646,12 @@ async function syncScreencast() {
   }
 }
 
-// How long the live view waits before it asks the relay again: a second
-// while the owner watches, a few seconds otherwise, and twice as long after
+// How long the live view waits before it asks the relay again: two seconds
+// while the owner watches, five otherwise, and twice as long after
 // each failure in a row (up to a minute), so a relay or database in trouble
 // is not asked once a second on top of it.
-const LIVE_WATCHING_MS = 1000;
-const LIVE_IDLE_MS = 3000;
+const LIVE_WATCHING_MS = 2000;
+const LIVE_IDLE_MS = 5000;
 const LIVE_BACKOFF_MAX_MS = 60000;
 
 function nextLiveCheck(outcome, failures) {
