@@ -101,10 +101,10 @@ export const OBJECT_LIST_STATE: ListControlsState = {
   display: { groupBy: 'none', orderBy: 'title', orderDir: 'asc' },
 };
 
-/** A Portfolio list's start: side by side, in their own order. */
+/** A Portfolio list's start: as their tree, each under the one holding it. */
 export const PORTFOLIO_LIST_STATE: ListControlsState = {
   filter: DEFAULT_FILTER,
-  display: { groupBy: 'none', orderBy: 'manual', orderDir: 'asc' },
+  display: { groupBy: 'portfolio', orderBy: 'manual', orderDir: 'asc' },
 };
 
 export const labelForStatus = (s: ElementStatus): string => STATUS[s]?.label;

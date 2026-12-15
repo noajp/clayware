@@ -327,7 +327,7 @@ export function ListTable({
       ...s,
       objects: sortElements(s.objects ?? [], cols.sort, customColumns),
       // Sorted by a column, Portfolios stand side by side, not as their tree.
-      portfolios: cols.sort && s.portfolios ? sortElements(s.portfolios.map((p) => ({ ...p, depth: 0 })), cols.sort, customColumns) : s.portfolios,
+      portfolios: cols.sort && s.portfolios ? sortElements(s.portfolios.map((p) => ({ ...p, depth: 0, guides: undefined, hasChildren: false })), cols.sort, customColumns) : s.portfolios,
       elements: sortElements(
         withCommentActivity(s.elements ?? [], elementActivity).map((e) => (e.objects ? e : { ...e, objects: homesByElement.get(e.id) ?? [] })),
         cols.sort, customColumns),

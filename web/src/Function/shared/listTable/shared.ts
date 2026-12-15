@@ -49,6 +49,14 @@ export interface PortfolioListRow {
   /** The Portfolios it sits inside, outermost first: shown before its name
    *  when the row stands on its own (a flat list), so the nesting still reads. */
   path?: string[];
+  /** Under its name, quieter. */
+  description?: string | null;
+  /** In the tree: for each level from the top down to its own, whether the
+   *  guide line at that level runs on below this row (more rows follow at
+   *  that level). Its own level's line always comes down to it. */
+  guides?: boolean[];
+  /** In the tree, Portfolios sit inside it: a line runs down from its mark. */
+  hasChildren?: boolean;
   /** Share of the Elements under it marked done, 0–100. */
   progress: number;
   lead: Worker | null;
