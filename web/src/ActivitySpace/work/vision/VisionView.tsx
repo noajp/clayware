@@ -2,7 +2,6 @@
 
 import { ActionsButton } from '@/Function/shared/ActionMenus';
 import { useVisionActions } from './visionActions';
-import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { toggleReaction, useVisionReactions } from '@/hooks/commentData';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { NavPortfolioModeIcon } from '@/Frame/sidebar/NavIcons';
@@ -11,9 +10,11 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { IslandHeader } from '@/Function/shared/MainIsland';
-import { DetailPage, PageHead } from '@/Function/shared/PageHead';
+import { PageHead } from '@/Function/shared/PageHead';
+import { ViewTabs } from '@/Function/shared/ViewTabs';
+import { OverviewTabView } from '@/ActivitySpace/work/shared/OverviewTabView';
 import { AddMenu } from '@/Function/shared/AddMenu';
-import { addRelatedItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { addRelatedItems } from '@/ActivitySpace/work/shared/ArtifactsSection';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
 import { EmptyState } from '@/Function/shared/EmptyState';
@@ -21,6 +22,9 @@ import { updateVision, useMyVisionRoles, useVisions } from '@/hooks/visionData';
 
 /** A Vision's own page: its name and what it aims for, and its Artifacts.
  *  Its Portfolios are listed under its name in the sidebar. */
+/** A Vision's page is its Overview, under the same strip of views every page has. */
+const OVERVIEW_TABS = [{ id: 'overview', label: 'Overview' }] as const;
+
 export function VisionView({ visionId }: {
   /** null = the Space's first Vision. */
   visionId: string | null;
@@ -66,18 +70,17 @@ export function VisionView({ visionId }: {
         menu={<ActionsButton items={actions} label={t('Vision actions')} />}
         follow={{ kind: 'vision', id: vision.id }}
         actions={canWork ? <AddMenu items={addRelatedItems({ kind: 'vision', id: vision.id }, t)} /> : undefined} />
+      <ViewTabs tabs={OVERVIEW_TABS} active="overview" onSelect={() => {}} label={vision.name} />
       <div className="flex-1 overflow-auto">
-        <DetailPage head={
+        <OverviewTabView head={
           <PageHead key={vision.id} icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavPortfolioModeIcon size={22} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
             titleLabel={t('Vision name')} titlePlaceholder={t('Vision name')}
             descriptionLabel={t('Description')} descriptionPlaceholder={t('Describe this Vision…')}
             onSaveTitle={(name) => { if (name.trim() && name !== vision.name) void save({ name: name.trim() }); }}
             onSaveDescription={(description) => void save({ description: description || null })} />
-        } actions={
-          <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)} filesOf={null} />
-        }>
-          <ArtifactsSection subject={{ kind: 'vision', id: vision.id }} canAdd={canWork} />
-        </DetailPage>
+        }
+          reactions={{ list: reactions, userId, onReact: (e) => void reactWith(e) }}
+          related={{ subject: { kind: 'vision', id: vision.id }, canAdd: canWork }} />
       </div>
     </div>
   );

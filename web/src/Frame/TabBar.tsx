@@ -5,7 +5,7 @@ import { SortableContext, useSortable, horizontalListSortingStrategy, sortableKe
 import { CSS } from '@dnd-kit/utilities';
 import { VIEW_TAB_REST, VIEW_TAB_SIZE } from '@/Function/shared/ViewTabs';
 import { constrainTabDrag } from './tabDrag';
-import { Plus, List, Users, BarChart3, ClipboardList, FileText } from '@/ui/icons';
+import { Plus, List, Users, BarChart3, ClipboardList, FileText, GanttChart } from '@/ui/icons';
 import { Button, ButtonAppearanceProvider } from '@/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/ui/context-menu';
@@ -48,6 +48,7 @@ const OBJECT_TAB_META: Record<ObjectTabType, TabMeta> = {
   summary:     { title: 'Dashboard',  Icon: BarChart3 },
   elements:    { title: 'List',       Icon: List },
   overview:    { title: 'Overview',   Icon: ClipboardList },
+  timeline:    { title: 'Timeline',   Icon: GanttChart },
   workers:     { title: 'Member',     Icon: Users },
   resource:    { title: 'Team',       Icon: Users },
   note:        { title: 'Note',       Icon: FileText },
@@ -59,7 +60,7 @@ const OBJECT_TAB_META: Record<ObjectTabType, TabMeta> = {
 // (open NotePicker → persist note_id → render embed) isn't wired here yet —
 // the type stays in the union for the Element detail's Note link.
 const CREATE_TAB_ORDER: ObjectTabType[] = [
-  'overview', 'elements',
+  'overview', 'elements', 'timeline',
 ];
 
 export function TabBar({ tabs, activeTabId, onTabSelect, onTabClose, onTabCreate, rightSlot, createOptions, createTitle, onTabReorder, canCloseTab }: TabBarProps) {

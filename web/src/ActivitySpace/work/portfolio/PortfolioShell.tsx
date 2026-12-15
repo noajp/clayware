@@ -7,13 +7,11 @@ import { useVisions } from '@/hooks/visionData';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from '@/ui/icons';
-import { LinkedNoteEmbed } from '@/ActivitySpace/work/artifacts/notebook/LinkedNoteEmbed';
 import { EmbedHostContext } from '@/Function/notebook/editor/embedBlocks';
-import { ObjectsGantt, usePortfolioEmbeds } from './PortfolioEmbeds';
+import { usePortfolioEmbeds } from './PortfolioEmbeds';
 import { UnplacedFrameLines } from './PortfolioFrameLine';
-import { PageActionRow } from '@/Function/shared/PageActionRow';
 import { NavPortfolioIcon } from '@/Frame/sidebar/NavIcons';
-import { DetailPage, PageHead, PageSection } from '@/Function/shared/PageHead';
+import { PageHead, PageSection } from '@/Function/shared/PageHead';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { PortfolioActionsButton } from './PortfolioMenu';
@@ -64,11 +62,11 @@ import {
   type WidgetHost,
   type Zone,
 } from '@/Function/widget';
-import { addRelatedItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { addRelatedItems } from '@/ActivitySpace/work/shared/ArtifactsSection';
 import { ObjectListControls, ObjectTable, useListState, useObjectBands, type PortfolioBand } from '@/ActivitySpace/work/vision/lists/ActivityListViews';
 import { OBJECT_LIST_STATE, type ListControlsState } from '@/Function/shared/listControls';
-import { MilestoneList } from '@/Function/widget/widgets/MilestonesWidget';
-import { useObjectMilestones } from '@/hooks/milestoneData';
+import { OverviewTabView } from '@/ActivitySpace/work/shared/OverviewTabView';
+import { TimelineTabView } from '@/ActivitySpace/work/shared/TimelineTabView';
 
 /** A Portfolio's List starts banded by Portfolio: its own Objects, then each Portfolio inside it. */
 const PORTFOLIO_OBJECTS_STATE: ListControlsState = { ...OBJECT_LIST_STATE, display: { ...OBJECT_LIST_STATE.display, groupBy: 'portfolio', orderBy: 'manual' } };
@@ -585,9 +583,8 @@ function PortfolioDetailView({
   const listObjects = [...new Map(listGroups.flatMap((g) => g.objects).map((o) => [o.id, o])).values()];
   const portfolioBands: PortfolioBand[] = listGroups.map((g) => ({ id: g.id, name: g.name, icon: g.icon, objectIds: new Set(g.objects.map((o) => o.id)) }));
   const listed = useObjectBands(listObjects, listControls, portfolioBands);
-  // The Overview's Milestones: those of the Objects under it, read here (an Object adds its own).
+  // The Overview's Milestones: those of the Objects under it.
   const milestoneObjectIds = listObjects.map((o) => o.id);
-  const { data: milestonesUnder } = useObjectMilestones(milestoneObjectIds);
   const milestoneObjectNames = new Map(listObjects.map((o) => [o.id, o.name]));
 
   return (
@@ -711,13 +708,11 @@ function PortfolioDetailView({
           // on the Board — as bars over time, their dependencies drawn
           // between them; the timeline fills the tab, opens by week so each
           // bar is long enough to read, and scrolls inside.
-          <div className="flex h-full flex-col">
-            <ObjectsGantt objects={boardObjects} onChanged={embedChanged} onOpenObject={onOpenObject} fill zoom="week" />
-          </div>
+          <TimelineTabView of="objects" objects={boardObjects} onChanged={embedChanged} onOpenObject={onOpenObject} />
         ) : (
         <PortfolioBoard surface="campaign" defaults={PORTFOLIO_BOARD} subjectId={portfolio.id} host={host} zones={BOARD_ZONES}>
         {/* The island: the Portfolio's properties, and whatever else was placed beside it. */}
-        <DetailPage rail={<WidgetZone zone="rail" />} railHidden={!railOpen} head={<>
+        <OverviewTabView rail={<WidgetZone zone="rail" />} railHidden={!railOpen} head={<>
           <EmbedHostContext.Provider value={embeds}>
             <PageHead key={portfolio.id}
               icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavPortfolioIcon size={22} />} />}
@@ -731,13 +726,13 @@ function PortfolioDetailView({
           </EmbedHostContext.Provider>
           {/* The frame's lines the description does not place stand after it. */}
           <UnplacedFrameLines description={liveDescription} />
-        </>} actions={
-          <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)}
-            filesOf={null} />
-        }>
-          {portfolio.note_id && <LinkedNoteEmbed noteId={portfolio.note_id} onUnlink={canEdit ? () => void linkNote(null) : undefined} />}
-
-
+        </>}
+          reactions={{ list: reactions, userId, onReact: (e) => void reactWith(e) }}
+          related={{ subject: { kind: 'strategy', id: portfolio.id }, canAdd: canEdit }}
+          note={portfolio.note_id ? { id: portfolio.note_id, onUnlink: canEdit ? () => void linkNote(null) : undefined } : null}
+          // The milestones of the Objects under it (an Object adds its own).
+          milestones={{ ids: milestoneObjectIds, names: milestoneObjectNames, elements: listObjects.flatMap((o) => o.elements ?? []) }}
+          updates={<PortfolioCommentsPanel portfolioId={portfolio.id} portfolioName={portfolio.name} portfolioOwnerId={portfolio.created_by} workers={workers} />}>
           {/* Talking it through is called up, not a tab: it opens here when
               asked for, and hands its breakdown to the work below. */}
           {talking && (
@@ -752,32 +747,11 @@ function PortfolioDetailView({
             </PageSection>
             </div>
           )}
-
-          {/* The document, read top to bottom as an Object's is: what is
-              related, the milestones, what the work produced, then the
-              discussion. Its Portfolios and Objects have tabs of their own;
-              the work as it runs is on the Board. */}
-              <ArtifactsSection subject={{ kind: 'strategy', id: portfolio.id }} canAdd={canEdit} />
-              {milestonesUnder.length > 0 && (
-                <PageSection title={t('Milestones')}>
-                  <MilestoneList ids={milestoneObjectIds} names={milestoneObjectNames} objectId={null} editable={false}
-                    adding={false} onAddingChange={() => {}} elements={listObjects.flatMap((o) => o.elements ?? [])} />
-                </PageSection>
-              )}
-              {/* What the work under these Objects has shipped as code, read
-                  against this Portfolio's intent. */}
-              <PortfolioCodeChanges objects={allObjects.filter((o) => selectedIds.has(o.id))} />
-              <WidgetZone zone="main" columns={1} />
-              {/* The discussion — last, because it grows. */}
-              <PageSection title={t('Updates')}>
-                <PortfolioCommentsPanel
-                  portfolioId={portfolio.id}
-                  portfolioName={portfolio.name}
-                  portfolioOwnerId={portfolio.created_by}
-                  workers={workers}
-                />
-              </PageSection>
-        </DetailPage>
+          {/* What the work under these Objects has shipped as code, read
+              against this Portfolio's intent. */}
+          <PortfolioCodeChanges objects={allObjects.filter((o) => selectedIds.has(o.id))} />
+          <WidgetZone zone="main" columns={1} />
+        </OverviewTabView>
         </PortfolioBoard>
         )}
         </PortfolioIntentProvider>

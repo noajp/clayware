@@ -1,6 +1,7 @@
 'use client';
 
 import { appDialog } from '@/Function/shared/appDialogStore';
+import { TimelineTabView } from '@/ActivitySpace/work/shared/TimelineTabView';
 import { useExplorerData } from '@/Function/shared/ExplorerDataContext';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -60,7 +61,7 @@ import { createQuickAddElements, toQuickAddTemplates } from '@/Function/shared/e
 // list rather than a blank pane (see showElementsTab below). A known type
 // without a branch here ('note') keeps its current rendering.
 const KNOWN_OBJECT_TAB_TYPES: ReadonlySet<string> = new Set([
-  'summary', 'elements', 'overview', 'note',
+  'summary', 'elements', 'overview', 'note', 'timeline',
 ]);
 
 export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverride, hideTabBar, hideActionBar, onElementDetailChange, onViewTypeChange, elementsControls, onViewChange }: {
@@ -597,6 +598,14 @@ export function ObjectDetailView({ object, onNavigate, onRefresh, tabTypeOverrid
               onNavigate={onNavigate}
               onViewChange={onViewChange}
             />
+          </div>
+        )}
+
+        {/* Timeline — the Object's Elements as bars over time, with its milestones. */}
+        {activeTab?.tab_type === 'timeline' && (
+          <div className="flex flex-1 flex-col overflow-hidden bg-card">
+            <TimelineTabView of="elements" object={object} elements={object.elements ?? []}
+              onChanged={() => void onRefresh?.()} onOpenElement={(el) => setDetailElementId(el.id)} />
           </div>
         )}
 
