@@ -652,10 +652,13 @@ button, a, input, select, textarea {
    transition-property is `all` by default, so any non-zero duration turns
    every style change into a transition — a height set by script then shows
    a frame late, and a long list that sizes its unseen rows shakes as it
-   scrolls. Animations keep a hair of time so their end events still fire. */
+   scrolls. Animations keep a hair of time so their end events still fire,
+   and play once: a looping one shortened to a hair lands somewhere new every
+   frame and flickers (the light across "Thinking…", a skeleton's pulse). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
     animation-timing-function: linear !important;
     transition-timing-function: linear !important;
@@ -729,6 +732,9 @@ button, a, input, select, textarea {
   background-clip: text;
   color: transparent;
   animation: shimmer 2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-shimmer { animation: none; background: none; color: var(--text-tertiary); }
 }
 
 /* The AI's chain of steps (ThinkingTrace): a step's icon lands, its words are
