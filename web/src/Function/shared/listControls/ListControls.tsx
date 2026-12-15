@@ -8,7 +8,7 @@ import {
   Plus,
   X,
   Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpNarrowWide,
-  Calendar as CalendarIcon, CalendarRange, CalendarPlus, Contrast, GripVertical, Hash, History, Type as TitleIcon, List as ListIcon, Tag as TagIcon, User as UserIcon,
+  Calendar as CalendarIcon, CalendarRange, FolderLine, CalendarPlus, Contrast, GripVertical, Hash, History, Type as TitleIcon, List as ListIcon, Tag as TagIcon, User as UserIcon,
 } from '@/ui/icons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { ElementTypeIcon } from '@/Frame/icons';
@@ -128,7 +128,22 @@ interface ListControlsProps {
   /** Offer the "Completed Elements" window — on Element lists (buildSections
    *  applies it to List, Board, Calendar and Gantt alike), not Object lists. */
   showClosedWindow?: boolean;
+  /** What the list shows. Objects group by Portfolio, stage, Lead or type;
+   *  Portfolios are a tree and do not group. Both filter by Lead, not Assignee. */
+  entity?: ListEntity;
 }
+
+export type ListEntity = 'element' | 'object' | 'portfolio';
+
+// Made when asked for, not as the module loads: the icons module is not
+// ready yet at that moment on every import path.
+const objectGroupOptions = (): { id: ListGroupBy; label: string; icon: React.ReactNode }[] => [
+  { id: 'none',      label: 'No grouping', icon: <ListIcon size={14} /> },
+  { id: 'portfolio', label: 'Portfolio',   icon: <FolderLine size={14} /> },
+  { id: 'status',    label: 'Status',      icon: <Contrast size={14} /> },
+  { id: 'assignee',  label: 'Lead',        icon: <UserIcon size={14} /> },
+  { id: 'type',      label: 'Type',        icon: <ElementTypeIcon size={14} /> },
+];
 
 const ORDER_OPTIONS: { id: ListOrderBy; label: string; icon: React.ReactNode }[] = [
   { id: 'manual',   label: 'Manual',   icon: <GripVertical size={14} /> },
@@ -198,12 +213,15 @@ export function ListControls({
   hideObjectGrouping,
   sectionGrouping,
   showClosedWindow,
+  entity = 'element',
 }: ListControlsProps) {
   const groupOptions = useMemo(() => {
+    if (entity === 'portfolio') return [];
+    if (entity === 'object') return objectGroupOptions().filter((o) => !hideObjectGrouping || o.id !== 'portfolio');
     const opts = buildGroupOptions(groupNoneLabel);
     if (sectionGrouping) return opts.map((o) => (o.id === 'object' ? { ...o, label: 'Sections', icon: <SectionsIcon size={14} /> } : o));
     return hideObjectGrouping ? opts.filter((o) => o.id !== 'object') : opts;
-  }, [groupNoneLabel, hideObjectGrouping, sectionGrouping]);
+  }, [groupNoneLabel, hideObjectGrouping, sectionGrouping, entity]);
   const [filterOpen, setFilterOpen] = useState(false);
   const [displayOpen, setDisplayOpen] = useState(false);
   const filterActive = hasActiveFilter(state.filter);
@@ -246,6 +264,7 @@ export function ListControls({
             workerOptions={workerOptions}
             objectOptions={objectOptions}
             showOwnerFilter={showOwnerFilter}
+            entity={entity}
           />
         </MenuShell>
       </Popover>
@@ -276,6 +295,7 @@ export function ListControls({
             propertiesCustom={sortColumnsCustom}
             onAddColumn={onAddColumn}
             showClosedWindow={showClosedWindow}
+            entity={entity}
           />
         </MenuShell>
       </Popover>
@@ -293,6 +313,7 @@ function FilterPanel({
   workerOptions,
   objectOptions,
   showOwnerFilter,
+  entity,
 }: {
   filter: ListFilter;
   setFilter: (patch: Partial<ListFilter>) => void;
@@ -301,6 +322,7 @@ function FilterPanel({
   workerOptions?: Worker[];
   objectOptions?: { id: string; name: string }[];
   showOwnerFilter?: boolean;
+  entity: ListEntity;
 }) {
   const { t } = useI18n();
   const [query, setQuery] = useState(filter.query ?? '');
@@ -393,7 +415,7 @@ function FilterPanel({
       )}
 
       {workerOptions && workerOptions.length > 0 && (
-        <Submenu icon="assignee" label="Assignee" count={filter.assigneeWorkerIds?.length ?? 0}>
+        <Submenu icon="assignee" label={entity === 'element' ? 'Assignee' : 'Lead'} count={filter.assigneeWorkerIds?.length ?? 0}>
           {workerOptions.map((w) => {
             const checked = (filter.assigneeWorkerIds ?? []).includes(w.id);
             return (
@@ -432,6 +454,8 @@ function FilterPanel({
         </Submenu>
       )}
 
+      {/* A Portfolio has no due date of its own. */}
+      {entity !== 'portfolio' && (<>
       <div className={MENU_SEPARATOR} />
       <Submenu icon="due" label="Due date" count={filter.dueFrom || filter.dueTo ? 1 : 0}>
       <DueDateFilter
@@ -439,6 +463,7 @@ function FilterPanel({
         onChange={(next) => setFilter({ dueFrom: next.from, dueTo: next.to })}
       />
       </Submenu>
+      </>)}
 
       {showOwnerFilter && (
         <button
@@ -484,6 +509,7 @@ function DisplayPanel({
   propertiesCustom,
   onAddColumn,
   showClosedWindow,
+  entity,
 }: {
   display: ListDisplay;
   setDisplay: (patch: Partial<ListDisplay>) => void;
@@ -494,8 +520,11 @@ function DisplayPanel({
   propertiesCustom?: CustomColumnWithValues[];
   onAddColumn?: () => void;
   showClosedWindow?: boolean;
+  entity: ListEntity;
 }) {
   const { t } = useI18n();
+  // A Portfolio has no due date to order by.
+  const orderOptions = entity === 'portfolio' ? ORDER_OPTIONS.filter((o) => o.id !== 'due') : ORDER_OPTIONS;
   const orderingColumns = useListColumns(propertiesStorageKey, propertiesCustom ?? EMPTY_CUSTOM);
   // If the current grouping isn't an offered option (e.g. 'object' inside a
   // single-Object view where it's hidden), display it as 'No grouping' so the
@@ -508,24 +537,28 @@ function DisplayPanel({
           Linear's Display panel. Ordering carries its direction as the
           arrow button beside the select instead of a row of its own. */}
       <div className="space-y-0.5 px-1 pb-1.5">
-        <LabeledSelect
-          label="Grouping"
-          value={groupByValue}
-          options={groupOptions.map(option => ({ ...option, label: t(option.label) }))}
-          onSelect={(id) => setDisplay({ groupBy: id })}
-        />
+        {groupOptions.length > 0 && (
+          <LabeledSelect
+            label="Grouping"
+            value={groupByValue}
+            options={groupOptions.map(option => ({ ...option, label: t(option.label) }))}
+            onSelect={(id) => setDisplay({ groupBy: id })}
+          />
+        )}
         {propertiesStorageKey ? <OrderingControl storageKey={propertiesStorageKey} customColumns={propertiesCustom ?? EMPTY_CUSTOM} display={display} setDisplay={setDisplay} /> :
           <LabeledSelect label="Ordering" value={display.orderBy}
             leading={display.orderBy !== 'manual' ? <DirectionToggle direction={display.orderDir} onChange={(orderDir) => setDisplay({ orderDir })} /> : undefined}
-            options={ORDER_OPTIONS.map(option => ({ ...option, label: fieldDisplayLabel(t, option) }))} onSelect={(id) => setDisplay({ orderBy: id })} />}
+            options={orderOptions.map(option => ({ ...option, label: fieldDisplayLabel(t, option) }))} onSelect={(id) => setDisplay({ orderBy: id })} />}
         {showClosedWindow && (
           <ClosedWindowSelect value={display.closed ?? 'all'} onSelect={(closed) => setDisplay({ closed })} />
         )}
         {/* A yes-or-no reads as a switch, not a list of two. */}
-        <div className="flex min-h-7 items-center justify-between gap-3 px-1">
-          <span className="truncate text-[12px] text-muted-foreground">{t('Compact rows')}</span>
-          <Switch label={t('Compact rows')} value={display.density === 'compact'} onChange={(on) => setDisplay({ density: on ? 'compact' : 'comfortable' })} />
-        </div>
+        {entity !== 'portfolio' && (
+          <div className="flex min-h-7 items-center justify-between gap-3 px-1">
+            <span className="truncate text-[12px] text-muted-foreground">{t('Compact rows')}</span>
+            <Switch label={t('Compact rows')} value={display.density === 'compact'} onChange={(on) => setDisplay({ density: on ? 'compact' : 'comfortable' })} />
+          </div>
+        )}
       </div>
 
       {/* Which properties show — the same store the list header's "+"

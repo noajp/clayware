@@ -29,6 +29,8 @@ export interface ListFilter {
 export type ListGroupBy =
   | 'none'
   | 'object'
+  /** An Object list's band for each Portfolio holding the Objects. */
+  | 'portfolio'
   | 'status'
   | 'assignee'
   | 'type'
@@ -93,6 +95,18 @@ export const DEFAULT_STATE: ListControlsState = {
   display: DEFAULT_DISPLAY,
 };
 
+/** An Object list's start: flat, by name. */
+export const OBJECT_LIST_STATE: ListControlsState = {
+  filter: DEFAULT_FILTER,
+  display: { groupBy: 'none', orderBy: 'title', orderDir: 'asc' },
+};
+
+/** A Portfolio list's start: the Portfolios as their tree. */
+export const PORTFOLIO_LIST_STATE: ListControlsState = {
+  filter: DEFAULT_FILTER,
+  display: { groupBy: 'none', orderBy: 'manual', orderDir: 'asc' },
+};
+
 export const labelForStatus = (s: ElementStatus): string => STATUS[s]?.label;
 
 // Bumped when the meaning of stored fields changes. v2 reinterprets the old
@@ -102,25 +116,26 @@ export const labelForStatus = (s: ElementStatus): string => STATUS[s]?.label;
 // now-truly-flat 'none' afterward (it persists once saved at the new version).
 const STATE_VERSION = 2;
 
-export function loadState(scope: string): ListControlsState {
-  if (typeof window === 'undefined') return DEFAULT_STATE;
+/** A list's kept Filter / Display; `start` is what it shows before anything is kept. */
+export function loadState(scope: string, start: ListControlsState = DEFAULT_STATE): ListControlsState {
+  if (typeof window === 'undefined') return start;
   try {
     const raw = window.localStorage.getItem(`list-controls:${scope}`);
-    if (!raw) return DEFAULT_STATE;
+    if (!raw) return start;
     const parsed = JSON.parse(raw) as Partial<ListControlsState> & { _v?: number };
-    const display = { ...DEFAULT_DISPLAY, ...(parsed.display ?? {}) };
+    const display = { ...start.display, ...(parsed.display ?? {}) };
     if ((parsed._v ?? 0) < STATE_VERSION && display.groupBy === 'none') {
       display.groupBy = 'object';
     }
     // Priority is gone: a view saved grouped, sorted or filtered by it reads
     // as the default grouping, the manual order and no such filter.
-    if ((display.groupBy as string) === 'priority') display.groupBy = DEFAULT_DISPLAY.groupBy;
+    if ((display.groupBy as string) === 'priority') display.groupBy = start.display.groupBy;
     if ((display.orderBy as string) === 'priority') { display.orderBy = 'manual'; display.orderDir = 'asc'; }
     const { priority: _priority, ...filter } = { ...DEFAULT_FILTER, ...(parsed.filter ?? {}) } as ListFilter & { priority?: unknown };
     void _priority;
     return { filter, display };
   } catch {
-    return DEFAULT_STATE;
+    return start;
   }
 }
 

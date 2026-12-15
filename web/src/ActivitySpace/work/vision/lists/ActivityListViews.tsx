@@ -17,7 +17,14 @@ import { CELL_TRIGGER_BASE, CustomColumnCell } from '@/Function/property/CustomC
 import { Button } from '@/ui/button';
 import { Plus } from '@/ui/icons';
 import { useRecordFields } from '@/Function/property/useRecordFields';
-import { ListControls, loadState, saveState, DEFAULT_STATE, type ListControlsState } from '@/Function/shared/listControls';
+import {
+  ListControls, loadState, saveState, DEFAULT_STATE, OBJECT_LIST_STATE, PORTFOLIO_LIST_STATE,
+  applyObjectFilter, applyPortfolioFilter, bandObjects, orderRows, type ListControlsState,
+} from '@/Function/shared/listControls';
+import { ViewTabs } from '@/Function/shared/ViewTabs';
+import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
+import { STATUS, STATUS_ORDER } from '@/shared/designTokens';
+import type { Worker } from '@/types/database';
 import { NavPortfolioIcon, NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { ObjectIcon } from '@/Function/shared/conceptIcons';
 import { ElementsList } from '@/ActivitySpace/work/element/ElementsList';
@@ -39,6 +46,76 @@ import type { PortfolioWithObjects } from '@/types/database';
 
 /** Opens a screen in this tab, as one step of its history. */
 type Open = (view: string, nav: Partial<NavigationState>) => void;
+
+/** A list's Filter / Display, kept in this browser under `scope`. */
+export function useListState(scope: string, start: ListControlsState) {
+  const [controls, setControls] = useState<ListControlsState>(() => loadState(scope, start));
+  useEffect(() => { saveState(scope, controls); }, [scope, controls]);
+  return [controls, setControls] as const;
+}
+
+const LIST_TABS = [{ id: 'list', label: 'List' }] as const;
+
+/** Every list screen: the header, then the strip of views under it — the
+ *  one an Object's and a Portfolio's pages have — with the list's Filter /
+ *  Display at its right end, then the list (or what to say when there is
+ *  nothing to list). */
+function ListView({ vision, title, onOpen, controls, empty, children }: {
+  vision: { id: string; name: string } | null; title: string; onOpen: Open;
+  controls: React.ReactNode;
+  /** Shown instead of the list when there is nothing in it at all. */
+  empty?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex h-full flex-col bg-card">
+      <ListHeader vision={vision} title={title} onOpen={onOpen} />
+      <ViewTabs tabs={LIST_TABS} active="list" onSelect={() => {}} label={title} actions={controls} />
+      {empty ?? <div className="flex-1 overflow-auto">{children}</div>}
+    </div>
+  );
+}
+
+/** Objects in the bands the Display's grouping asks for: one band per
+ *  Portfolio (`byPortfolio`, the caller's), stage, Lead or type; none, flat. */
+export interface PortfolioBand { id: string; name: string; icon?: React.ReactNode; objectIds: ReadonlySet<string> }
+
+export function useObjectBands(objects: ClaywareObjectWithChildren[], controls: ListControlsState, byPortfolio: readonly PortfolioBand[]) {
+  const { t } = useI18n();
+  const { data: workers } = useWorkers();
+  const shown = useMemo(() => orderRows(applyObjectFilter(objects, controls.filter), controls.display), [objects, controls]);
+  const { groupBy } = controls.display;
+  const groups = useMemo(() => {
+    if (groupBy === 'portfolio') {
+      return byPortfolio.map((g) => ({ id: g.id, name: g.name, icon: g.icon, objects: shown.filter((o) => g.objectIds.has(o.id)) }))
+        .filter((g) => g.objects.length > 0);
+    }
+    if (groupBy !== 'status' && groupBy !== 'assignee' && groupBy !== 'type') return undefined;
+    const byId = new Map(workers.map((w) => [w.id, w]));
+    return bandObjects(shown, groupBy, STATUS_ORDER).map(({ key, objects: list }) => {
+      if (groupBy === 'status') {
+        const status = key as (typeof STATUS_ORDER)[number];
+        return { id: key, name: t(STATUS[status]?.label ?? key), icon: <ElementProgressMark status={status} size={16} />, objects: list };
+      }
+      if (groupBy === 'assignee') {
+        const worker: Worker | undefined = byId.get(key);
+        return { id: key || 'none', name: worker?.name ?? t('Unassigned'), icon: worker ? <WorkerAvatar worker={worker} size={16} /> : undefined, objects: list };
+      }
+      return { id: key || 'none', name: key || t('No type'), objects: list };
+    });
+  }, [groupBy, shown, workers, t, byPortfolio]);
+  return { shown, groups };
+}
+
+/** The Filter / Display of an Object list. */
+export function ObjectListControls({ controls, onChange, start, hidePortfolioGrouping }: {
+  controls: ListControlsState; onChange: (next: ListControlsState) => void; start: ListControlsState; hidePortfolioGrouping?: boolean;
+}) {
+  const { data: workers } = useWorkers();
+  const { objectTypes } = useSpaceTypes();
+  return <ListControls entity="object" state={controls} onChange={onChange} typeOptions={objectTypes} workerOptions={workers}
+    hideObjectGrouping={hidePortfolioGrouping} onReset={() => onChange(start)} />;
+}
 
 /** The header every list here shares: the Vision (it opens the Vision's
  *  page), then the list's name. */
@@ -93,8 +170,10 @@ const MARK = 18;
  *  inside one step in on a guide line, then Lead and Progress. A row opens
  *  the Portfolio's page. A Vision's list and a Portfolio's Portfolios tab
  *  both draw this. */
-function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: {
+function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed, flat }: {
   portfolios: PortfolioWithObjects[];
+  /** In the order given, side by side, instead of as their tree (a list ordered by name or time). */
+  flat?: boolean;
   allObjects: readonly ClaywareObjectWithChildren[];
   onOpenPortfolio: (id: string) => void;
   onRenamed?: () => void | Promise<void>;
@@ -103,7 +182,10 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
   const byUser = useWorkersByUser();
   // The Space's Portfolio fields, one column each after Progress.
   const fields = useRecordFields('portfolio');
-  const tree = useMemo(() => buildPortfolioTree(portfolios), [portfolios]);
+  const tree = useMemo<PortfolioNode<PortfolioWithObjects>[]>(
+    () => (flat ? portfolios.map((p) => ({ portfolio: p, depth: 0, key: p.id, children: [] })) : buildPortfolioTree(portfolios)),
+    [portfolios, flat],
+  );
   const [renaming, setRenaming] = useState<string | null>(null);
   const rename = async (id: string, name: string) => {
     try { await updatePortfolio(id, { name }); }
@@ -224,21 +306,29 @@ function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed }: 
 export function PortfolioListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
   const { t } = useI18n();
   const { vision, portfolios, allObjects, refetchPortfolios, loading } = useVisionScope(visionId);
+  const { data: workers } = useWorkers();
+  const [controls, setControls] = useListState('activity-portfolios', PORTFOLIO_LIST_STATE);
+  const userOf = useMemo(() => new Map(workers.filter((w) => w.user_id).map((w) => [w.id, w.user_id as string])), [workers]);
+  const { filter, display } = controls;
+  // In their own order they stand as their tree; ordered by name or time, side by side.
+  const flat = display.orderBy !== 'manual';
+  const shown = useMemo(() => {
+    const kept = applyPortfolioFilter(portfolios, filter, userOf);
+    return flat ? orderRows(kept, display) : kept;
+  }, [portfolios, filter, display, flat, userOf]);
   return (
-    <div className="flex h-full flex-col bg-card">
-      <ListHeader vision={vision} title={t('Portfolio')} onOpen={onOpen} />
-      {!loading && portfolios.length === 0 ? (
+    <ListView vision={vision} title={t('Portfolio')} onOpen={onOpen}
+      controls={<ListControls entity="portfolio" state={controls} onChange={setControls} workerOptions={workers}
+        onReset={() => setControls(PORTFOLIO_LIST_STATE)} />}
+      empty={!loading && portfolios.length === 0 ? (
         <EmptyState art="initiative" title="No Portfolios yet"
           description="A Portfolio is a way to reach a Vision."
           cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('portfolio-list', { visionId: vision.id, portfolioCreate: true }) : undefined} />
-      ) : (
-        <div className="flex-1 overflow-auto">
-          <PortfolioTable portfolios={portfolios} allObjects={allObjects}
-            onOpenPortfolio={(id) => onOpen('portfolio', { portfolioId: id, visionId: vision?.id ?? null })}
-            onRenamed={() => refetchPortfolios?.()} />
-        </div>
-      )}
-    </div>
+      ) : undefined}>
+      <PortfolioTable portfolios={shown} allObjects={allObjects} flat={flat}
+        onOpenPortfolio={(id) => onOpen('portfolio', { portfolioId: id, visionId: vision?.id ?? null })}
+        onRenamed={() => refetchPortfolios?.()} />
+    </ListView>
   );
 }
 
@@ -246,8 +336,10 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
  *  Type, Due date, Lead and Progress, edited in place, and the name renamed
  *  with a click on its words. A row opens the Object. A Vision's list and a
  *  Portfolio's Objects tab both draw this. */
-export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStorageKey }: {
+export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStorageKey, density }: {
   objects: ClaywareObjectWithChildren[];
+  /** How tall a row is (the Display's Compact rows). */
+  density?: 'comfortable' | 'compact';
   /** Objects in bands instead (a Portfolio's own, then each Portfolio
    *  inside it), each band with its name and count. */
   groups?: { id: string; name: string; icon?: React.ReactNode; objects: ClaywareObjectWithChildren[] }[];
@@ -270,7 +362,7 @@ export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStora
     finally { await onChanged(); }
   };
   return (<>
-    <ListTable sections={sections} hideSectionHeaders={!groups} entity="object" colStorageKey={colStorageKey}
+    <ListTable sections={sections} hideSectionHeaders={!groups} entity="object" colStorageKey={colStorageKey} density={density}
       elementTypes={objectTypes} objectWorkers={workers}
       customColumns={fields.fields}
       onCustomColumnValueChange={fields.setValue}
@@ -285,20 +377,26 @@ export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStora
 /** The Objects a Vision's Portfolios hold (ObjectTable) under the list's header. */
 export function ObjectListView({ visionId, onOpen }: { visionId: string | null; onOpen: Open }) {
   const { t } = useI18n();
-  const { vision, objects, refetchObjects, loading } = useVisionScope(visionId);
+  const { vision, portfolios, objects, refetchObjects, loading } = useVisionScope(visionId);
+  const [controls, setControls] = useListState('activity-objects', OBJECT_LIST_STATE);
+  // By Portfolio: one band for each of the Vision's Portfolios, as their tree lists them.
+  const portfolioBands = useMemo<PortfolioBand[]>(() => buildPortfolioTree(portfolios)
+    .flatMap(function flatten(n): PortfolioNode<PortfolioWithObjects>[] { return [n, ...n.children.flatMap(flatten)]; })
+    .map((n) => ({
+      id: n.key, name: n.portfolio.name, objectIds: new Set(n.portfolio.objectIds),
+      icon: <ItemIcon icon={n.portfolio.icon} color={n.portfolio.color} size={16} fallback={<NavPortfolioIcon size={16} />} />,
+    })), [portfolios]);
+  const { shown, groups } = useObjectBands(objects, controls, portfolioBands);
   return (
-    <div className="flex h-full flex-col bg-card">
-      <ListHeader vision={vision} title={t('Objects')} onOpen={onOpen} />
-      {!loading && objects.length === 0 ? (
+    <ListView vision={vision} title={t('Objects')} onOpen={onOpen}
+      controls={<ObjectListControls controls={controls} onChange={setControls} start={OBJECT_LIST_STATE} />}
+      empty={!loading && objects.length === 0 ? (
         <EmptyState art="initiative" title="No Objects yet"
           description="An Object holds the Elements of one piece of work. Add one from a Portfolio's page." />
-      ) : (
-        <div className="flex-1 overflow-auto">
-          <ObjectTable objects={objects} colStorageKey="activity-objects"
-            onOpenObject={(id) => onOpen('objects', { objectId: id })} onChanged={refetchObjects} />
-        </div>
-      )}
-    </div>
+      ) : undefined}>
+      <ObjectTable objects={shown} groups={groups} colStorageKey="activity-objects" density={controls.display.density}
+        onOpenObject={(id) => onOpen('objects', { objectId: id })} onChanged={refetchObjects} />
+    </ListView>
   );
 }
 
@@ -311,29 +409,24 @@ export function ElementListView({ visionId, onOpen }: { visionId: string | null;
   const { t } = useI18n();
   const { vision, objects, refetchObjects, loading } = useVisionScope(visionId);
   const { elementTypes } = useSpaceTypes();
-  const [controls, setControls] = useState<ListControlsState>(() => loadState(ELEMENT_LIST_SCOPE));
-  useEffect(() => { saveState(ELEMENT_LIST_SCOPE, controls); }, [controls]);
+  const [controls, setControls] = useListState(ELEMENT_LIST_SCOPE, DEFAULT_STATE);
   const elements = useMemo(() => objects.flatMap((o) => o.elements ?? []), [objects]);
   // Grouped by Object (the list's first grouping), one band per Object.
   const objectSections = useMemo<ListSection[]>(() => objects
     .filter((o) => (o.elements ?? []).length > 0)
     .map((o) => ({ id: o.id, name: o.name, icon: <ObjectIcon size={18} />, objects: [], elements: o.elements ?? [] })), [objects]);
   return (
-    <div className="flex h-full flex-col bg-card">
-      <ListHeader vision={vision} title={t('Elements')} onOpen={onOpen}
-        actions={<ListControls state={controls} onChange={setControls} typeOptions={elementTypes}
-          onReset={() => setControls(DEFAULT_STATE)} sortColumnsStorageKey={ELEMENT_LIST_SCOPE} showClosedWindow />} />
-      {!loading && elements.length === 0 ? (
+    <ListView vision={vision} title={t('Elements')} onOpen={onOpen}
+      controls={<ListControls state={controls} onChange={setControls} typeOptions={elementTypes}
+        onReset={() => setControls(DEFAULT_STATE)} sortColumnsStorageKey={ELEMENT_LIST_SCOPE} showClosedWindow />}
+      empty={!loading && elements.length === 0 ? (
         <EmptyState art="initiative" title="No Elements yet" description="Elements are added inside an Object." />
-      ) : (
-        <div className="flex-1 overflow-auto">
-          <ElementsList elements={elements} objectSections={objectSections} controls={controls} elementTypes={elementTypes}
-            colStorageKey={ELEMENT_LIST_SCOPE}
-            onSelectElement={(id) => onOpen('element', { elementId: id })}
-            onSelectObject={(id) => onOpen('objects', { objectId: id })}
-            onRefresh={async () => { await refetchObjects(); }} />
-        </div>
-      )}
-    </div>
+      ) : undefined}>
+      <ElementsList elements={elements} objectSections={objectSections} controls={controls} elementTypes={elementTypes}
+        colStorageKey={ELEMENT_LIST_SCOPE}
+        onSelectElement={(id) => onOpen('element', { elementId: id })}
+        onSelectObject={(id) => onOpen('objects', { objectId: id })}
+        onRefresh={async () => { await refetchObjects(); }} />
+    </ListView>
   );
 }
