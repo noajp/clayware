@@ -26,7 +26,7 @@ describe('browser live view', () => {
   it('is moving video only while watching', () => {
     const runner = read('sdk/node/runner/clayware-runner.mjs');
     expect(runner).toContain('Page.startScreencast');
-    expect(runner).toContain('now - lastFrameAt < 125');
+    expect(runner).toContain('now - lastFrameAt < LIVE_FRAME_EVERY_MS');
     expect(runner).toContain('only while the owner is watching');
     const hook2 = read('web/src/hooks/browserLiveViewData.ts');
     expect(hook2).toContain('watch_browser_live');
@@ -68,10 +68,24 @@ describe('browser live view', () => {
     const end = runner.indexOf('/** One question to the relay at a time');
     const nextLiveCheck = new Function(`${runner.slice(start, end)}; return nextLiveCheck;`)() as
       (outcome: 'watching' | 'idle' | 'failed', failures: number) => number;
-    expect(nextLiveCheck('watching', 0)).toBe(1000);
-    expect(nextLiveCheck('idle', 0)).toBe(3000);
-    expect([1, 2, 3, 4].map((n) => nextLiveCheck('failed', n))).toEqual([3000, 6000, 12000, 24000]);
+    expect(nextLiveCheck('watching', 0)).toBe(2000);
+    expect(nextLiveCheck('idle', 0)).toBe(5000);
+    expect([1, 2, 3, 4].map((n) => nextLiveCheck('failed', n))).toEqual([5000, 10000, 20000, 40000]);
     expect(nextLiveCheck('failed', 10)).toBe(60000);
+  });
+
+  it('never hammers a small database: backoff, caches and slow polls', () => {
+    const runner = read('sdk/node/runner/clayware-runner.mjs');
+    const relay = read('supabase/functions/asset-relay/index.ts');
+    const hook = read('web/src/hooks/browserLiveViewData.ts');
+    expect(runner).toContain('const LIVE_FRAME_EVERY_MS = 250');
+    expect(runner).toContain('noteLiveFailure(); /* a failed frame pauses the stream');
+    expect(runner).toContain('Math.min(liveBackoffMs * 2, 30000)');
+    expect(relay).toContain('const RESOLVE_CACHE_MS = 30_000');
+    expect(relay).toContain('const CALL_POLL_MS = 2000');
+    expect(relay).toContain('const CONTROL_POLL_MS = 500');
+    expect(hook).toContain('const SESSION_EVERY_MS = 6000');
+    expect(read('supabase/functions/clay/engine/execute.ts')).not.toContain('setTimeout(r, 700)');
   });
 
   it('shows the frame and controls on the run', () => {
