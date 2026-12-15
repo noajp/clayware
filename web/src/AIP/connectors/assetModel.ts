@@ -46,6 +46,13 @@ export function describeManifest(manifest: Record<string, Json>): string {
   return parts.join(' · ');
 }
 
+/** A browser runner's write setting, as it announced itself. Null for
+ * anything that is not a browser runner; only read_only:false can submit. */
+export function browserWriteMode(manifest: Record<string, Json>): "read_only" | "can_submit" | null {
+  if (!strList(manifest.capabilities).includes('browser')) return null;
+  return manifest.read_only === false ? 'can_submit' : 'read_only';
+}
+
 /** What the relay itself saw: where the connection came from and with what client. */
 export function describeObserved(observed: Record<string, Json>): string {
   const parts: string[] = [];

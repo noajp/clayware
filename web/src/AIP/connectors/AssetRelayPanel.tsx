@@ -14,7 +14,7 @@ import { CopyField } from './CopyField';
 import { useIsSpaceOwner } from './data';
 import { useAssetActions, useAssetEvents, useAssets } from './assetData';
 import {
-  ASSET_KIND_LABELS, ASSET_RELAY_URL, ASSET_STATUS_LABELS, describeManifest, describeObserved, isLive, relayEnvLines, sortAssets,
+  ASSET_KIND_LABELS, ASSET_RELAY_URL, ASSET_STATUS_LABELS, browserWriteMode, describeManifest, describeObserved, isLive, relayEnvLines, sortAssets,
 } from './assetModel';
 
 // Settings › Connected assets (ADR 0036): the apps and AIs
@@ -133,6 +133,7 @@ function AssetRow({ asset, now, open, isOwner, busy, onToggle, onAccept, onRevok
           </div>
           <div className="truncate text-[12px] text-muted-foreground">
             {[
+              browserWriteMode(asset.manifest) === 'can_submit' ? t('Browser can submit forms, orders and bookings') : browserWriteMode(asset.manifest) === 'read_only' ? t('Browser is read only') : null,
               asset.last_seen_at ? t('Last seen {date}', { date: formatRelative(asset.last_seen_at) }) : null,
               t('{n} event(s)', { n: asset.event_count }),
             ].filter(Boolean).join(' · ')}

@@ -73,7 +73,7 @@ import { type SavedPending, applyDecision, makeRememberApproval, restorePendingA
 import { captureMemories, captureScopeOf, DISTILL_MODEL, loadStepTitles } from "../memoryCapture.ts";
 import { loadSpaceHarnessIndex } from "./contextLoad.ts";
 import { type RecordScope, readRecords, saveRecords, strategyOfElement } from "../recordStore.ts";
-import { MACHINE_TOOLS, RUNNER_ONLINE_MS, RUNNER_TOOLS, type RunnerRow, isMachineTool, isRunnerTool, machineResultText, passwordFieldOf, pickRunner, runnerOperation, runnerResultText, runnerStep, signInResultText } from "../runnerTools.ts";
+import { COMMITMENT_EVIDENCE_TOOL, MACHINE_TOOLS, RUNNER_ONLINE_MS, RUNNER_TOOLS, type BrowserCallRecord, type RunnerRow, commitmentComment, commitmentEvidenceOf, isMachineTool, isRunnerTool, machineResultText, passwordFieldOf, pickRunner, runnerCanWrite, runnerOperation, runnerResultText, runnerStep, signInResultText } from "../runnerTools.ts";
 import { VERDICT_SCHEMA, VERIFY_SYSTEM, alignVerdictScoring, readVerdict, verifyPrompt } from "../verify.ts";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { type ExecArgs, MAX_CONTINUATIONS, RUN_CALL_RESERVE_MS, MAX_DEFINED_RUN_COST_USD, MAX_RUN_COST_USD, MAX_TOOLS, MAX_TURNS_PER_SLICE, SLICE_MS, type SavedQuestion, type Transcript, WEIGHT_LABEL, addStep, chainDriveJwt, decidePlan, deleteStep, downIntegration, failRun, finishRun, isGithubRow, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, noteMemoryUse, sha256, stepBase, stepNext, updateStep, usedIdsOf } from "../index.ts";
@@ -576,7 +576,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     ? await runnerQuery.order("last_seen_at", { ascending: false }).limit(10)
     : { data: [] };
   const runner = pickRunner((runnerRows ?? []) as RunnerRow[], Date.now());
-  if (runner) integrationSummary.push({ name: `この人の PC のブラウザ（${runner.name}）`, kind: "PC", delegation: "read_only", tools: RUNNER_TOOLS.length });
+  if (runner) integrationSummary.push({ name: `この人の PC のブラウザ（${runner.name}、${runnerCanWrite(runner) ? "フォーム送信・発注・予約可" : "読み取りのみ"}）`, kind: "PC", delegation: runnerCanWrite(runner) ? "full_delegation" : "read_only", tools: RUNNER_TOOLS.length + 1 });
   // ── The machine (coding PR1): a workspace exists only where the
   // run's definition declares one — never merely because a shell
   // runner happens to be online. The declaration (parsedAll.machine)
@@ -738,7 +738,7 @@ export async function execute(a: ExecArgs): Promise<void> {
       ...rawBaseTools,
       ...(!external ? [RUN_SAVE_GENERATED_FILE_TOOL] : []),
       ...(parsed?.metric ? [ROUND_TOOL] : []),
-      ...(runner ? RUNNER_TOOLS : []),
+      ...(runner ? [...RUNNER_TOOLS, COMMITMENT_EVIDENCE_TOOL] : []),
       ...(machineOffered ? MACHINE_TOOLS : []),
     ],
     integrationDefs,
@@ -754,7 +754,7 @@ export async function execute(a: ExecArgs): Promise<void> {
     // kind, so the loop can hold the turn for the person's answer
     // rather than for an approval.
     if (name === "ask_question") return "question";
-    if (name === "saveGeneratedFile") return "internal";
+    if (name === "saveGeneratedFile" || name === "record_commitment") return "internal";
     const base = baseKindOf(name);
     // A catalog tool whose calls may wait for approval (a Portfolio write) goes
     // through the approval path; needsApproval decides each call.
@@ -1645,6 +1645,38 @@ export async function execute(a: ExecArgs): Promise<void> {
           : "";
         return { content: `${n} 周目を記録しました（${bestText}）。続けてください。${checks}` };
       }
+      case "record_commitment": {
+        if (!runner) return { content: "ブラウザの実行役がつながっていないため、発注・予約の証拠を照合できません。", is_error: true };
+        const kind = input.kind === "booking" ? "booking" : input.kind === "order" ? "order" : null;
+        const provider = String(input.provider ?? "").trim().slice(0, 200);
+        const reference = String(input.reference ?? "").trim();
+        const summary = String(input.summary ?? "").trim().slice(0, 500);
+        const total = String(input.total ?? "").trim().slice(0, 100);
+        if (!kind || !provider || !summary || reference.length < 3 || reference.length > 120) {
+          return { content: "kind / provider / reference（3〜120文字）/ summary が必要です。", is_error: true };
+        }
+        const { data: calls, error: callsError } = await admin.from("asset_calls")
+          .select("id, tool, status, result, created_at")
+          .eq("run_id", run.id).eq("asset_id", runner.id)
+          .order("created_at", { ascending: true }).limit(200);
+        if (callsError) return { content: `ブラウザ操作記録を読めませんでした: ${callsError.message}`, is_error: true };
+        const evidence = commitmentEvidenceOf((calls ?? []) as BrowserCallRecord[], reference);
+        if (!evidence) {
+          return { content: "その確認番号は、この実行でブラウザ操作をした後の画面記録にありません。完了画面を読み直し、表示どおりの番号で記録してください。結果が不明なら再送信しないでください。", is_error: true };
+        }
+        const marker = `commitment-evidence:${await sha256(reference)}`;
+        const { data: existing } = await admin.from("element_comments").select("id")
+          .eq("element_id", run.element_id).ilike("content", `%${marker}%`).limit(1);
+        if (existing?.length) return { content: `確認番号 ${reference} はすでに台帳に記録されています。` };
+        const { error } = await admin.from("element_comments").insert({
+          element_id: run.element_id, author_id: user.id, author_kind: "ai_agent", author_name: agentName,
+          content: commitmentComment({ kind, provider, reference, summary, total: total || undefined, url: evidence.url, callId: evidence.callId, marker }),
+        });
+        if (error) return { content: `台帳に記録できませんでした: ${error.message}`, is_error: true };
+        await addStep(admin, run.id, "action", `${kind === "booking" ? "予約" : "発注"}を台帳に記録: ${reference}`,
+          `ブラウザ操作記録 ${evidence.callId} と照合済み`);
+        return { content: `確認番号 ${reference} をブラウザ操作記録と照合し、Element の台帳に記録しました。` };
+      }
       case "finish": {
         const outcome = ["completed", "partial", "blocked"].includes(String(input.outcome)) ? String(input.outcome) as FinishPayload["outcome"] : "completed";
         const claims = normalizeClaims(input.claims);
@@ -2078,6 +2110,8 @@ export async function execute(a: ExecArgs): Promise<void> {
         const ok = subelementIds.has(String(call.input.subelement_id ?? ""));
         return await plan("サブ要素を完了", ok, ok ? null : "この Element のサブ要素ではありません");
       }
+      case "record_commitment":
+        return await plan("発注・予約を台帳に記録", true, null);
     }
     // A rehearsal never signs in: the fill is a real submit on a real
     // site, so it is planned like a machine write, never lived.
@@ -2176,6 +2210,7 @@ export async function execute(a: ExecArgs): Promise<void> {
           problem: !call.input.file ? "file が必要です" : null,
         });
       case "read_records": return await executeCall(call);
+      case "record_commitment": return await record("発注・予約を台帳に記録", {});
     }
     if (call.name === "save_records") {
       const problem = !recordScope

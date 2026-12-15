@@ -322,6 +322,20 @@ describe('PC runner', () => {
     expect(runner.passwordFieldOf({})).toBeUndefined();
   });
 
+  it('proves an order only from a browser action record, never candidate browsing', () => {
+    const call = (id: string, tool: string, text: string, status = 'done') => ({ id, tool, status, result: { url: `https://shop.example/${id}`, title: 'Shop', text } });
+    expect(runner.commitmentEvidenceOf([call('a', 'open', '候補 ORD-123')], 'ORD-123')).toBeNull();
+    expect(runner.commitmentEvidenceOf([call('a', 'click', '注文完了 ORD-123')], 'ORD-123'))
+      .toEqual({ callId: 'a', url: 'https://shop.example/a' });
+    expect(runner.commitmentEvidenceOf([call('a', 'click', '送信中'), call('b', 'read', '予約 RSV-9')], 'RSV-9')?.callId).toBe('b');
+    expect(runner.commitmentEvidenceOf([call('a', 'click', 'ORD-123', 'failed')], 'ORD-123')).toBeNull();
+    expect(runner.COMMITMENT_EVIDENCE_TOOL.name).toBe('record_commitment');
+    expect(runner.runnerCanWrite({ id: 'x', name: 'x', manifest: { read_only: false }, last_seen_at: null })).toBe(true);
+    expect(runner.runnerCanWrite({ id: 'x', name: 'x', manifest: {}, last_seen_at: null })).toBe(false);
+    expect(runner.commitmentComment({ kind: 'order', provider: 'Shop', reference: 'ORD-123', summary: '部品 2個', total: '¥2,000', url: 'https://shop.example/a', callId: 'a', marker: 'm' }))
+      .toContain('確認番号: ORD-123');
+  });
+
   it('offers pc_sign_in with no way to carry a credential in its arguments', () => {
     const def = runner.RUNNER_TOOLS.find((t: { name: string }) => t.name === 'pc_sign_in');
     expect(def).toBeTruthy();
