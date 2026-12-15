@@ -119,6 +119,7 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             <div className="flex-1 overflow-hidden bg-card">
               <PortfolioShell
                 onOpenVision={(visionId) => { onNavigate({ portfolioId: null, visionId }); onViewChange?.('vision'); }}
+                onOpenPortfolioList={(visionId) => openHere('portfolio-list', { visionId })}
                 activePortfolioId={navigation.portfolioId}
                 onSelectPortfolio={(id) => onNavigate({ portfolioId: id })}
                 onOpenObject={(objectId) => {

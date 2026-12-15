@@ -229,8 +229,10 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
  *  Type, Due date, Lead and Progress, edited in place, and the name renamed
  *  with a click on its words. A row opens the Object. A Vision's list and a
  *  Portfolio's Objects tab both draw this. */
-export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStorageKey, density }: {
+export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStorageKey, density, rowMenu }: {
   objects: ClaywareObjectWithChildren[];
+  /** The host's items for a row's right-click menu, given the band it is in. */
+  rowMenu?: (obj: ClaywareObjectWithChildren, section: ListSection) => React.ReactNode;
   /** How tall a row is (the Display's Compact rows). */
   density?: 'comfortable' | 'compact';
   /** Objects in bands instead (a Portfolio's own, then each Portfolio
@@ -262,6 +264,7 @@ export function ObjectTable({ objects, groups, onOpenObject, onChanged, colStora
       onAddColumn={fields.canAdd ? fields.openAddField : undefined}
       onEditColumn={fields.openEditField}
       onSelectObject={onOpenObject}
+      objectRowMenu={rowMenu}
       onObjectUpdate={update} />
     {fields.fieldDialog}
   </>);

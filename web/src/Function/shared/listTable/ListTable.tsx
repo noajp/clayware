@@ -175,6 +175,8 @@ interface ListTableProps {
   /** Assignable Workers for the Object Lead cell picker (resolve lead_id →
    *  name + the dropdown options). Pass a stable array reference. */
   objectWorkers?: Worker[];
+  /** The host's items for an Object row's right-click menu, given the band it is in. */
+  objectRowMenu?: (obj: ClaywareObjectWithChildren, section: ListSection) => React.ReactNode;
   /** Rename a Portfolio row in place (entity 'portfolio'); a row opens with `onSelectObject`. */
   onPortfolioRename?: (portfolioId: string, name: string) => void | Promise<void>;
   /** Unresolved `depends_on` upstreams per Element, keyed by Element id.
@@ -238,6 +240,7 @@ export function ListTable({
   onElementUpdate,
   onObjectUpdate,
   objectWorkers = EMPTY_WORKERS,
+  objectRowMenu,
   onPortfolioRename,
   onRefresh,
   blockers,
@@ -1176,6 +1179,7 @@ export function ListTable({
                         onObjectUpdate={onObjectUpdate}
                         objectWorkers={objectWorkers}
                         onCustomColumnValueChange={onCustomColumnValueChange ? stableCustomColChange : undefined}
+                        menu={objectRowMenu?.(obj, section)}
                       />
                       );
                     })}

@@ -66,6 +66,8 @@ import { addRelatedItems } from '@/ActivitySpace/work/shared/ArtifactsSection';
 import { ObjectListControls, ObjectTable, useListState, useObjectBands, type PortfolioBand } from '@/ActivitySpace/work/vision/lists/ActivityListViews';
 import { OBJECT_LIST_STATE, type ListControlsState } from '@/Function/shared/listControls';
 import { OverviewTabView } from '@/ActivitySpace/work/shared/OverviewTabView';
+import { ContextMenuItem } from '@/ui/context-menu';
+import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { TimelineTabView } from '@/ActivitySpace/work/shared/TimelineTabView';
 
 /** A Portfolio's List starts banded by Portfolio: its own Objects, then each Portfolio inside it. */
@@ -143,12 +145,15 @@ function PortfolioBoard({ surface, defaults, subjectId, host, zones, children }:
 
 export function PortfolioShell({
   onOpenVision,
+  onOpenPortfolioList,
   activePortfolioId,
   onSelectPortfolio,
   onOpenObject,
 }: {
   /** The path's Vision crumb opens the Vision's page. */
   onOpenVision: (visionId: string) => void;
+  /** The path's "Portfolio" crumb opens the Vision's All Portfolios. */
+  onOpenPortfolioList?: (visionId: string) => void;
   /** Which Portfolio the page shows (navigation.portfolioId). */
   activePortfolioId: string;
   /** null leaves it, for its Vision's page. */
@@ -177,6 +182,7 @@ export function PortfolioShell({
       onBack={() => onSelectPortfolio(null)}
       onOpenPortfolio={onSelectPortfolio}
       onOpenVision={onOpenVision}
+      onOpenPortfolioList={onOpenPortfolioList}
       onSaved={() => refetchPortfolios()}
       onOpenObject={onOpenObject}
     />
@@ -219,12 +225,14 @@ function PortfolioDetailView({
   onBack,
   onOpenPortfolio,
   onOpenVision,
+  onOpenPortfolioList,
   onSaved,
   onOpenObject,
 }: {
   portfolio: StrategyWithObjects;
   /** The path's Vision crumb opens the Vision's page. */
   onOpenVision?: (visionId: string) => void;
+  onOpenPortfolioList?: (visionId: string) => void;
   /** Every Portfolio, so this page can list/pick its nested children. */
   allPortfolios: StrategyWithObjects[];
   onBack: () => void;
@@ -531,6 +539,24 @@ function PortfolioDetailView({
     }
   };
 
+  // From the List's row menu: take an Object out of the Portfolio holding it
+  // there — the band it is in, else this one, else the first inside it.
+  const holderOf = (objectId: string, bandId: string) =>
+    listGroups.some((g) => g.id === bandId) ? bandId
+      : selectedIds.has(objectId) ? portfolio.id
+        : insidePortfolios.find((p) => p.objectIds.includes(objectId))?.id ?? null;
+  const removeFromPortfolio = async (objectId: string, holderId: string) => {
+    if (holderId === portfolio.id) { await toggleObject(objectId); return; }
+    try {
+      await unlinkObjectFromPortfolio(holderId, objectId);
+      await refetchObjects();
+      onSaved();
+    } catch (e) {
+      console.error('Failed to update Portfolio Objects:', e);
+      reportMemberError(t('Could not change the Objects'));
+    }
+  };
+
   const openPanel = (which: 'objects' | 'portfolios') => { setPanelError(null); setPanel(which); };
   // The other Portfolios that hold each Object, named on its row.
   const otherHolders = (objectId: string) => {
@@ -619,10 +645,12 @@ function PortfolioDetailView({
     />
     <WidgetActionSlotProvider>
     <div ref={rootRef} className="flex-1 flex flex-col overflow-hidden bg-card h-full">
-      {/* The path from the top: the Vision it belongs to, the Portfolios it
-          sits inside, then this one — with its "⋯" and follow star. */}
+      {/* The path from the top: the Vision it belongs to, its Portfolios
+          (All Portfolios), the Portfolios it sits inside, then this one —
+          with its "⋯" and follow star. */}
       <IslandHeader crumbs={[
-        ...(vision ? [{ id: vision.id, label: vision.name, onClick: onOpenVision ? () => onOpenVision(vision.id) : onBack }] : [{ id: 'portfolio', label: t('Portfolio'), onClick: onBack }]),
+        ...(vision ? [{ id: vision.id, label: vision.name, onClick: onOpenVision ? () => onOpenVision(vision.id) : onBack }] : []),
+        { id: 'portfolio-list', label: t('Portfolio'), onClick: vision && onOpenPortfolioList ? () => onOpenPortfolioList(vision.id) : onBack },
         ...parentPath.map((p) => ({ id: p.id, label: p.name, onClick: () => onOpenPortfolio(p.id) })),
         { id: portfolio.id, label: portfolio.name },
       ]}
@@ -678,7 +706,15 @@ function PortfolioDetailView({
                 description="Add a Portfolio or an Object from Add." />
             ) : (
               <ObjectTable objects={listed.shown} groups={listed.groups} colStorageKey="portfolio-list" density={listControls.display.density}
-                onOpenObject={(id) => onOpenObject?.(id)} onChanged={async () => { await refetchObjects(); onSaved(); }} />
+                onOpenObject={(id) => onOpenObject?.(id)} onChanged={async () => { await refetchObjects(); onSaved(); }}
+                rowMenu={canEdit ? (obj, section) => {
+                  const holder = holderOf(obj.id, section.id);
+                  return holder ? (
+                    <ContextMenuItem onSelect={() => void removeFromPortfolio(obj.id, holder)}>
+                      <MenuIcon name="moveOut" />{t('Remove from Portfolio')}
+                    </ContextMenuItem>
+                  ) : null;
+                } : undefined} />
             )}
           </div>
         ) : shownTab === 'chain' ? (

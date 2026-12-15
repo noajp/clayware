@@ -89,6 +89,11 @@ const SHARED_MESSAGES: Record<string, Row> = {
   'All Portfolios': ['All Portfolios', '모든 Portfolio', 'Tous les Portfolios', 'Todos los Portfolios'],
   'All Objects': ['All Objects', '모든 Object', 'Tous les Objects', 'Todos los Objects'],
   'All Elements': ['All Elements', '모든 Element', 'Tous les Elements', 'Todos los Elements'],
+  // An Object's Portfolios, on its Properties.
+  'Open Portfolio': ['Portfolio を開く', 'Portfolio 열기', 'Ouvrir le Portfolio', 'Abrir el Portfolio'],
+  'Remove from Portfolio': ['Portfolio から外す', 'Portfolio에서 빼기', 'Retirer du Portfolio', 'Quitar del Portfolio'],
+  'Change Portfolios': ['Portfolio を選ぶ', 'Portfolio 선택', 'Choisir les Portfolios', 'Elegir los Portfolios'],
+  'Add to Portfolio': ['Portfolio に入れる', 'Portfolio에 넣기', 'Ajouter à un Portfolio', 'Añadir a un Portfolio'],
   'Due — by week': ['期限 — 週ごと', '마감일 — 주별', 'Échéance — par semaine', 'Fecha límite — por semana'],
   'Due — by month': ['期限 — 月ごと', '마감일 — 월별', 'Échéance — par mois', 'Fecha límite — por mes'],
   'No status': ['ステータスなし', '상태 없음', 'Aucun statut', 'Sin estado'],
