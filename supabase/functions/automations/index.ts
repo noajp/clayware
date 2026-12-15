@@ -1086,7 +1086,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
       const { data: rows } = await env.admin
         .from("agent_runs")
         .select("id, status, updated_at, transcript")
-        .not("transcript->files", "is", null)
+        .eq("has_chat_files", true)
         .or(`status.in.(completed,failed,cancelled),updated_at.lt.${cutoff}`)
         .limit(5);
       if (rows?.length) {
