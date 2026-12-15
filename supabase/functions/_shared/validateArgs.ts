@@ -18,7 +18,10 @@
 import { SCHEMA_VIOLATION_PREFIX } from "./runEvents.ts";
 
 type Schema = {
-  type?: string;
+  // JSON Schema allows a list — a union, e.g. a spreadsheet cell's
+  // ["string", "number", "boolean", "null"]. Judging the list as one
+  // type name refused every cell, the string ones included.
+  type?: string | string[];
   required?: string[];
   enum?: unknown[];
   pattern?: string;
@@ -36,7 +39,8 @@ function typeOf(v: unknown): string {
   return typeof v;
 }
 
-function typeMatches(want: string, v: unknown): boolean {
+function typeMatches(want: string | string[], v: unknown): boolean {
+  if (Array.isArray(want)) return want.some((w) => typeMatches(w, v));
   const got = typeOf(v);
   if (want === "number") return got === "number" || got === "integer";
   if (want === "integer") return got === "integer";

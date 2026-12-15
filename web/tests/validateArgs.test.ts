@@ -74,6 +74,15 @@ describe('validateArgs', () => {
     expect(mod.validateArgs(closed, { title: 'x', nested: { flag: true, extra: 1 } }).some((x) => x.includes('nested.extra'))).toBe(true);
   });
 
+  it('a union type (a list) accepts any member — a spreadsheet cell is string, number, boolean or null', () => {
+    const s = { type: 'object', properties: { sheets: { type: 'array', items: { type: 'object', properties: { rows: { type: 'array', items: { type: 'array', items: { type: ['string', 'number', 'boolean', 'null'] } } } } } } } };
+    expect(mod.validateArgs(s, { sheets: [{ rows: [['品名', 2, 1.5, true, null]] }] })).toEqual([]);
+    expect(mod.validateArgs(s, { sheets: [{ rows: [[{ bad: 1 }]] }] }).some((x) => x.includes('sheets[0].rows[0][0]'))).toBe(true);
+    const nullable = { type: 'object', properties: { id: { type: ['string', 'null'] } } };
+    expect(mod.validateArgs(nullable, { id: null })).toEqual([]);
+    expect(mod.validateArgs(nullable, { id: 3 })).toHaveLength(1);
+  });
+
   it('the refusal carries the prefix the log files schema violations by', () => {
     const msg = mod.schemaViolationMessage('updateElement', ['title: 必須です']);
     expect(msg.startsWith(events.SCHEMA_VIOLATION_PREFIX)).toBe(true);
