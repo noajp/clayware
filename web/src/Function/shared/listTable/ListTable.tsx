@@ -51,6 +51,7 @@ import { Button } from '@/ui/button';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/ui/context-menu';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 import { ObjectRow } from './ObjectRow';
+import { PortfolioRow } from './PortfolioRow';
 import { ColumnHeader, ResizeHandle, FieldsMenu } from './ColumnHeaderMenu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { fieldDisplayLabel } from '@/Function/property/fieldModel';
@@ -174,6 +175,8 @@ interface ListTableProps {
   /** Assignable Workers for the Object Lead cell picker (resolve lead_id →
    *  name + the dropdown options). Pass a stable array reference. */
   objectWorkers?: Worker[];
+  /** Rename a Portfolio row in place (entity 'portfolio'); a row opens with `onSelectObject`. */
+  onPortfolioRename?: (portfolioId: string, name: string) => void | Promise<void>;
   /** Unresolved `depends_on` upstreams per Element, keyed by Element id.
    *  Hosts that already fetch this to drive the Ready filter pass it down so
    *  the map is fetched once; when omitted the table fetches its own. */
@@ -207,6 +210,11 @@ interface ListTableProps {
 // controls has keyboard focus — the tint is the band's, not one button's.
 const BAND_TINT = 'bg-muted/70 group-hover/band:bg-muted group-has-[:focus-visible]/band:bg-muted';
 
+/** Every row a band holds: its Objects or Portfolios, then its Elements. */
+function rowCount(sec: ListSection): number {
+  return sec.objects.length + (sec.portfolios?.length ?? 0) + (sec.elements?.length ?? 0);
+}
+
 export function ListTable({
   sections,
   onSelectObject,
@@ -230,6 +238,7 @@ export function ListTable({
   onElementUpdate,
   onObjectUpdate,
   objectWorkers = EMPTY_WORKERS,
+  onPortfolioRename,
   onRefresh,
   blockers,
   selectedElementIds,
@@ -314,6 +323,8 @@ export function ListTable({
     () => sections.map((s) => ({
       ...s,
       objects: sortElements(s.objects ?? [], cols.sort, customColumns),
+      // Sorted by a column, Portfolios stand side by side, not as their tree.
+      portfolios: cols.sort && s.portfolios ? sortElements(s.portfolios.map((p) => ({ ...p, depth: 0 })), cols.sort, customColumns) : s.portfolios,
       elements: sortElements(
         withCommentActivity(s.elements ?? [], elementActivity).map((e) => (e.objects ? e : { ...e, objects: homesByElement.get(e.id) ?? [] })),
         cols.sort, customColumns),
@@ -653,7 +664,7 @@ export function ListTable({
   // table changes size — which is also what a row added, removed, folded
   // away or set tighter does.
   const totalRows = useMemo(
-    () => sortedSections.reduce((sum, sec) => sum + (collapsed.has(sec.id) ? 0 : sec.objects.length + (sec.elements?.length ?? 0)), 0),
+    () => sortedSections.reduce((sum, sec) => sum + (collapsed.has(sec.id) ? 0 : rowCount(sec)), 0),
     [sortedSections, collapsed],
   );
   const windowed = totalRows > WINDOW_FROM;
@@ -725,7 +736,7 @@ export function ListTable({
     let unmeasured = FIRST_ROWS;
     let ariaRow = 1;
     for (const sec of sortedSections) {
-      const count = sec.objects.length + (sec.elements?.length ?? 0);
+      const count = rowCount(sec);
       const folded = collapsed.has(sec.id);
       let range: RowRange = [0, count];
       if (folded) range = [0, 0];
@@ -896,7 +907,7 @@ export function ListTable({
   // With no rows the table is its header alone, and a horizontal scrollbar
   // (when the columns are wider than the pane) would sit right under it as a
   // stray bar. Nothing is there to scroll to, so an empty list does not scroll.
-  const empty = sections.every((s) => s.objects.length === 0 && (s.elements?.length ?? 0) === 0);
+  const empty = sections.every((s) => rowCount(s) === 0);
 
   return (
     <DndContext id={dndId} sensors={sensors} collisionDetection={collisionDetection} onDragStart={handleDragStart} onDragMove={handleDragMove} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
@@ -951,7 +962,7 @@ export function ListTable({
             {/* The signals track's heading is blank; Name's edge is at its
                 end. The Object list's Name is not sized by hand. */}
             <th className="relative p-0 bg-card" aria-label={t('More')}>
-              {entity !== 'object' && (
+              {entity === 'element' && (
                 <ResizeHandle
                   width={nameWidth}
                   onDraft={(w) => drawWidth(NAME_COL_KEY, w)}
@@ -1003,12 +1014,14 @@ export function ListTable({
             // source). When no sort is active the natural order_index order
             // shines through and drag-to-reorder persists into it.
             const sectionObjects = section.objects ?? [];
+            const sectionPortfolios = section.portfolios ?? [];
             const sectionElements = section.elements ?? [];
-            const itemCount = sectionObjects.length + sectionElements.length;
+            const itemCount = rowCount(section);
             // The rows of this section to draw (all of them in a short list),
             // and the spacers standing in for the rest.
             const { range, firstAriaRow } = plans[sectionIndex];
-            const drawn = splitRange(range, sectionObjects.length, sectionElements.length);
+            // A band holds Objects or Portfolios, never both: they share the first part.
+            const drawn = splitRange(range, sectionObjects.length + sectionPortfolios.length, sectionElements.length);
             const spanAll = 1 + totalDataColumns + (hasTrailingCol ? 1 : 0);
             const spacer = (rows: number, top: boolean) => (
               <tr aria-hidden data-space {...(top ? { 'data-space-top': section.id, 'data-count': itemCount, 'data-row-height': rowHeight } : {})} style={{ height: rows * rowHeight }}>
@@ -1168,6 +1181,13 @@ export function ListTable({
                     })}
                   </SortableContext>
                 )}
+                {!isCollapsed && sectionPortfolios.slice(drawn.objects[0], drawn.objects[1]).map((row, k) => (
+                  <PortfolioRow key={`pf-${row.key}`} row={row}
+                    ariaRowIndex={windowed ? firstAriaRow + drawn.objects[0] + k : undefined}
+                    visibleColumns={visibleColumns} hasTrailingCol={hasTrailingCol}
+                    onSelect={stableSelectObjectCb} onRename={onPortfolioRename}
+                    onCustomColumnValueChange={onCustomColumnValueChange ? stableCustomColChange : undefined} />
+                ))}
                 {!isCollapsed && (
                   <SortableContext
                     items={sectionElements.map((e) => e.id)}

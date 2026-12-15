@@ -22,3 +22,7 @@ export const ELEMENT_DEFAULT_VISIBLE: string[] = ['due_date', 'assignee'];
 // Type leads (leftmost) to match the Element lists. 'lead' is the Object's
 // responsible Worker (objects.lead_id), shown via a single-select worker picker.
 export const OBJECT_DEFAULT_VISIBLE: string[] = ['type', 'due_date', 'lead', 'progress', 'elements'];
+
+// ── Portfolio row ────────────────────────────────────────────────────────────
+// Its Lead (who made it) and how far the work under it has come.
+export const PORTFOLIO_DEFAULT_VISIBLE: string[] = ['lead', 'progress'];

@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { IslandHeader } from '@/Function/shared/MainIsland';
-import { ProgressBelt } from '@/Function/shared/ProgressBelt';
 import { EmptyState } from '@/Function/shared/EmptyState';
 import { completionOf } from '@/Function/shared/completion';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -11,11 +10,7 @@ import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
 import { ListTable } from '@/Function/shared/listTable/ListTable';
-import { SectionNameInput } from '@/Function/shared/listTable/SectionParts';
-import { LEAD_CELL, LEAD_CELL_HOVER, ROW_END_HOVER, ROW_ROUND_BASE, type ListSection } from '@/Function/shared/listTable/shared';
-import { CELL_TRIGGER_BASE, CustomColumnCell } from '@/Function/property/CustomColumnCell';
-import { Button } from '@/ui/button';
-import { Plus } from '@/ui/icons';
+import type { ListSection, PortfolioListRow } from '@/Function/shared/listTable/shared';
 import { useRecordFields } from '@/Function/property/useRecordFields';
 import {
   ListControls, loadState, saveState, DEFAULT_STATE, OBJECT_LIST_STATE, PORTFOLIO_LIST_STATE,
@@ -56,11 +51,11 @@ export function useListState(scope: string, start: ListControlsState) {
 
 const LIST_TABS = [{ id: 'list', label: 'List' }] as const;
 
-/** Every list screen: the header, then the strip of views under it — the
- *  one an Object's and a Portfolio's pages have — with the list's Filter /
+/** A list as a tab: the header, then the strip of views under it — the one
+ *  an Object's and a Portfolio's pages have — with the list's Filter /
  *  Display at its right end, then the list (or what to say when there is
- *  nothing to list). */
-function ListView({ vision, title, onOpen, controls, empty, children }: {
+ *  nothing to list). Every Vision list is one. */
+function ListTabView({ vision, title, onOpen, controls, empty, children }: {
   vision: { id: string; name: string } | null; title: string; onOpen: Open;
   controls: React.ReactNode;
   /** Shown instead of the list when there is nothing in it at all. */
@@ -149,156 +144,54 @@ function useVisionScope(visionId: string | null) {
   };
 }
 
-// The Portfolio table's tracks: the mark's column (the Element list's 52px),
-// Name taking the rest, then Owner and Progress at the Element list's column
-// widths, and the trailing column the Element list keeps for its fields
-// button.
-const LEAD_W = 52;
-const OWNER_W = 104;
-const PROGRESS_W = 160;
-const TRAILING_W = 40;
-/** A Portfolio field's column. */
-const FIELD_W = 160;
-/** How far a Portfolio inside another steps in. */
-const NEST_STEP = 22;
-/** The mark: where it sits in the lead cell (the Element list's 30px) and its size. */
-const MARK_X = 30;
-const MARK = 18;
-
-/** Portfolios as their tree, in the Element list's look: the mark and the
- *  name on one line (renamed with a click on its words), the Portfolios
- *  inside one step in on a guide line, then Lead and Progress. A row opens
- *  the Portfolio's page. A Vision's list and a Portfolio's Portfolios tab
- *  both draw this. */
-function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed, flat }: {
+/** Portfolios in the list table the Element and Object lists use: the
+ *  Portfolios inside one step in under it, as their tree holds them (or,
+ *  `flat`, side by side in the order given), then Lead, Progress and the
+ *  Space's Portfolio fields. The name is renamed with a click on its words;
+ *  the rest of a row opens the Portfolio. */
+function PortfolioTable({ portfolios, allObjects, onOpenPortfolio, onRenamed, flat, colStorageKey }: {
   portfolios: PortfolioWithObjects[];
-  /** In the order given, side by side, instead of as their tree (a list ordered by name or time). */
-  flat?: boolean;
   allObjects: readonly ClaywareObjectWithChildren[];
   onOpenPortfolio: (id: string) => void;
   onRenamed?: () => void | Promise<void>;
+  /** In the order given, side by side, instead of as their tree (a list ordered by name or time). */
+  flat?: boolean;
+  /** Where its column widths and choices are kept. */
+  colStorageKey: string;
 }) {
-  const { t } = useI18n();
   const byUser = useWorkersByUser();
-  // The Space's Portfolio fields, one column each after Progress.
-  const fields = useRecordFields('portfolio');
-  const tree = useMemo<PortfolioNode<PortfolioWithObjects>[]>(
-    () => (flat ? portfolios.map((p) => ({ portfolio: p, depth: 0, key: p.id, children: [] })) : buildPortfolioTree(portfolios)),
-    [portfolios, flat],
-  );
-  const [renaming, setRenaming] = useState<string | null>(null);
+  // The Space's Portfolio fields, as columns the Fields menu adds and shows.
+  const fields = useRecordFields('portfolio', { colStorageKey });
+  const sections = useMemo<ListSection[]>(() => {
+    const nodes: PortfolioNode<PortfolioWithObjects>[] = flat
+      ? portfolios.map((p) => ({ portfolio: p, depth: 0, key: p.id, children: [] }))
+      : buildPortfolioTree(portfolios).flatMap(function walk(n): PortfolioNode<PortfolioWithObjects>[] { return [n, ...n.children.flatMap(walk)]; });
+    const rows: PortfolioListRow[] = nodes.map(({ portfolio: p, depth, key }) => {
+      const ids = new Set(p.objectIds);
+      const lead = (p.created_by ? byUser.get(p.created_by) : undefined) ?? null;
+      return {
+        id: p.id, key, name: p.name, icon: p.icon ?? null, color: p.color ?? null, depth,
+        progress: completionOf(allObjects.filter((o) => ids.has(o.id)).flatMap((o) => o.elements ?? [])).pct,
+        lead, leadName: lead?.name ?? null, activity_space_id: p.activity_space_id ?? null,
+        created_at: p.created_at, updated_at: p.updated_at,
+      };
+    });
+    return [{ id: 'portfolios', name: '', objects: [], portfolios: rows }];
+  }, [portfolios, allObjects, byUser, flat]);
   const rename = async (id: string, name: string) => {
     try { await updatePortfolio(id, { name }); }
     catch (e) { void appDialog.alert(formatError(e)); }
     finally { await onRenamed?.(); }
   };
-  const open = onOpenPortfolio;
-
-  const rows: React.ReactNode[] = [];
-  const walk = (nodes: PortfolioNode<PortfolioWithObjects>[]) => {
-    for (const node of nodes) {
-      const p = node.portfolio;
-      const ids = new Set(p.objectIds);
-      const pct = completionOf(allObjects.filter((o) => ids.has(o.id)).flatMap((o) => o.elements ?? [])).pct;
-      const owner = p.created_by ? byUser.get(p.created_by) : undefined;
-      const indent = node.depth * NEST_STEP;
-      // At the top the mark sits in the lead cell, where the Element list's
-      // does (30px in); inside another it steps right with the name, past the
-      // lead cell, so it is drawn in the name's cell. The guide line runs down
-      // the middle of the parent's mark, in whichever cell that falls.
-      const iconX = MARK_X + indent;
-      const lineX = MARK_X + MARK / 2 + indent - NEST_STEP;
-      const mark = <ItemIcon icon={p.icon} color={p.color} size={MARK} fallback={<NavPortfolioIcon size={MARK} />} />;
-      const line = (left: number) => <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-[var(--border-subtle)]" style={{ left }} />;
-      rows.push(
-        <tr key={node.key} data-row onClick={() => open(p.id)}
-          className={`group cursor-pointer select-none leading-[1.4] ${ROW_ROUND_BASE} [&:hover>td:not(:first-child):not(:last-child)]:bg-muted/70 ${ROW_END_HOVER}`}>
-          <td className={`sticky left-0 z-10 bg-card w-13 pl-7.5 pr-1.5 py-2 ${LEAD_CELL} ${LEAD_CELL_HOVER}`}>
-            {node.depth > 0 && lineX < LEAD_W && line(lineX)}
-            {node.depth === 0 && <div className="flex items-center text-muted-foreground/70">{mark}</div>}
-          </td>
-          <td className="sticky left-13 z-10 bg-card pl-3.5 pr-0.5 py-2 min-w-0 max-w-0">
-            {node.depth > 0 && lineX >= LEAD_W && line(lineX - LEAD_W)}
-            {node.depth > 0 && (
-              <span className="absolute top-1/2 flex -translate-y-1/2 items-center text-muted-foreground/70" style={{ left: iconX - LEAD_W }}>{mark}</span>
-            )}
-            <div className="list-row-inner flex items-center min-w-0 min-h-[1.875rem]" style={{ marginLeft: indent }}>
-              {renaming === p.id ? (
-                <SectionNameInput initial={p.name} placeholder={t('Portfolio name')} className="w-full text-[13px]"
-                  onDone={(name) => { setRenaming(null); if (name && name !== p.name) void rename(p.id, name); }} />
-              ) : (
-                <span className="list-row-title text-[13px] font-medium text-foreground truncate min-w-0 cursor-text"
-                  onClick={(e) => {
-                    if (e.shiftKey || e.metaKey || e.ctrlKey) return;
-                    e.stopPropagation();
-                    setRenaming(p.id);
-                  }}>{p.name}</span>
-              )}
-              <span className="flex-1" />
-            </div>
-          </td>
-          <td className="table-cell px-1.5 py-1 max-w-0 overflow-hidden">
-            <span className={`${CELL_TRIGGER_BASE} gap-1.5`}>
-              {owner && <><WorkerAvatar worker={owner} size={18} /><span className="truncate">{owner.name}</span></>}
-            </span>
-          </td>
-          <td className="table-cell pl-3 pr-1.5 py-2 max-w-0 overflow-hidden">
-            <div className="flex items-center gap-2">
-              <ProgressBelt value={pct} className="flex-1" />
-              <span className="text-[12px] text-muted-foreground w-9 text-right tabular-nums shrink-0">{pct}%</span>
-            </div>
-          </td>
-          {fields.fields.map((field) => (
-            <td key={field.id} className="table-cell px-1.5 py-1 max-w-0 overflow-hidden" onClick={(e) => e.stopPropagation()}>
-              <CustomColumnCell column={field} value={field.values?.[p.id]?.value ?? null}
-                onChange={(v) => fields.setValue(field.id, p.id, v)} />
-            </td>
-          ))}
-          <td className="table-cell w-8 px-1 py-2" />
-        </tr>,
-      );
-      walk(node.children);
-    }
-  };
-  walk(tree);
-
   return (<>
-        <table className="w-full table-fixed bg-card border-separate border-spacing-0 text-[14px]"
-          style={{ minWidth: LEAD_W + 240 + OWNER_W + PROGRESS_W + fields.fields.length * FIELD_W + TRAILING_W }}>
-          <colgroup>
-            <col style={{ width: LEAD_W }} />
-            <col />
-            <col style={{ width: OWNER_W }} />
-            <col style={{ width: PROGRESS_W }} />
-            {fields.fields.map((field) => <col key={field.id} style={{ width: FIELD_W }} />)}
-            <col style={{ width: TRAILING_W }} />
-          </colgroup>
-          <thead className="sticky top-0 z-20 bg-card">
-            <tr>
-              <th colSpan={2} className="pl-7.5 pr-3 py-2.5 text-left text-[13px] font-normal text-muted-foreground bg-card">{t('Name')}</th>
-              <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-1.5">{t('Lead')}</span></th>
-              <th className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap"><span className="px-2">{t('Progress')}</span></th>
-              {fields.fields.map((field) => (
-                <th key={field.id} className="px-1 py-1.5 text-left text-[13px] font-normal text-muted-foreground bg-card whitespace-nowrap">
-                  <button type="button" onClick={() => fields.openEditField(field)} title={t('Edit field')}
-                    className="max-w-full truncate rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground">
-                    {field.name}
-                  </button>
-                </th>
-              ))}
-              <th className="bg-card px-1 py-1.5 text-center">
-                {fields.canAdd && (
-                  <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground"
-                    aria-label={t('Add field')} title={t('Add field')} onClick={fields.openAddField}>
-                    <Plus size={14} />
-                  </Button>
-                )}
-              </th>
-            </tr>
-          </thead>
-          <tbody>{rows}</tbody>
-        </table>
-        {fields.fieldDialog}
+    <ListTable sections={sections} hideSectionHeaders entity="portfolio" colStorageKey={colStorageKey}
+      customColumns={fields.fields}
+      onCustomColumnValueChange={fields.setValue}
+      onAddColumn={fields.canAdd ? fields.openAddField : undefined}
+      onEditColumn={fields.openEditField}
+      onSelectObject={onOpenPortfolio}
+      onPortfolioRename={rename} />
+    {fields.fieldDialog}
   </>);
 }
 
@@ -317,7 +210,7 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
     return flat ? orderRows(kept, display) : kept;
   }, [portfolios, filter, display, flat, userOf]);
   return (
-    <ListView vision={vision} title={t('Portfolio')} onOpen={onOpen}
+    <ListTabView vision={vision} title={t('Portfolio')} onOpen={onOpen}
       controls={<ListControls entity="portfolio" state={controls} onChange={setControls} workerOptions={workers}
         onReset={() => setControls(PORTFOLIO_LIST_STATE)} />}
       empty={!loading && portfolios.length === 0 ? (
@@ -325,10 +218,10 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
           description="A Portfolio is a way to reach a Vision."
           cta={vision ? 'Add Portfolio' : undefined} onCta={vision ? () => onOpen('portfolio-list', { visionId: vision.id, portfolioCreate: true }) : undefined} />
       ) : undefined}>
-      <PortfolioTable portfolios={shown} allObjects={allObjects} flat={flat}
+      <PortfolioTable portfolios={shown} allObjects={allObjects} flat={flat} colStorageKey="activity-portfolios"
         onOpenPortfolio={(id) => onOpen('portfolio', { portfolioId: id, visionId: vision?.id ?? null })}
         onRenamed={() => refetchPortfolios?.()} />
-    </ListView>
+    </ListTabView>
   );
 }
 
@@ -388,7 +281,7 @@ export function ObjectListView({ visionId, onOpen }: { visionId: string | null; 
     })), [portfolios]);
   const { shown, groups } = useObjectBands(objects, controls, portfolioBands);
   return (
-    <ListView vision={vision} title={t('Objects')} onOpen={onOpen}
+    <ListTabView vision={vision} title={t('Objects')} onOpen={onOpen}
       controls={<ObjectListControls controls={controls} onChange={setControls} start={OBJECT_LIST_STATE} />}
       empty={!loading && objects.length === 0 ? (
         <EmptyState art="initiative" title="No Objects yet"
@@ -396,7 +289,7 @@ export function ObjectListView({ visionId, onOpen }: { visionId: string | null; 
       ) : undefined}>
       <ObjectTable objects={shown} groups={groups} colStorageKey="activity-objects" density={controls.display.density}
         onOpenObject={(id) => onOpen('objects', { objectId: id })} onChanged={refetchObjects} />
-    </ListView>
+    </ListTabView>
   );
 }
 
@@ -416,7 +309,7 @@ export function ElementListView({ visionId, onOpen }: { visionId: string | null;
     .filter((o) => (o.elements ?? []).length > 0)
     .map((o) => ({ id: o.id, name: o.name, icon: <ObjectIcon size={18} />, objects: [], elements: o.elements ?? [] })), [objects]);
   return (
-    <ListView vision={vision} title={t('Elements')} onOpen={onOpen}
+    <ListTabView vision={vision} title={t('Elements')} onOpen={onOpen}
       controls={<ListControls state={controls} onChange={setControls} typeOptions={elementTypes}
         onReset={() => setControls(DEFAULT_STATE)} sortColumnsStorageKey={ELEMENT_LIST_SCOPE} showClosedWindow />}
       empty={!loading && elements.length === 0 ? (
@@ -427,6 +320,6 @@ export function ElementListView({ visionId, onOpen }: { visionId: string | null;
         onSelectElement={(id) => onOpen('element', { elementId: id })}
         onSelectObject={(id) => onOpen('objects', { objectId: id })}
         onRefresh={async () => { await refetchObjects(); }} />
-    </ListView>
+    </ListTabView>
   );
 }
