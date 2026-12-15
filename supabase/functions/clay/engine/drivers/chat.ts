@@ -85,7 +85,7 @@ import {
   startElementRuns, supportsMidConversationSystem, type DelegatedRunNotice, type DelegationDeps,
 } from "../../../_shared/delegationTools.ts";
 import {
-  EXPLORE_MODEL, EXPLORE_SLICE_RESERVE_MS, EXPLORE_SYSTEM_PROMPT, EXPLORE_TOOL, runExploreSubLoop,
+  EXPLORE_MODEL, EXPLORE_SLICE_RESERVE_MS, EXPLORE_TOOL, exploreSystemPrompt, hasPageReading, runExploreSubLoop,
 } from "../../../_shared/subLoop.ts";
 import { MAX_PDF_BASE64, requestContent } from "../../../_shared/attachments.ts";
 import {
@@ -351,7 +351,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
                 model: EXPLORE_MODEL,
                 max_tokens: 16000,
                 output_config: { effort: "low" },
-                system: [{ type: "text", text: EXPLORE_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+                system: [{ type: "text", text: exploreSystemPrompt(hasPageReading(toolParams)), cache_control: { type: "ephemeral" } }],
                 tools: toolParams,
                 messages: msgs,
                 ...(exploreContainer ? { container: exploreContainer } : {}),
