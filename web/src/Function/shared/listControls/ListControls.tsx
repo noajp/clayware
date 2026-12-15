@@ -129,7 +129,8 @@ interface ListControlsProps {
    *  applies it to List, Board, Calendar and Gantt alike), not Object lists. */
   showClosedWindow?: boolean;
   /** What the list shows. Objects group by Portfolio, stage, Lead or type;
-   *  Portfolios are a tree and do not group. Both filter by Lead, not Assignee. */
+   *  Portfolios stand side by side or under the Portfolio holding them. Both
+   *  filter by Lead, not Assignee. */
   entity?: ListEntity;
 }
 
@@ -216,7 +217,8 @@ export function ListControls({
   entity = 'element',
 }: ListControlsProps) {
   const groupOptions = useMemo(() => {
-    if (entity === 'portfolio') return [];
+    // A Portfolio list: side by side, or each under the Portfolio that holds it.
+    if (entity === 'portfolio') return objectGroupOptions().filter((o) => o.id === 'none' || o.id === 'portfolio');
     if (entity === 'object') return objectGroupOptions().filter((o) => !hideObjectGrouping || o.id !== 'portfolio');
     const opts = buildGroupOptions(groupNoneLabel);
     if (sectionGrouping) return opts.map((o) => (o.id === 'object' ? { ...o, label: 'Sections', icon: <SectionsIcon size={14} /> } : o));

@@ -49,14 +49,14 @@ export function useListState(scope: string, start: ListControlsState) {
   return [controls, setControls] as const;
 }
 
-const LIST_TABS = [{ id: 'list', label: 'List' }] as const;
-
 /** A list as a tab: the header, then the strip of views under it — the one
  *  an Object's and a Portfolio's pages have — with the list's Filter /
  *  Display at its right end, then the list (or what to say when there is
  *  nothing to list). Every Vision list is one. */
-function ListTabView({ vision, title, onOpen, controls, empty, children }: {
+function ListTabView({ vision, title, tab, onOpen, controls, empty, children }: {
   vision: { id: string; name: string } | null; title: string; onOpen: Open;
+  /** The tab's name: every one of a kind under the Vision ("All Objects"). */
+  tab: string;
   controls: React.ReactNode;
   /** Shown instead of the list when there is nothing in it at all. */
   empty?: React.ReactNode;
@@ -65,7 +65,7 @@ function ListTabView({ vision, title, onOpen, controls, empty, children }: {
   return (
     <div className="flex h-full flex-col bg-card">
       <ListHeader vision={vision} title={title} onOpen={onOpen} />
-      <ViewTabs tabs={LIST_TABS} active="list" onSelect={() => {}} label={title} actions={controls} />
+      <ViewTabs tabs={[{ id: 'list', label: tab }]} active="list" onSelect={() => {}} label={title} actions={controls} />
       {empty ?? <div className="flex-1 overflow-auto">{children}</div>}
     </div>
   );
@@ -203,14 +203,14 @@ export function PortfolioListView({ visionId, onOpen }: { visionId: string | nul
   const [controls, setControls] = useListState('activity-portfolios', PORTFOLIO_LIST_STATE);
   const userOf = useMemo(() => new Map(workers.filter((w) => w.user_id).map((w) => [w.id, w.user_id as string])), [workers]);
   const { filter, display } = controls;
-  // In their own order they stand as their tree; ordered by name or time, side by side.
-  const flat = display.orderBy !== 'manual';
+  // Side by side at first; grouped by Portfolio, each stands under the one that holds it.
+  const flat = display.groupBy !== 'portfolio';
   const shown = useMemo(() => {
     const kept = applyPortfolioFilter(portfolios, filter, userOf);
     return flat ? orderRows(kept, display) : kept;
   }, [portfolios, filter, display, flat, userOf]);
   return (
-    <ListTabView vision={vision} title={t('Portfolio')} onOpen={onOpen}
+    <ListTabView vision={vision} title={t('Portfolio')} tab="All Portfolios" onOpen={onOpen}
       controls={<ListControls entity="portfolio" state={controls} onChange={setControls} workerOptions={workers}
         onReset={() => setControls(PORTFOLIO_LIST_STATE)} />}
       empty={!loading && portfolios.length === 0 ? (
@@ -281,7 +281,7 @@ export function ObjectListView({ visionId, onOpen }: { visionId: string | null; 
     })), [portfolios]);
   const { shown, groups } = useObjectBands(objects, controls, portfolioBands);
   return (
-    <ListTabView vision={vision} title={t('Objects')} onOpen={onOpen}
+    <ListTabView vision={vision} title={t('Objects')} tab="All Objects" onOpen={onOpen}
       controls={<ObjectListControls controls={controls} onChange={setControls} start={OBJECT_LIST_STATE} />}
       empty={!loading && objects.length === 0 ? (
         <EmptyState art="initiative" title="No Objects yet"
@@ -294,6 +294,10 @@ export function ObjectListView({ visionId, onOpen }: { visionId: string | null; 
 }
 
 const ELEMENT_LIST_SCOPE = 'activity-elements';
+/** All Elements start side by side, not banded by Object. Kept under its own
+ *  name: a choice kept before this start was the old one, not the person's. */
+const ELEMENT_CONTROLS_SCOPE = 'all-elements';
+const ALL_ELEMENTS_STATE: ListControlsState = { ...DEFAULT_STATE, display: { ...DEFAULT_STATE.display, groupBy: 'none' } };
 
 /** The Elements of a Vision's Objects, in the list every Element list
  *  uses — filtered, grouped (by Object at first) and sorted from the
@@ -302,16 +306,16 @@ export function ElementListView({ visionId, onOpen }: { visionId: string | null;
   const { t } = useI18n();
   const { vision, objects, refetchObjects, loading } = useVisionScope(visionId);
   const { elementTypes } = useSpaceTypes();
-  const [controls, setControls] = useListState(ELEMENT_LIST_SCOPE, DEFAULT_STATE);
+  const [controls, setControls] = useListState(ELEMENT_CONTROLS_SCOPE, ALL_ELEMENTS_STATE);
   const elements = useMemo(() => objects.flatMap((o) => o.elements ?? []), [objects]);
   // Grouped by Object (the list's first grouping), one band per Object.
   const objectSections = useMemo<ListSection[]>(() => objects
     .filter((o) => (o.elements ?? []).length > 0)
     .map((o) => ({ id: o.id, name: o.name, icon: <ObjectIcon size={18} />, objects: [], elements: o.elements ?? [] })), [objects]);
   return (
-    <ListTabView vision={vision} title={t('Elements')} onOpen={onOpen}
+    <ListTabView vision={vision} title={t('Elements')} tab="All Elements" onOpen={onOpen}
       controls={<ListControls state={controls} onChange={setControls} typeOptions={elementTypes}
-        onReset={() => setControls(DEFAULT_STATE)} sortColumnsStorageKey={ELEMENT_LIST_SCOPE} showClosedWindow />}
+        onReset={() => setControls(ALL_ELEMENTS_STATE)} sortColumnsStorageKey={ELEMENT_LIST_SCOPE} showClosedWindow />}
       empty={!loading && elements.length === 0 ? (
         <EmptyState art="initiative" title="No Elements yet" description="Elements are added inside an Object." />
       ) : undefined}>
