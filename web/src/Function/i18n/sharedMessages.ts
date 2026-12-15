@@ -85,6 +85,10 @@ const SHARED_MESSAGES: Record<string, Row> = {
 
   // Grouping buckets
   'No grouping': ['グループ化なし', '그룹 없음', 'Aucun regroupement', 'Sin agrupar'],
+  // A Vision's lists, as tabs: every one of a kind under the Vision.
+  'All Portfolios': ['All Portfolios', '모든 Portfolio', 'Tous les Portfolios', 'Todos los Portfolios'],
+  'All Objects': ['All Objects', '모든 Object', 'Tous les Objects', 'Todos los Objects'],
+  'All Elements': ['All Elements', '모든 Element', 'Tous les Elements', 'Todos los Elements'],
   'Due — by week': ['期限 — 週ごと', '마감일 — 주별', 'Échéance — par semaine', 'Fecha límite — por semana'],
   'Due — by month': ['期限 — 月ごと', '마감일 — 월별', 'Échéance — par mois', 'Fecha límite — por mes'],
   'No status': ['ステータスなし', '상태 없음', 'Aucun statut', 'Sin estado'],
