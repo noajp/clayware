@@ -12,7 +12,8 @@ import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { ItemIconButton, useItemLook } from '@/Function/shared/itemIcon/IconPicker';
 import { IslandHeader } from '@/Function/shared/MainIsland';
 import { DetailPage, PageHead } from '@/Function/shared/PageHead';
-import { AddRelatedMenuItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { AddMenu } from '@/Function/shared/AddMenu';
+import { addRelatedItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
 import { appDialog } from '@/Function/shared/appDialogStore';
 import { formatError } from '@/Function/shared/formatError';
 import { EmptyState } from '@/Function/shared/EmptyState';
@@ -63,7 +64,8 @@ export function VisionView({ visionId }: {
     <div className="flex h-full flex-col bg-card">
       <IslandHeader crumbs={[{ id: vision.id, label: vision.name, icon: <ItemIcon icon={vision.icon} fallback={<NavPortfolioModeIcon size={14} />} /> }]}
         menu={<ActionsButton items={actions} label={t('Vision actions')} />}
-        follow={{ kind: 'vision', id: vision.id }} />
+        follow={{ kind: 'vision', id: vision.id }}
+        actions={canWork ? <AddMenu items={addRelatedItems({ kind: 'vision', id: vision.id }, t)} /> : undefined} />
       <div className="flex-1 overflow-auto">
         <DetailPage head={
           <PageHead key={vision.id} icon={<ItemIconButton value={look} onChange={changeLook} canEdit={canEdit} defaultIcon={<NavPortfolioModeIcon size={22} />} />} title={vision.name} description={vision.description ?? ''} canEdit={canEdit}
@@ -72,8 +74,7 @@ export function VisionView({ visionId }: {
             onSaveTitle={(name) => { if (name.trim() && name !== vision.name) void save({ name: name.trim() }); }}
             onSaveDescription={(description) => void save({ description: description || null })} />
         } actions={
-          <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)} filesOf={null}
-            moreItems={canWork ? <AddRelatedMenuItems subject={{ kind: 'vision', id: vision.id }} /> : undefined} />
+          <PageActionRow reactions={reactions} userId={userId} onReact={(e) => void reactWith(e)} filesOf={null} />
         }>
           <ArtifactsSection subject={{ kind: 'vision', id: vision.id }} canAdd={canWork} />
         </DetailPage>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Rows3 } from '@/ui/icons';
+import { Diamond, Rows3 } from '@/ui/icons';
 import { TabBar } from '@/Frame/TabBar';
 import { PropertiesToggle } from '@/Function/shared/PropertiesToggle';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -13,6 +13,8 @@ import { openInApp } from '@/Function/shared/appNavigation';
 import { isArchivedObject } from '@/Function/shared/objectArchive';
 import { ViewOnlyBadge } from '@/Function/shared/ViewOnlyBadge';
 import { AddMenu } from '@/Function/shared/AddMenu';
+import { addRelatedItems } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { requestAddMilestone } from '@/ActivitySpace/work/object/overview/addMilestone';
 import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { useObjectSections } from '@/hooks/objectSectionData';
 import { WidgetActionSlotProvider, WidgetActionSlotTarget } from '@/Function/widget';
@@ -179,6 +181,12 @@ function ObjectPage({ object, openedFromId, onNavigate, onRefresh, onViewChange,
             onSelect: () => window.dispatchEvent(new CustomEvent('clayware:quick-add-element')) },
           { id: 'section', label: t('Section'), icon: <Rows3 size={14} />,
             onSelect: () => window.dispatchEvent(new CustomEvent('clayware:quick-add-section')) },
+        ]} />
+      )}
+      {!viewOnly && activeType === 'overview' && (
+        <AddMenu items={[
+          { id: 'milestone', label: t('Milestone'), icon: <Diamond size={14} />, onSelect: () => requestAddMilestone(object.id) },
+          ...addRelatedItems({ kind: 'object', id: object.id }, t),
         ]} />
       )}
     </div>

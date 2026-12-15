@@ -83,7 +83,8 @@ const ELEMENT_ZONES: Zone[] = ['rail'];
 import { RailRow } from '@/Function/shared/RailRow';
 import { ObjectIcon } from '@/Frame/icons';
 import { DetailPage, PageSection, PageTitleField } from '@/Function/shared/PageHead';
-import { AddRelatedMenuItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
+import { AddMenu } from '@/Function/shared/AddMenu';
+import { addRelatedItems, ArtifactsSection } from '@/ActivitySpace/work/shared/ArtifactsSection';
 import { DescriptionEditor } from '@/Function/shared/DescriptionEditor';
 import { useObjects } from '@/hooks/useSupabase';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
@@ -588,6 +589,7 @@ function ElementDetailBody({
         follow={{ kind: 'element', id: element.id }}
         actions={<>
           {headerActions}
+          <AddMenu items={addRelatedItems({ kind: 'element', id: element.id }, t)} />
           <PropertiesToggle page="element" />
           <Button
             variant={agentBusy ? 'secondary' : 'primary'}
@@ -931,7 +933,6 @@ function ElementDetailBody({
           <PageActionRow reactions={reactions} userId={user?.id ?? null} onReact={(e) => void handleEmojiPick(e)}
             filesOf={{ kind: 'element', id: element.id }}
             attachmentActions={(f) => (canImport(f.name) ? <FileImportActions file={f} /> : undefined)}
-            moreItems={<AddRelatedMenuItems subject={{ kind: 'element', id: element.id }} />}
             // Approval — turned on from the "…" menu; once on, its state
             // icon here opens the panel to record a decision.
             trailing={<ElementApprovalMenu element={element} onRefresh={onRefresh} openSignal={approvalSignal} />}>
