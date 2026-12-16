@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ensureAppGuideNotes } from './useNotesDb';
+import { readSessionWithin } from './authSession';
 import { clearQueryCache, setQueryCacheUser } from '@/lib/queryCachePersistence';
 import { dropOtherUnsavedDrafts } from '@/Function/shared/element/unsavedDraft';
 import type { User, Session } from '@supabase/supabase-js';
@@ -11,6 +12,8 @@ interface AuthState {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  /** The first session read timed out or failed: unknown, not signed out. */
+  unavailable: boolean;
 }
 
 interface Profile {
@@ -26,6 +29,7 @@ export function useAuth() {
     user: null,
     session: null,
     loading: true,
+    unavailable: false,
   });
   const [profile, setProfile] = useState<Profile | null>(null);
 
@@ -81,11 +85,17 @@ export function useAuth() {
   }, [ensureSelfWorker]);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    // Get initial session, bounded: a hanging or failing Auth must not
+    // leave the skeleton up forever, and unknown is not signed out.
+    void readSessionWithin(supabase.auth.getSession()).then((read) => {
+      if (!read.ok || read.value.error) {
+        setState((s) => (s.loading ? { ...s, loading: false, unavailable: true } : s));
+        return;
+      }
+      const session = read.value.data.session;
       setQueryCacheUser(session?.user?.id ?? null);
       dropOtherUnsavedDrafts(session?.user?.id ?? null);
-      setState({ user: session?.user ?? null, session, loading: false });
+      setState({ user: session?.user ?? null, session, loading: false, unavailable: false });
       if (session?.user) fetchProfile(session.user.id);
     });
 
@@ -96,7 +106,7 @@ export function useAuth() {
       (_event, session) => {
         setQueryCacheUser(session?.user?.id ?? null);
         dropOtherUnsavedDrafts(session?.user?.id ?? null);
-        setState({ user: session?.user ?? null, session, loading: false });
+        setState({ user: session?.user ?? null, session, loading: false, unavailable: false });
         if (session?.user) fetchProfile(session.user.id);
         else { setProfile(null); profiledUserRef.current = null; }
       }
@@ -184,6 +194,7 @@ export function useAuth() {
     session: state.session,
     profile,
     loading: state.loading,
+    unavailable: state.unavailable,
     isAuthenticated: !!state.user,
     signUp,
     signIn,

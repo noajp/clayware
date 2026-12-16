@@ -114,7 +114,8 @@ export function occurrenceFromRunEvent(row: RunEventFailureRow): FailureOccurren
 
 export interface FailureDetailRow {
   id: string;
-  activity_space_id: string;
+  /** Null for a personal (Space-less) run. */
+  activity_space_id: string | null;
   element_id: string | null;
   failure_detail: unknown;
   finished_at: string | null;
@@ -125,6 +126,11 @@ export interface FailureDetailRow {
  *  policy / layer). An unsealed or misshapen detail maps to nothing —
  *  the aggregation counts sealed records, not guesses. */
 export function occurrenceFromFailureDetail(row: FailureDetailRow): FailureOccurrence | null {
+  // failure_modes is per-Space. A personal run has no Space to file
+  // under, and letting its null into the modes read made PostgREST
+  // refuse the whole pass (invalid uuid "null") — the cursor never
+  // advanced, so the every-minute tick failed the same way forever.
+  if (!row.activity_space_id) return null;
   const d = row.failure_detail;
   if (!d || typeof d !== "object" || Array.isArray(d)) return null;
   const cls = (d as { class?: unknown }).class;

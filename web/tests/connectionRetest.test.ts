@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 const mod = await import(new URL('../../supabase/functions/_shared/connectionRetest.ts', import.meta.url).pathname);
-const { dueRetests } = mod;
+const { dueRetests, retestClaimFilters } = mod;
 
 const now = new Date('2026-12-04T00:00:00Z');
 const settings = new Map([
@@ -43,5 +43,19 @@ describe('dueRetests (P-05)', () => {
       row({ id: 'older', last_test: { at: '2026-11-10T00:00:00Z' } }),
     ];
     expect(dueRetests(rows, settings, now, 1).map((r: { id: string }) => r.id)).toEqual(['older']);
+  });
+});
+
+describe('retestClaimFilters', () => {
+  it('filters on JSON paths, never the whole last_test object', () => {
+    expect(retestClaimFilters({ at: '2026-11-20T00:00:00Z', ok: false })).toEqual([
+      { column: 'last_test->>at', value: '2026-11-20T00:00:00Z' },
+      { column: 'last_test->>retest_claimed_at', value: null },
+    ]);
+    expect(retestClaimFilters(null)).toEqual([
+      { column: 'last_test->>at', value: null },
+      { column: 'last_test->>retest_claimed_at', value: null },
+    ]);
+    expect(retestClaimFilters({ at: 'a', retest_claimed_at: 'b' }).map((f: { value: string }) => f.value)).toEqual(['a', 'b']);
   });
 });

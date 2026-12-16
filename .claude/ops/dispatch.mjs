@@ -84,6 +84,14 @@ export const ALLOWED_TOOLS = [
 
 // ── Pure ─────────────────────────────────────────────────────────────────────
 
+/** How long to wait before the next poll, by consecutive failures: a
+ *  minute while healthy, then doubling to a half hour. A database that
+ *  is down (or a query this checkout gets wrong) is not hit every
+ *  minute forever. Pure. */
+export function pollDelayMs(failures) {
+  return Math.min(60_000 * 2 ** Math.max(0, failures), 30 * 60_000)
+}
+
 /**
  * The Elements to start now, in order: sprint work first, then oldest. Pure.
  *
@@ -359,7 +367,16 @@ if (isMain) {
   }
   const db = board(loadEnv())
   const logKey = lockKey()
-  const tick = () => pass(db, logKey, dryRun).catch((err) => console.log(`ERROR     ${err.message}`))
+  let failures = 0
+  const tick = async () => {
+    try { await pass(db, logKey, dryRun); failures = 0 } catch (err) {
+      failures += 1
+      console.log(`ERROR     ${err.message}`)
+    }
+  }
   await tick()
-  if (!once && !dryRun) setInterval(tick, 60_000)
+  if (!once && !dryRun) {
+    const again = () => setTimeout(async () => { await tick(); again() }, pollDelayMs(failures))
+    again()
+  }
 }
