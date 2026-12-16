@@ -55,6 +55,7 @@ import {
 import {
   buildCopilotTurn, foldCopilotContext, type CopilotTurn, type GeneratedFileSource,
 } from "../../../_shared/copilotTurn.ts";
+import { loadSessionAi } from "../../../_shared/aiDefinitionDb.ts";
 import {
   COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages,
 } from "../../../_shared/copilotAnchor.ts";
@@ -195,14 +196,21 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const startCost = chatStartCost(a.body, run);
   // chat-model-choice: pin the chosen model on the run row at slice 0 (if valid),
   // and keep run.model fixed for every subsequent slice and price calculation.
-  const requestedModel: AgentModel | null = !run.transcript && isAgentModel(a.body.model) ? a.body.model : null;
+  // The conversation's current AI definition, when it has one
+  // (aiDefinitionDb.ts, read under the person's RLS). Its model pins a
+  // fresh run and its effort stands over the composer's; switching AI
+  // mid-run does not yet retire the run, so a pinned model stays pinned
+  // until the run does (the design's next step).
+  const sessionAi = await loadSessionAi(userDb, sessionId);
+  const requestedModel: AgentModel | null = !run.transcript && sessionAi
+    ? sessionAi.model
+    : !run.transcript && isAgentModel(a.body.model) ? a.body.model : null;
   const runModel: AgentModel = isAgentModel(run.model) ? run.model : (requestedModel ?? DEFAULT_AGENT_MODEL);
   if (!run.model && runModel) {
     await admin.from("agent_runs").update({ model: runModel }).eq("id", run.id);
   }
-  const requestedEffort = a.body.effort === "low" || a.body.effort === "medium" || a.body.effort === "high"
-    ? a.body.effort
-    : undefined;
+  const requestedEffort = sessionAi?.effort
+    ?? (a.body.effort === "low" || a.body.effort === "medium" || a.body.effort === "high" ? a.body.effort : undefined);
   let lastContextTokens = 0;
   let compactedThisTurn = false;
   let remindersThisMessage = 0;
@@ -300,6 +308,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const turn: CopilotTurn = await buildCopilotTurn({
     userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
     model: runModel,
+    ...(sessionAi ? { ai: sessionAi } : {}),
     unavailableTools,
     unattended,
     // Files the code execution sandbox made, fetched by id with the
@@ -441,6 +450,15 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       },
     },
   });
+  // The run's snapshot of who it ran as: the definition revision and the
+  // effective capabilities, never the behavior text. Best effort — a
+  // schema that has not migrated yet simply does not carry it.
+  if (sessionAi && turn.effectiveCapabilities) {
+    await admin.from("agent_runs").update({
+      ai_definition_revision_id: sessionAi.revisionId,
+      ai_effective_capabilities: turn.effectiveCapabilities,
+    }).eq("id", run.id).then(() => {}, () => {});
+  }
   // Freeze static system + tool definitions on the first call of a conversation
   // (chat-prefix-freeze / CUX-00). Later slices keep the exact same prefix and
   // append newly appeared tools as deferred; removed tools are refused before
