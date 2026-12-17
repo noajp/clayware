@@ -25,6 +25,10 @@ export interface ChatAnnounced {
   connectors?: string;
   /** The configured AI models last announced (aiModelChange.ts). */
   aiModels?: string;
+  /** The AI definition section last announced (aiDefinition.ts).
+   *  Absent on a transcript frozen before it was announced at all,
+   *  so such a conversation hears who it is on its next message. */
+  aiDefinition?: string;
   memoryIndexIds?: string[];
   memoryBodyIds?: string[];
   removedTools?: string[];
@@ -50,6 +54,7 @@ export interface TurnContextDeltaInput {
   connectorsSection?: string;
   connectorsIndex?: string;
   aiModelsSection?: string;
+  aiDefinitionSection?: string;
   memoriesText?: string;
   memoryIndexIds?: string[];
   memoryBodyIds?: string[];
@@ -74,9 +79,26 @@ export function buildTurnContextDelta(input: TurnContextDeltaInput): {
     tone: prev.tone,
     connectors: prev.connectors,
     aiModels: prev.aiModels,
+    aiDefinition: prev.aiDefinition,
     memoryIndexIds: prev.memoryIndexIds ? [...prev.memoryIndexIds] : [],
     memoryBodyIds: prev.memoryBodyIds ? [...prev.memoryBodyIds] : [],
   };
+
+  // Who this turn runs as, first: the static prefix is frozen and
+  // shared, so a definition's name and role arrive only here — on
+  // the first message, on a switch, on an edit, and on the next
+  // message of a conversation frozen before this was announced
+  // (its prefix may still open with Clay's name; the section says
+  // whose name that is). A definition that went away is announced
+  // too, or the old face would keep answering.
+  const aiDefinition = input.aiDefinitionSection?.trim() ?? "";
+  if (aiDefinition !== (prev.aiDefinition ?? "")) {
+    parts.push(aiDefinition || [
+      "# いまのAI（名前と役割の正本）",
+      "AI定義は示されていません。あなたは Clay です。以前に示されたAI定義の名前・役割・振る舞いは引き継がないでください。",
+    ].join("\n"));
+    next.aiDefinition = aiDefinition;
+  }
 
   // Location / date block
   const ctxLines: string[] = [];

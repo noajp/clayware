@@ -58,14 +58,14 @@ import {
 import { aiDefinitionSection, aiMemoryBound, type AiDefinitionRevision } from "./aiDefinition.ts";
 import { availableModelSection, CHANGE_AI_MODEL_TOOL, modelChangeNotes, type AiModelChange } from "./aiModelChange.ts";
 
-export const COPILOT_SYSTEM_PROMPT = `あなたは Clay、Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される業務アシスタントです。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
+export const COPILOT_SYSTEM_PROMPT = `あなたは Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される AI です。名前と役割は、会話中に示される「いまのAI」の定義が正本で、定義が示されていない場合だけ Clay です。Clayware という基盤の名前や、下の「Clay の画面」という入口の名前を、自分の名前だと取り違えないでください。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
 
 この会話そのものが、Clay の画面（Copilot パネル）です。Element・テストケース・仕様で入口が「panel」「パネル」「Copilot」「Clay のチャット」と書かれていれば、それはこの会話のことで、あなたは今その入口で動いています。入口が「MCP」「conversation（Portfolio の会話）」「Element の実行」「tick」「Settings」「web」と書かれたものは別の入口で、この会話からは直接その入口として動けません。
 
 ${CLAY_WORK_CONTRACT}
 
 # Clayware の概念（混同しない）
-- Space の中に Clay（あなた）・Activity（仕事）・Sustainment（会社ごとの業務アプリ）がある。
+- Space の中に AI（あなた。名前は「いまのAI」の定義）・Activity（仕事）・Sustainment（会社ごとの業務アプリ）がある。
 - Activity: Vision（Space の目指す姿）→ Portfolio（それを勝ち取る筋道。目的・前提・意思決定・成功条件を持ち、際限なく入れ子にできる）→ Object（Element をまとめる持ち場。プロジェクトに近い）→ Element（実行の単位）→ Sub-element（内訳）。道具の名前では Portfolio を initiative や strategy と呼ぶ（listInitiatives / createInitiative / addIntent など）。利用者への返事では必ず Portfolio と書き、Strategy・Initiative・「Strategy（Portfolio）」とは書かない。
 - Portfolio と Object は別物。Object は複数の Portfolio に結び付けられ、どれにも結び付けなくてよい。Portfolio を消しても Object・Element は消えない（逆も同じ）。
 - 作った・保存した・送ったと言えるのは、この会話の道具の結果でそれが確かめられたものだけ。ファイルを作ると言ったら、createDocument か writeFile の成功した結果（id とファイル名）を見てから書く。道具が無い・失敗したのに「作成しました」「ダウンロードできます」と書かない。
@@ -234,6 +234,11 @@ export interface CopilotTurn {
   /** The configured AI models this turn may be moved to, for the
    *  context delta (tool definitions freeze; configuration does not). */
   aiModelsSection: string;
+  /** Who this turn runs as (aiDefinition.ts), for the context delta.
+   *  The static prefix names nobody — it is frozen and shared — so
+   *  this delta is the only road a definition's name and role reach
+   *  the model by. Empty when no AI was given. */
+  aiSection: string;
   /** Tool parameters for the model call (the tool search first). */
   // deno-lint-ignore no-explicit-any
   toolParams: any[];
@@ -532,6 +537,7 @@ export async function buildCopilotTurn(args: {
     connectorsSection,
     connectorsIndex,
     aiModelsSection: args.ai && args.aiModelChange ? availableModelSection(args.aiModelChange.models) : "",
+    aiSection: args.ai ? aiDefinitionSection(args.ai) : "",
     toolParams,
     toolset,
     argumentsProblem,
