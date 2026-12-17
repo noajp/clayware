@@ -1114,6 +1114,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       connectorsSection: turn.connectorsSection,
       connectorsIndex: turn.connectorsIndex,
       aiModelsSection: turn.aiModelsSection,
+      aiDefinitionSection: turn.aiSection,
       announced,
     });
     announced = {

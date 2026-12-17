@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const ctxMod = await import(new URL('../../supabase/functions/_shared/chatContext.ts', import.meta.url).pathname);
 const turnMod = await import(new URL('../../supabase/functions/_shared/copilotTurn.ts', import.meta.url).pathname);
+const defMod = await import(new URL('../../supabase/functions/_shared/aiDefinition.ts', import.meta.url).pathname);
 
 describe('chatContext (chat-prefix-freeze + CUX-00 + chat-wire-stable)', () => {
   it('announces full context on first turn, nothing when unchanged, and only delta on change', () => {
@@ -149,6 +151,52 @@ describe('chatContext (chat-prefix-freeze + CUX-00 + chat-wire-stable)', () => {
     expect(fallback.usedBeta).toBe(false);
     expect(JSON.stringify(fallback.messages[1])).toContain('slack__post');
     expect(JSON.stringify(fallback.messages[1])).toContain('gmail__send');
+  });
+
+  it('announces who the turn runs as, and only when that changed', async () => {
+    const ai = {
+      definitionId: 'd1', revisionId: 'r1', revision: 1, name: 'テストAI', role: '本番実証の相棒',
+      behavior: '短く答える。', model: 'claude-sonnet-5-5', effort: 'medium', capabilities: {},
+      memoryScope: 'conversation', caution: 'standard', avatarUrl: null, avatarColor: null,
+    };
+    const turn = await turnMod.buildCopilotTurn({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      userDb: {} as any, admin: null,
+      context: { today: '2026-12-17' }, supabaseUrl: null,
+      actor: { agent: 'Clayware Copilot', userId: 'u1' }, ai,
+    });
+    // The frozen, shared prefix names nobody; the delta is the road.
+    expect(turn.staticSystem).not.toContain('あなたは Clay、');
+    expect(turn.staticSystem).not.toContain('Clay（あなた）');
+    expect(turn.aiSection).toContain('あなたは「テストAI」です');
+    // And the driver actually takes that road: the section used to
+    // sit in a context block no driver read, so a test AI answered
+    // as Clay in production.
+    const driver = readFileSync(
+      new URL('../../supabase/functions/clay/engine/drivers/chat.ts', import.meta.url), 'utf8');
+    expect(driver).toContain('aiDefinitionSection: turn.aiSection');
+
+    const input = { context: { today: '2026-12-17' }, aiDefinitionSection: turn.aiSection };
+    // A transcript frozen before this was announced hears it next message.
+    const first = ctxMod.buildTurnContextDelta({ ...input, announced: { date: 'ユーザーの業務日付: 2026-12-17' } });
+    expect(first.deltaText).toContain('あなたは「テストAI」です');
+    expect(first.deltaText).toContain('役割は「本番実証の相棒」です');
+    expect(first.deltaText).toContain('あなたは Clay ではありません');
+    expect(ctxMod.buildTurnContextDelta({ ...input, announced: first.nextAnnounced }).deltaText).toBeNull();
+
+    // A switch or an edit announces the new face; no definition
+    // announces Clay again rather than leaving the old face on.
+    const switched = ctxMod.buildTurnContextDelta({
+      context: { today: '2026-12-17' },
+      aiDefinitionSection: defMod.aiDefinitionSection({ ...ai, name: '調査員', role: '裏取る' }),
+      announced: first.nextAnnounced,
+    });
+    expect(switched.deltaText).toContain('あなたは「調査員」です');
+    const gone = ctxMod.buildTurnContextDelta({
+      context: { today: '2026-12-17' }, announced: switched.nextAnnounced,
+    });
+    expect(gone.deltaText).toContain('あなたは Clay です');
+    expect(gone.deltaText).toContain('引き継がないで');
   });
 
   it('diffs frozen vs live connector tool frames (CM-04)', () => {
