@@ -291,6 +291,7 @@ const SURFACE_MESSAGES: Record<string, Row> = {
   'This conversation only': ['この会話だけ', '이 대화만', 'Cette conversation seulement', 'Solo esta conversación'],
   'Reads no long-term memory and keeps none': ['長期記憶は読まず、残しもしません', '장기 기억을 읽지도, 남기지도 않습니다', 'Ne lit aucune mémoire à long terme et n’en garde aucune', 'No lee memoria a largo plazo ni guarda ninguna'],
   'This AI only': ['このAIだけ', '이 AI만', 'Cette IA seulement', 'Solo esta IA'],
+  '{name} only': ['{name} だけ', '{name}만', '{name} seulement', 'Solo {name}'],
   'Only what this AI and you kept': ['このAIと本人の間で残した記憶だけ', '이 AI와 당신 사이에 남긴 기억만', 'Seulement ce que cette IA et vous avez gardé', 'Solo lo que esta IA y tú guardaron'],
   'My memory': ['私の記憶', '내 기억', 'Ma mémoire', 'Mi memoria'],
   'Your own memory, never the shared one': ['本人の記憶だけ。共有の記憶は読みません', '당신의 기억만. 공유 기억은 읽지 않습니다', 'Votre mémoire, jamais la mémoire partagée', 'Tu memoria, nunca la compartida'],

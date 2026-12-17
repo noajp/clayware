@@ -58,7 +58,7 @@ import {
 import {
   buildCopilotTurn, foldCopilotContext, type CopilotTurn, type GeneratedFileSource,
 } from "../../../_shared/copilotTurn.ts";
-import { changeSessionAiModel, loadSessionAi } from "../../../_shared/aiDefinitionDb.ts";
+import { changeSessionAiModel, loadAiRevision, loadSessionAi } from "../../../_shared/aiDefinitionDb.ts";
 import { aiMemoryBound } from "../../../_shared/aiDefinition.ts";
 import {
   chatModelForRun, explicitModelChangeRequest, shouldRetireForModelChange,
@@ -178,7 +178,17 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   // (aiDefinitionDb.ts, read under the person's RLS), read before the
   // transcript: a model changed in Settings or by asking in Chat is
   // found here, at the next message, not whenever the run happens to end.
-  const sessionAi = await loadSessionAi(userDb, sessionId);
+  // A fresh message takes the conversation's current AI. Anything
+  // else — a slice continuation, an approval decision, a question
+  // answer, a delegated report — finishes under the immutable
+  // revision pinned when that turn began, so editing or switching
+  // the AI meanwhile never re-signs work already in flight. A turn
+  // kept before the pin existed has none, and is not guessed at.
+  const sessionAi = isMessage
+    ? await loadSessionAi(userDb, sessionId)
+    : run.transcript?.turnAiRevisionId
+    ? await loadAiRevision(userDb, run.transcript.turnAiRevisionId)
+    : null;
   // If an idle run was frozen on an older toolsetVersion and a fresh message
   // arrives with no pending approval, reset its frozen prefix and re-seed from
   // the kept session messages so new core tools take effect cleanly (CUX-00).
@@ -626,6 +636,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     announced,
     deliveredRuns,
     wavesSinceMessage,
+    ...(sessionAi ? { turnAiRevisionId: sessionAi.revisionId } : {}),
     call: callState,
     engine: engineSnapshot,
     ...(turnMeta.length ? { turnMeta } : {}),

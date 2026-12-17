@@ -19,6 +19,9 @@ import { PromotionDraftDialog } from '@/AIP/harness/PromotionDrafts';
 import { useDefinitions } from '@/hooks/definitionData';
 import { Select } from '@/ui/select';
 import { Checkbox } from '@/ui/checkbox';
+import { AiFace } from '@/AIP/ai/AiCreator';
+import { useAiDefinitions } from '@/AIP/ai/aiCreatorData';
+import { standingAiById, type AiDefinition } from '@/AIP/ai/aiCreatorModel';
 
 // Memory, where a person controls it (Memory PR4): the auto-capture
 // toggle, the kept memories themselves — read, corrected, pinned,
@@ -43,9 +46,27 @@ interface ViewProps {
   captureEditable: boolean;
   onToggleCapture: (on: boolean) => Promise<void>;
   shareSpaces: { id: string; name: string }[] | null;
+  /** The standing AIs, so an AI's own memory can say whose it is.
+   *  Empty for a Space: a shared memory never names an AI. */
+  ais: readonly AiDefinition[];
 }
 
-function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapture, shareSpaces }: ViewProps) {
+/** Whose memory this is, when it is one AI's alone: its face and
+ *  name. An AI no longer standing is not renamed another — the row
+ *  still says it is one AI's, without a face. */
+function AiOwner({ memory, ais }: { memory: Memory; ais: readonly AiDefinition[] }) {
+  const { t } = useI18n();
+  if (!memory.ai_definition_id) return null;
+  const owner = standingAiById(memory.ai_definition_id, ais);
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded bg-muted/60 py-0.5 pl-0.5 pr-1.5 text-[11px] text-muted-foreground">
+      {owner && <AiFace name={owner.name} avatarUrl={owner.avatarUrl} avatarColor={owner.avatarColor} size={14} />}
+      {owner ? t('{name} only', { name: owner.name }) : t('This AI only')}
+    </span>
+  );
+}
+
+function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapture, shareSpaces, ais }: ViewProps) {
   const { t, locale } = useI18n();
   const [layer, setLayer] = useState<MemoryLayer | 'all'>('all');
   const [kind, setKind] = useState<MemoryKind | 'all'>('all');
@@ -147,7 +168,10 @@ function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapt
           <ul className="mt-1.5 space-y-1">
             {candidates.map((m) => (
               <li key={m.id} className="flex items-baseline justify-between gap-3 text-[12px]">
-                <button type="button" className="text-left text-foreground hover:underline" onClick={() => { setOpenId(m.id); setLayer('durable'); }}>{m.title}</button>
+                <span className="flex min-w-0 items-center gap-2">
+                  <button type="button" className="text-left text-foreground hover:underline" onClick={() => { setOpenId(m.id); setLayer('durable'); }}>{m.title}</button>
+                  <AiOwner memory={m} ais={ais} />
+                </span>
                 <span className="flex shrink-0 items-baseline gap-2">
                   <span className="text-muted-foreground">{t('Used {n} times', { n: m.use_count })}</span>
                   {m.activity_space_id && (
@@ -179,6 +203,7 @@ function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapt
                 <span className="flex items-baseline gap-2">
                   <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[11px] text-muted-foreground">{kindLabel(m.kind)}</span>
                   <span className="text-[13px] text-foreground">{m.title}</span>
+                  <AiOwner memory={m} ais={ais} />
                   {m.pinned && <span className="shrink-0 text-[11px] text-muted-foreground">{t('Pinned')}</span>}
                   {m.status !== 'active' && <span className="shrink-0 text-[11px] text-muted-foreground">{m.status === 'superseded' ? t('Superseded') : m.status === 'expired' ? t('Expired') : t('Archived')}</span>}
                 </span>
@@ -299,6 +324,7 @@ export function SpaceMemorySettings({ spaceId, isOwner, userId }: { spaceId: str
         captureEditable={isOwner}
         onToggleCapture={(on) => setSpaceAutoCapture(spaceId, on)}
         shareSpaces={null}
+        ais={[]}
       />
     </SettingsIsland>
   );
@@ -307,6 +333,7 @@ export function SpaceMemorySettings({ spaceId, isOwner, userId }: { spaceId: str
 export function PersonalMemorySettings({ userId }: { userId: string }) {
   const { t } = useI18n();
   const state = usePersonalMemories(userId);
+  const { ais } = useAiDefinitions();
   const [spaces, setSpaces] = useState<{ id: string; name: string }[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -322,6 +349,7 @@ export function PersonalMemorySettings({ userId }: { userId: string }) {
         captureEditable
         onToggleCapture={(on) => setPersonalAutoCapture(userId, on)}
         shareSpaces={spaces}
+        ais={ais}
       />
     </SettingsIsland>
   );

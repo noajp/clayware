@@ -361,6 +361,13 @@ export type Transcript = {
   messageStartTurns?: number;
   /** Continuations consumed by the current chat message (reset on each new user message). */
   messageContinuations?: number;
+  /** The immutable AI revision the chat turn in flight started under
+   *  (ai_definitions). Pinned when the person's message lands, so a
+   *  continuation, decision, question answer or delegated report is
+   *  finished — and signed — by that AI, however the definition was
+   *  edited or the conversation switched meanwhile. Absent on turns
+   *  kept before AIs existed: those are never attributed by guess. */
+  turnAiRevisionId?: string;
   /** Child run ids whose settled status has already been announced to this chat (D6). */
   deliveredRuns?: string[];
   /** A heartbeat run's digest memory: what its wake told, so the next

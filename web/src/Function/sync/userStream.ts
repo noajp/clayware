@@ -149,6 +149,15 @@ export function onNotificationPing(listener: NotificationListener): () => void {
 
 const runListeners = new Map<string, Set<() => void>>();
 /** A followed Clay run wakes here when its steps or state are written. */
+const anyRunListeners = new Set<() => void>();
+/** Any of this person's conversation runs moved. The requests list
+ *  hears it here; it does not know the run ids in advance, and a
+ *  delegated Element run sends no run ping at all. */
+export function onAnyRunPing(listener: () => void): () => void {
+  anyRunListeners.add(listener);
+  return () => { anyRunListeners.delete(listener); };
+}
+
 export function onRunPing(runId: string, listener: () => void): () => void {
   const set = runListeners.get(runId) ?? new Set();
   set.add(listener);
@@ -196,6 +205,7 @@ async function applyPing(qc: QueryClient, p: Ping): Promise<void> {
       return;
     case 'run':
       for (const id of ids) for (const listener of runListeners.get(id) ?? []) listener();
+      if (ids.length) for (const listener of anyRunListeners) listener();
       return;
   }
 }

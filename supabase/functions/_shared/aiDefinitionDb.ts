@@ -43,12 +43,13 @@ async function standing(userDb: SupabaseClient, row: DefinitionRow): Promise<Def
   return (data as DefinitionRow | null) ?? row;
 }
 
-async function revisionOf(userDb: SupabaseClient, row: DefinitionRow): Promise<AiDefinitionRevision | null> {
-  if (!row.current_revision_id || row.archived_at) return null;
+async function revisionById(
+  userDb: SupabaseClient, row: DefinitionRow, revisionId: string,
+): Promise<AiDefinitionRevision | null> {
   const { data } = await userDb
-    .from("ai_definition_revisions").select("*").eq("id", row.current_revision_id).maybeSingle();
+    .from("ai_definition_revisions").select("*").eq("id", revisionId).maybeSingle();
   const revision = revisionOfRow(data as Record<string, unknown> | null);
-  if (!revision) return null;
+  if (!revision || revision.definitionId !== row.id) return null;
   // A preset slot's memory stays under the preset's id: editing the
   // face writes the person's own definition, and what the AI learned
   // before the edit must not be orphaned by it.
@@ -61,6 +62,33 @@ async function revisionOf(userDb: SupabaseClient, row: DefinitionRow): Promise<A
     basedOnPresetKey: row.based_on_preset_key,
     memoryDefinitionId: preset?.id ?? row.id,
   };
+}
+
+async function revisionOf(userDb: SupabaseClient, row: DefinitionRow): Promise<AiDefinitionRevision | null> {
+  if (!row.current_revision_id || row.archived_at) return null;
+  return revisionById(userDb, row, row.current_revision_id);
+}
+
+/** One immutable revision by id, under the person's RLS — the AI a
+ *  turn in flight started under (the chat driver pins the id on the
+ *  transcript). Editing, switching or archiving the AI meanwhile
+ *  never changes who finishes the turn, and a revision someone else
+ *  owns simply does not come back. Null when it cannot be read: the
+ *  turn then carries no attribution rather than a guessed one. */
+export async function loadAiRevision(
+  userDb: SupabaseClient,
+  revisionId: string,
+): Promise<AiDefinitionRevision | null> {
+  try {
+    const { data } = await userDb
+      .from("ai_definition_revisions").select("definition_id").eq("id", revisionId).maybeSingle();
+    const definitionId = (data as { definition_id?: string } | null)?.definition_id;
+    if (!definitionId) return null;
+    const row = await definitionBy(userDb, "id", definitionId);
+    return row ? await revisionById(userDb, row, revisionId) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function loadSessionAi(

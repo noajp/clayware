@@ -71,6 +71,10 @@ export function forkKeptMessages(
       ...(m.sources?.length ? { sources: m.sources } : {}),
       ...(m.chartColors && Object.keys(m.chartColors).length ? { chartColors: m.chartColors } : {}),
       ...(m.stopped ? { stopped: true } : {}),
+      // Who said it is part of the record, like the words: a fork
+      // keeps each answer's AI, as they stood then. The run id in it
+      // is history, not a live card — nothing acts through it.
+      ...(m.role === 'assistant' && m.ai ? { ai: m.ai } : {}),
       ...(m.role === 'assistant' ? { done: true } : {}),
     };
   });

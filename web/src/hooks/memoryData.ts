@@ -26,9 +26,11 @@ export interface MemoryListState {
 }
 
 // ai_definition_id (20270404090000) is newer than the generated
-// types, and the lists above must load before it lands: the column
-// is read on its own, only where a write must keep the home, and a
-// schema without it answers null.
+// types, and the lists must load before it lands: the personal list
+// asks for it and falls back without it, a write reads it on its
+// own, and a schema without it answers null. A shared memory can
+// never name an AI (the migration's constraint), so the Space list
+// does not ask.
 const untyped = supabase as unknown as SupabaseClient;
 async function aiDefinitionIdOf(id: string): Promise<string | null> {
   const { data, error } = await untyped.from('memories').select('ai_definition_id').eq('id', id).maybeSingle();
@@ -72,9 +74,10 @@ export function usePersonalMemories(userId: string | null): MemoryListState {
   const query = useQuery({
     queryKey: personalKey(userId),
     queryFn: async () => {
+      const personal = (cols: string) => untyped.from('memories').select(cols).eq('scope', 'personal').eq('user_id', userId!)
+        .order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(300);
       const [mem, profile] = await Promise.all([
-        supabase.from('memories').select(ROW_COLS).eq('scope', 'personal').eq('user_id', userId!)
-          .order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(300),
+        personal(`${ROW_COLS}, ai_definition_id`).then((r) => (r.error ? personal(ROW_COLS) : r)),
         supabase.from('profiles').select('memory_auto_capture').eq('id', userId!).maybeSingle(),
       ]);
       if (mem.error) throw mem.error;

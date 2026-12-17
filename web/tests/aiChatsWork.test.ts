@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiIdForSession, chatsByAi, standingAis, type AiDefinition } from '@/AIP/ai/aiCreatorModel';
+import { aiIdForSession, chatsByAi, standingAiById, standingAis, type AiDefinition } from '@/AIP/ai/aiCreatorModel';
 import { patchWorkElements, unfiledRequests, workElementIds, workTree, type WorkElement } from '@/AIP/ai/aiWorkModel';
 import type { ClayRequest } from '@/AIP/ai/clayRequestModel';
 
@@ -80,5 +80,23 @@ describe('work in the sidebar', () => {
     expect(out[1]).toMatchObject({ status: 'done', progress: 100 });
     expect(out[1]).not.toHaveProperty('description');
     expect(patchWorkElements(out, [], ['part']).map((e) => e.id)).toEqual(['big', 'small']);
+  });
+});
+
+describe('whose memory it is', () => {
+  const ais = standingAis([
+    ai('clay-preset', { presetKey: 'clay', name: 'Clay' }),
+    ai('my-clay', { basedOnPresetKey: 'clay', name: '相棒' }),
+    ai('mine', { name: '調査員' }),
+  ], ['clay']);
+
+  it('a memory kept before a preset was edited answers to the edited face', () => {
+    expect(standingAiById('clay-preset', ais)?.name).toBe('相棒');
+    expect(standingAiById('mine', ais)?.name).toBe('調査員');
+  });
+
+  it('no AI, or one no longer standing, is never shown as another', () => {
+    expect(standingAiById(null, ais)).toBeNull();
+    expect(standingAiById('archived', ais)).toBeNull();
   });
 });

@@ -248,3 +248,29 @@ export function lineTitle(line: ClayLine): ClayText {
   const message = verb === 'Deleting' ? 'Deleted {thing}' : verb === 'Creating' || /^write/.test(line.tool) ? 'Made {thing}' : 'Updated {thing}';
   return { message, values: { thing: thing ?? line.tool } };
 }
+
+/** How often the requests read may be woken by a realtime ping. A
+ *  conversation's run pings on every step it writes, and one read is
+ *  four queries (runs, steps, approvals, questions), so pings are
+ *  gathered: the first reads at once, the rest of the window ride
+ *  one trailing read. */
+const REQUEST_PING_GAP_MS = 15_000;
+
+/** Pure. When a ping may read the requests again: 0 at once, else
+ *  the wait until the gap since the last ping-read has passed. */
+export function requestPingDelayMs(lastReadAt: number, now: number): number {
+  return Math.max(0, lastReadAt + REQUEST_PING_GAP_MS - now);
+}
+
+/** Pure. The requests read's fallback interval — a safety net, not
+ *  the mechanism. A conversation run's steps and state, and the
+ *  notifications work leaves, arrive as pings (userStream.ts), and
+ *  the channel rejoining reads everything again. What no ping
+ *  covers is a delegated Element run and the approval and question
+ *  rows themselves, so work in motion is re-read once a minute;
+ *  at rest only a run begun elsewhere without a conversation step
+ *  or a notification can be missing, and five minutes bounds that
+ *  for four queries. */
+export function clayRequestsIntervalMs(requests: readonly Pick<ClayRequest, 'state'>[]): number {
+  return requests.some((r) => r.state === 'working' || r.state === 'waiting') ? 60_000 : 300_000;
+}

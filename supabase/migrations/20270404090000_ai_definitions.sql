@@ -92,16 +92,31 @@ begin
       with check (owner_user_id = (select auth.uid()) and preset_key is null)
   $p$;
   -- The owner moves the current pointer or archives; the pointer may
-  -- only name a revision of this same definition.
+  -- only name a revision of this same definition. The check runs as
+  -- definer: a policy on ai_definitions reading the revisions, whose
+  -- own read policy reads ai_definitions back, is infinite recursion
+  -- in Postgres (proven on a real Postgres, 2026-12-17 — every
+  -- update, the pointer move included, failed).
+  execute $f$
+    create or replace function public.ai_revision_of_own_definition(_revision_id uuid, _definition_id uuid)
+    returns boolean language sql stable security definer set search_path to 'public' as $fn$
+      select exists (
+        select 1 from public.ai_definition_revisions r
+        join public.ai_definitions d on d.id = r.definition_id
+        where r.id = _revision_id and r.definition_id = _definition_id
+          and d.owner_user_id = auth.uid())
+    $fn$
+  $f$;
+  execute 'revoke all on function public.ai_revision_of_own_definition(uuid, uuid) from public, anon';
+  execute 'grant execute on function public.ai_revision_of_own_definition(uuid, uuid) to authenticated, service_role';
   execute 'drop policy if exists ai_definitions_update on public.ai_definitions';
   execute $p$
     create policy ai_definitions_update on public.ai_definitions for update to authenticated
       using (owner_user_id = (select auth.uid()))
       with check (
         owner_user_id = (select auth.uid()) and preset_key is null
-        and (current_revision_id is null or exists (
-          select 1 from public.ai_definition_revisions r
-          where r.id = current_revision_id and r.definition_id = ai_definitions.id))
+        and (current_revision_id is null
+          or public.ai_revision_of_own_definition(current_revision_id, ai_definitions.id))
       )
   $p$;
   execute 'drop policy if exists ai_definition_revisions_read on public.ai_definition_revisions';
@@ -218,6 +233,10 @@ begin
     -- nobody else's. 'space' is an eval run's shared-only reading.
     -- The ranking is 20270305090000's, unchanged.
     execute 'drop function if exists public.search_memories(text, uuid, uuid, integer)';
+    -- Replay: the six-argument form below is a different signature,
+    -- so dropping only the old one left it standing and the create
+    -- failed (proven on a real Postgres, 2026-12-17).
+    execute 'drop function if exists public.search_memories(text, uuid, uuid, integer, uuid, text)';
     execute $f$
       create function public.search_memories(
         p_query text,

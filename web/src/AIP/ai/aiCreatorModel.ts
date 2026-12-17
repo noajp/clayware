@@ -219,6 +219,15 @@ export function standingAis(ais: AiDefinition[], order: readonly string[]): AiDe
   return [...slots, ...ais.filter((a) => !a.presetKey && !shown.has(a.id))];
 }
 
+/** Pure. The standing AI a stored definition id names, or null when
+ *  none does — an archived or unknown AI is never shown as another.
+ *  A memory kept before a preset was edited still carries the
+ *  preset's id, so the edited version answers for it (alsoIds). */
+export function standingAiById(id: string | null | undefined, ais: readonly AiDefinition[]): AiDefinition | null {
+  if (!id) return null;
+  return ais.find((a) => a.id === id || a.alsoIds?.includes(id)) ?? null;
+}
+
 /** Pure. Which standing AI a conversation belongs to. No pick yet is
  *  the Clay slot — the same face the server runs — and a pick of a
  *  preset the person has since edited stands under their version. */
