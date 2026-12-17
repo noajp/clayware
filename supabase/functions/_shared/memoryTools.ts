@@ -229,7 +229,9 @@ async function forget(db: SupabaseClient, input: Record<string, unknown>, spaceI
   const { data: target, error } = await db.from("memories")
     .select("id, status, scope, activity_space_id, ai_definition_id").eq("id", id).maybeSingle();
   if (error) return { ok: false, error: error.message };
-  if (!target || !memoryReadable(target as MemoryToolRow & { scope: string }, bound, spaceId)) {
+  if (!target || !memoryReadable(
+    { scope: target.scope ?? "", activity_space_id: target.activity_space_id ?? null, ai_definition_id: target.ai_definition_id ?? null },
+    bound, spaceId)) {
     return { ok: false, error: "その記憶は見つかりませんでした。" };
   }
   if ((target as { status: string }).status === "forgotten") {
