@@ -100,8 +100,11 @@ export function resolveEffectiveCapabilities(
 // ── Which capability a tool belongs to ─────────────────────────────────────
 
 /** Runtime parts, not capabilities: conversation, plan, question cards
- *  and tool search are always there (design: 常にある実行環境の部品). */
-const ALWAYS_ON = new Set(["record_plan", "ask_question", "tool_search_tool_bm25"]);
+ *  and tool search are always there (design: 常にある実行環境の部品).
+ *  Changing the AI's own model is the person's act on their definition,
+ *  gated on their explicit words (aiModelChange.ts) — an AI with every
+ *  capability cut can still be moved to another model. */
+const ALWAYS_ON = new Set(["record_plan", "ask_question", "tool_search_tool_bm25", "change_ai_model"]);
 
 const BY_TOOL: Record<string, AiCapabilityId> = {
   web_search: "web",

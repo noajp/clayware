@@ -8,6 +8,7 @@ import { DEPENDENCY_TOOLS, DEPENDENCY_TOOL_NAMES, runDependencyTool } from "./de
 import { FILE_TOOLS, runFileTool } from "./fileTools.ts";
 import { HARNESS_TOOLS, HARNESS_WRITE_TOOLS, runHarnessTool } from "./harnessTools.ts";
 import { MEMORY_TOOLS, runMemoryTool } from "./memoryTools.ts";
+import type { AiMemoryBound } from "./memoryStore.ts";
 import { CONTEXT_TOOLS, CONTEXT_TOOL_NAMES, runContextTool } from "./contextTools.ts";
 import { SUSTAINMENT_READ_TOOLS, SUSTAINMENT_TOOLS, runSustainmentTool } from "./sustainment/sustainmentTools.ts";
 import { CONNECTION_TOOLS, runConnectionTool } from "./connectionTools.ts";
@@ -336,7 +337,12 @@ export function catalogDenyRefusal(name: string, input: Record<string, unknown>)
  */
 export async function runCatalogTool(
   db: SupabaseClient, name: string, input: Record<string, unknown>, actor: BoardActor,
-  under: { entry: Entry; approved?: boolean; spaceId?: string | null; runId?: string | null },
+  under: {
+    entry: Entry; approved?: boolean; spaceId?: string | null; runId?: string | null;
+    /** The AI this turn runs as, for the memory tools alone
+     *  (memoryStore.ts). The model never supplies it. */
+    aiMemory?: AiMemoryBound | null;
+  },
 ): Promise<ToolResult> {
   const tool = BY_NAME.get(name);
   if (!tool) return { ok: false, error: `Unknown tool: ${name}` };
@@ -380,7 +386,7 @@ export async function runCatalogTool(
       if (!actor.userId) return { ok: false, error: "予定は、サインインした人として作ります" };
       return await runAutomationTool(db, name, input, actor.userId, under.runId ?? null);
     }
-    if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, spaceId);
+    if (tool.area === "memory") return await runMemoryTool(db, name, input, actor, spaceId, under.aiMemory ?? null);
     if (name === "tableData" || name === "widgetBoard") return await runWidgetTool(db, name, input, spaceId);
     switch (tool.area) {
       case "strategy":

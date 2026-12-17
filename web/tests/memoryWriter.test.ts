@@ -31,6 +31,7 @@ function recordingDb(opts: { existing?: Existing[]; asideRows?: number; insertEr
         update: (v: Record<string, unknown>) => { entry.op = 'update'; entry.values = v; return b; },
         insert: (v: Record<string, unknown>) => { entry.op = 'insert'; entry.values = v; return b; },
         eq: (c: string, v: unknown) => { entry.filters.push([c, v]); return b; },
+        is: (c: string, v: unknown) => { entry.filters.push([c, v]); return b; },
         single: () => Promise.resolve(resultOf(entry)),
         then: (ok: (r: unknown) => unknown, no?: (e: unknown) => unknown) => Promise.resolve(resultOf(entry)).then(ok, no),
       };
@@ -145,7 +146,7 @@ describe('recall_memory is bounded by the entry’s Space', () => {
   it('searches with the Space it runs in', async () => {
     const { db, rpcCalls } = recallDb(null);
     await tools.runMemoryTool(db, 'recall_memory', { query: '担当' }, actor, 'space-1');
-    expect(rpcCalls).toEqual([{ fn: 'search_memories', args: { p_query: '担当', p_space_id: 'space-1', p_limit: 5 } }]);
+    expect(rpcCalls).toEqual([{ fn: 'search_memories', args: { p_query: '担当', p_space_id: 'space-1', p_limit: 5, p_ai_definition_id: null, p_memory_bound: null } }]);
   });
 
   it('outside any Space searches what the person may read', async () => {

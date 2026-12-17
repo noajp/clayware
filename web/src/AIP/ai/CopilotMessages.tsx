@@ -30,6 +30,7 @@ import { ConnectRequestCard } from '@/AIP/connectors/ConnectRequestCard';
 import { CredentialRequestCard } from '@/AIP/connectors/CredentialRequestCard';
 import { missingConnectors } from '@/AIP/harness/installFlow';
 import { useIntegrations } from '@/AIP/connectors/data';
+import { AiFace } from './AiCreator';
 
 const ChatChart = dynamic(() => import('./ChatChart'), { ssr: false, loading: () => <div className={`h-52 ${CHART_CARD_CLASS}`} /> });
 
@@ -113,6 +114,12 @@ export function CopilotMessageView({
   const timeline = streaming ? message.timeline : undefined;
   return (
     <div className="group space-y-2.5">
+      {message.ai && (
+        <div className="flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+          <AiFace name={message.ai.name} avatarUrl={message.ai.avatarUrl} avatarColor={message.ai.avatarColor} size={18} />
+          {message.ai.name}
+        </div>
+      )}
       {timeline ? (
         <LiveTurn timeline={timeline} events={events} shown={quick.shown} progress={message.progress} compact={compact} />
       ) : <>

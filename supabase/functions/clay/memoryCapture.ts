@@ -117,6 +117,10 @@ export interface CaptureArgs {
   userId: string;
   scope: MemoryScope;
   spaceId: string | null;
+  /** The AI that learned it by itself, when the talk ran as one:
+   *  what an AI learns on its own is that AI's and its person's,
+   *  never the shared memory and never another AI's. */
+  aiDefinitionId?: string | null;
   material: DistillMaterial;
   call: DistillCall | null; // null: no Anthropic-shaped call available
   budgetOk: boolean;
@@ -171,7 +175,8 @@ export async function captureMemories(args: CaptureArgs): Promise<number> {
       return 0;
     }
     const written = await writeDistilledEpisodes(args.admin, {
-      scope: args.scope, spaceId: args.spaceId, userId: args.userId, candidates,
+      scope: args.scope, spaceId: args.spaceId, userId: args.userId,
+      aiDefinitionId: args.aiDefinitionId ?? null, candidates,
       sourceRunId: args.sourceRunId, sourceSessionId: args.sourceSessionId, links: args.links,
     });
     await logDistillAttempt(args, { candidates: candidates.length, written, stop_reason: stopReason });

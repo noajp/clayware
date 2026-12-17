@@ -22,10 +22,6 @@ import {
 } from '@/ui/icons';
 import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { buildCopilotContext, type ChatPlanStep, type CopilotAttachment, type CopilotContext, type CopilotSubject } from './useClaywareCopilot';
-import {
-  CHAT_EFFORT_OPTIONS, CHAT_MODEL_OPTIONS, readChatSettings, writeChatSettings,
-  type ChatEffortLevel, type ChatModelId, type ChatSettings,
-} from './claySettings';
 import { computeChatMeter } from './chatMeter';
 import {
   addComposerRef, applyComposerTrigger, decideComposerKey, detectComposerTrigger,
@@ -51,9 +47,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useSpacePlan } from '@/hooks/spacePlanData';
 import { planHasClay } from '@/Function/space/spacePlan';
 import { openPlanSettings } from '@/Function/settings/settingsNav';
-
-/** The model and effort under the page's composer: quiet words that open a list. */
-const META_SELECT = 'h-6 rounded-md bg-transparent px-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50';
+import { AiTileRow } from './AiCreator';
 
 const SlidesAssistant = dynamic(() => import('@/ActivitySpace/work/artifacts/slides/SlidesAssistant').then((m) => m.SlidesAssistant), { ssr: false });
 
@@ -155,7 +149,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const [files, setFiles] = useState<CopilotAttachment[]>([]);
   const [refs, setRefs] = useState<ChatRef[]>([]);
   const [trigger, setTrigger] = useState<ComposerTrigger | null>(null);
-  const [chatSettings, setChatSettings] = useState<ChatSettings>(() => readChatSettings());
   const [fileError, setFileError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -173,7 +166,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     cancel,
     removeQueued,
     stopAndSend,
-    retireActiveRun,
     forkFrom,
     retry,
     truncate,
@@ -368,21 +360,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     if (read.length) setFiles((prev) => [...prev, ...read]);
   };
 
-  const updateModel = (model: ChatModelId) => {
-    if (model === chatSettings.model) return;
-    const next: ChatSettings = { ...chatSettings, model };
-    setChatSettings(next);
-    writeChatSettings(next);
-    void retireActiveRun();
-  };
-
-  const updateEffort = (effort: ChatEffortLevel) => {
-    if (effort === chatSettings.effort) return;
-    const next: ChatSettings = { ...chatSettings, effort };
-    setChatSettings(next);
-    writeChatSettings(next);
-  };
-
   const submit = () => {
     const text = input.trim();
     if ((!text && files.length === 0) || stopping || noClay) return;
@@ -400,8 +377,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     send(text, {
       context: contextNow(),
       attachments,
-      model: chatSettings.model,
-      effort: chatSettings.effort,
       ...(pinnedRefs.length ? { refs: pinnedRefs } : {}),
     });
   };
@@ -555,7 +530,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                     size="xs"
                     type="button"
                     variant="secondary"
-                    onClick={() => { void stopAndSend(qm.text, { context: contextNow(), model: chatSettings.model, effort: chatSettings.effort }); }}
+                    onClick={() => { void stopAndSend(qm.text, { context: contextNow() }); }}
                     title={t('Stop the current turn and send this now (starts a fresh run)')}
                   >
                     {t('Stop and send')}
@@ -687,8 +662,8 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       />
       {page && sendOrStop}
       </div>
-      {/* The pop-up's composer is the text alone: Enter sends, a file comes in by
-          paste or drop, and the model is the one last chosen on the Agent screen.
+      {/* The pop-up's composer is the text alone: Enter sends, and a file comes in by
+          paste or drop. Who answers is the conversation's AI, picked on the Agent screen.
           While a turn runs it offers Stop (Esc does the same). */}
       {!page && (streaming || stopping) && (
         <div className="flex justify-end px-1.5 pb-1.5">
@@ -701,21 +676,12 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       )}
       {fileError && <span role="alert" className="truncate px-4 pb-2.5 text-[12px] text-[var(--status-danger)]" title={fileError}>{fileError}</span>}
       </div>
-      {/* Under it: the folder the conversation is kept in (the Main chat is
-          in none), and the model and how hard it thinks. */}
-      {page && (
-        <div className="flex min-w-0 items-center justify-between gap-2 px-1.5 pt-1.5">
-          <div className="min-w-0">{!isMainChat && <CopilotFolderPicker />}</div>
-          <div className="flex shrink-0 items-center gap-0.5">
-            <select aria-label={t('Model')} value={chatSettings.model} disabled={streaming}
-              onChange={(e) => updateModel(e.target.value as ChatModelId)} className={META_SELECT}>
-              {CHAT_MODEL_OPTIONS.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
-            </select>
-            <select aria-label={t('Effort')} value={chatSettings.effort} disabled={streaming}
-              onChange={(e) => updateEffort(e.target.value as ChatEffortLevel)} className={META_SELECT}>
-              {CHAT_EFFORT_OPTIONS.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
-            </select>
-          </div>
+      {/* Under it, only the folder the conversation is kept in (the Main
+          chat is in none). The model and how hard it thinks are the AI
+          definition's, never a choice under every message. */}
+      {page && !isMainChat && (
+        <div className="flex min-w-0 items-center px-1.5 pt-1.5">
+          <CopilotFolderPicker />
         </div>
       )}
     </form>
@@ -796,6 +762,9 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
       {/* One AI panel across the app: on Slides it is the open deck's
           assistant (its conversation and composer), elsewhere Clayware's. */}
+      {page && subject?.kind !== 'slides' && !noClay && (
+        <AiTileRow onPicked={() => window.setTimeout(() => inputRef.current?.focus(), 0)} />
+      )}
       {subject?.kind === 'slides' ? <SlidesAssistant /> : (
         /* One layout for the whole conversation. Empty, the spacers centre the
            greeting and the composer together; once a message is sent the spacers
@@ -827,7 +796,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
               <div role="log" aria-label={t('Conversation')} className={`${page ? 'space-y-6 pb-6 pt-4' : 'space-y-4 pb-4 pt-2'} ${column}`}>
                 {messages.map((m, i) => (
                   <CopilotMessageView key={i} message={m} compact={floating} streaming={streaming && i === messages.length - 1 && !m.done}
-                    onRetry={!streaming && m.role === 'assistant' && i === messages.length - 1 ? () => retry({ context: contextNow(), model: chatSettings.model, effort: chatSettings.effort }) : undefined}
+                    onRetry={!streaming && m.role === 'assistant' && i === messages.length - 1 ? () => retry({ context: contextNow() }) : undefined}
                     onFork={!streaming && m.role === 'assistant' && m.done ? () => { void forkFrom(i); } : undefined}
                     onEdit={!streaming && i === lastUser ? editLast : undefined}
                     canRememberApproval={canRememberApproval}

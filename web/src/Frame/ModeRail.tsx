@@ -14,6 +14,7 @@ import { useAuthContext } from '@/providers/AuthProvider';
 import { useClayWork } from '@/AIP/ai/CopilotProvider';
 import { ClayMark, RailPlus } from '@/ui/icons';
 import { RailTip } from '@/Frame/RailTip';
+import { RailAis } from '@/Frame/RailAis';
 import type { Sustainment } from '@/types/database';
 
 // The thin column at the far left. At the top, the places — Inbox, Action,
@@ -148,6 +149,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
             <RailPlus size={ICON} />
           </button>
         </RailTip>
+        <RailAis onEnterChat={() => onSelect('action')} cell={CELL} cellTone={cellTone} icon={ICON} />
       </div>
       <RailAccount profileOpen={activeView === 'profile'} settingsOpen={activeView === 'settings'}
         onOpenProfile={() => onOpenView('profile')} onSettings={onSettings}>

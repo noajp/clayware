@@ -17,7 +17,8 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { errorMessage, type BoardActor, type ToolDef, type ToolResult } from "./boardTools.ts";
 import {
-  fingerprintOf, supersedeTargetFor, topicKeyOf, type MemoryCandidate, type MemoryKind, MEMORY_KINDS,
+  fingerprintOf, memoryReadable, supersedeTargetFor, topicKeyOf,
+  type AiMemoryBound, type MemoryCandidate, type MemoryKind, MEMORY_KINDS,
 } from "./memoryStore.ts";
 import { scrubCandidate } from "./memoryScrub.ts";
 import {
@@ -132,6 +133,7 @@ export const MEMORY_TOOLS: ToolDef[] = [RECALL_TOOL, REMEMBER_TOOL, UPDATE_MEMOR
 interface MemoryToolRow {
   id: string; title: string; gist: string; body: string; kind: string; layer: string;
   created_at: string; score?: number; scope?: string; activity_space_id?: string | null;
+  ai_definition_id?: string | null;
 }
 
 /**
@@ -145,29 +147,44 @@ interface MemoryToolRow {
 export async function runMemoryTool(
   db: SupabaseClient, name: string, input: Record<string, unknown>, actor: BoardActor,
   spaceId: string | null = null,
+  bound: AiMemoryBound | null = null,
 ): Promise<ToolResult> {
+  // The AI this turn runs as, and how far its memory reaches
+  // (memoryStore.ts). The model never supplies it. A conversation-only
+  // AI is offered no memory tool at all; this is the entrance refusing
+  // again, and no bound (a run without an AI) still never touches an
+  // AI's own rows.
+  if (bound?.scope === "conversation") {
+    return { ok: false, error: "このAIはこの会話だけで話す設定なので、長期の記憶は読みも書きもしません。" };
+  }
+  if (bound?.sharedOnly && name !== RECALL_TOOL.name && name !== START_PROMOTION_TOOL.name) {
+    return { ok: false, error: "eval 実行では個人の記憶は読みも書きもしません。" };
+  }
   try {
-    if (name === RECALL_TOOL.name) return await recall(db, input, spaceId);
-    if (name === REMEMBER_TOOL.name) return await remember(db, input, actor);
-    if (name === UPDATE_MEMORY_TOOL.name) return await updateMemoryVerb(db, input, actor);
-    if (name === FORGET_TOOL.name) return await forget(db, input);
-    if (name === NOTE_PENDING_CAPABILITY_TOOL.name) return await notePendingCapability(db, input, actor);
-    if (name === START_PROMOTION_TOOL.name) return await startPromotion(db, input, actor);
+    if (name === RECALL_TOOL.name) return await recall(db, input, spaceId, bound);
+    if (name === REMEMBER_TOOL.name) return await remember(db, input, actor, bound);
+    if (name === UPDATE_MEMORY_TOOL.name) return await updateMemoryVerb(db, input, actor, spaceId, bound);
+    if (name === FORGET_TOOL.name) return await forget(db, input, spaceId, bound);
+    if (name === NOTE_PENDING_CAPABILITY_TOOL.name) return await notePendingCapability(db, input, actor, bound);
+    if (name === START_PROMOTION_TOOL.name) return await startPromotion(db, input, actor, spaceId, bound);
     return { ok: false, error: `Unknown tool: ${name}` };
   } catch (e) {
     return { ok: false, error: errorMessage(e) };
   }
 }
 
-async function recall(db: SupabaseClient, input: Record<string, unknown>, spaceId: string | null): Promise<ToolResult> {
+async function recall(db: SupabaseClient, input: Record<string, unknown>, spaceId: string | null, bound: AiMemoryBound | null): Promise<ToolResult> {
   const id = typeof input.id === "string" && input.id.trim() ? input.id.trim() : null;
   if (id) {
     const { data, error } = await db.from("memories")
-      .select("id, title, gist, body, kind, layer, created_at, scope, activity_space_id")
+      .select("id, title, gist, body, kind, layer, created_at, scope, activity_space_id, ai_definition_id")
       .eq("id", id).eq("status", "active").maybeSingle();
     if (error) return { ok: false, error: error.message };
-    const outside = !!data && !!spaceId
-      && (data as MemoryToolRow).scope === "space" && (data as MemoryToolRow).activity_space_id !== spaceId;
+    const row = data as MemoryToolRow | null;
+    const outside = !!row && (!memoryReadable(
+      { scope: row.scope ?? "", activity_space_id: row.activity_space_id ?? null, ai_definition_id: row.ai_definition_id ?? null },
+      bound, spaceId)
+      || (!!spaceId && row.scope === "space" && row.activity_space_id !== spaceId));
     if (!data || outside) return { ok: false, error: "その記憶は見つかりませんでした（消えたか、置き換えられた可能性があります）。" };
     const m = data as MemoryToolRow;
     // usedIds is how the driver learns what entered the context, so it
@@ -177,9 +194,14 @@ async function recall(db: SupabaseClient, input: Record<string, unknown>, spaceI
   }
   const query = typeof input.query === "string" ? input.query.trim() : "";
   if (!query) return { ok: false, error: "query か id が必要です。" };
-  const { data, error } = await db.rpc("search_memories", { p_query: query, p_space_id: spaceId, p_limit: 5 });
+  const { data, error } = await db.rpc("search_memories", {
+    p_query: query, p_space_id: spaceId, p_limit: 5,
+    p_ai_definition_id: bound?.aiDefinitionId ?? null, p_memory_bound: bound?.sharedOnly ? "space" : bound?.scope ?? null,
+  });
   if (error) return { ok: false, error: error.message };
-  const rows = (data ?? []) as MemoryToolRow[];
+  const rows = ((data ?? []) as MemoryToolRow[]).filter((m) => memoryReadable(
+    { scope: m.scope ?? "", activity_space_id: m.activity_space_id ?? null, ai_definition_id: m.ai_definition_id ?? null },
+    bound, spaceId));
   return {
     ok: true,
     data: {
@@ -201,13 +223,15 @@ async function recall(db: SupabaseClient, input: Record<string, unknown>, spaceI
  * a fact about the past, not content). Runs with the caller's JWT:
  * a memory the caller cannot see cannot be forgotten by them.
  */
-async function forget(db: SupabaseClient, input: Record<string, unknown>): Promise<ToolResult> {
+async function forget(db: SupabaseClient, input: Record<string, unknown>, spaceId: string | null, bound: AiMemoryBound | null): Promise<ToolResult> {
   const id = typeof input.memoryId === "string" && input.memoryId.trim() ? input.memoryId.trim() : null;
   if (!id) return { ok: false, error: "memoryId が必要です。" };
   const { data: target, error } = await db.from("memories")
-    .select("id, status").eq("id", id).maybeSingle();
+    .select("id, status, scope, activity_space_id, ai_definition_id").eq("id", id).maybeSingle();
   if (error) return { ok: false, error: error.message };
-  if (!target) return { ok: false, error: "その記憶は見つかりませんでした。" };
+  if (!target || !memoryReadable(target as MemoryToolRow & { scope: string }, bound, spaceId)) {
+    return { ok: false, error: "その記憶は見つかりませんでした。" };
+  }
   if ((target as { status: string }).status === "forgotten") {
     return { ok: true, data: { forgotten: 0, already: true, ids: [] }, meta: { rows: 0 } };
   }
@@ -233,9 +257,11 @@ async function forget(db: SupabaseClient, input: Record<string, unknown>): Promi
   return { ok: true, data: { forgotten: count, ids }, meta: { rows: count } };
 }
 
-/** Where a durable memory is kept: a Space's shared memory, or one
- *  person's own. */
-export type DurableHome = { scope: "space"; spaceId: string } | { scope: "personal" };
+/** Where a durable memory is kept: a Space's shared memory, one
+ *  person's own, or — with an AI named — that AI's and its person's. */
+export type DurableHome =
+  | { scope: "space"; spaceId: string }
+  | { scope: "personal"; aiDefinitionId?: string | null };
 
 /**
  * Writes one durable memory at a person's word: the writer `remember`
@@ -273,15 +299,19 @@ export async function writeDurableMemory(
   const topicKey = topicKeyOf(candidate.topic ?? null);
   const spaceId = home.scope === "space" ? home.spaceId : null;
   const ownerId = home.scope === "personal" ? userId : null;
+  const aiDefinitionId = home.scope === "personal" ? home.aiDefinitionId ?? null : null;
   const standing = db.from("memories")
-    .select("id, layer, status, scope, activity_space_id, user_id, topic_key")
+    .select("id, layer, status, scope, activity_space_id, user_id, ai_definition_id, topic_key")
     .eq("status", "active").eq("scope", home.scope);
   const { data: existing } = await (home.scope === "space"
     ? standing.eq("activity_space_id", home.spaceId)
-    : standing.eq("user_id", userId));
-  const rows = (existing ?? []) as { id: string; layer: string; status: string; scope: "space" | "personal"; activity_space_id: string | null; user_id: string | null; topic_key: string | null }[];
+    : aiDefinitionId
+      ? standing.eq("user_id", userId).eq("ai_definition_id", aiDefinitionId)
+      : standing.eq("user_id", userId).is("ai_definition_id", null));
+  const rows = (existing ?? []) as { id: string; layer: string; status: string; scope: "space" | "personal"; activity_space_id: string | null; user_id: string | null; ai_definition_id: string | null; topic_key: string | null }[];
   const replaceId = supersedeTargetFor(topicKey, home.scope, spaceId, ownerId,
-    rows.map((r) => ({ ...r, layer: r.layer as "durable" | "episode", status: r.status as "active", user_id: r.user_id ?? "" })));
+    rows.map((r) => ({ ...r, layer: r.layer as "durable" | "episode", status: r.status as "active", user_id: r.user_id ?? "" })),
+    null, aiDefinitionId);
   if (replaceId && opts.replace === false) {
     return { ok: false, error: "この話題にはすでに記憶があります。", standing: replaceId };
   }
@@ -295,9 +325,9 @@ export async function writeDurableMemory(
   }
   const { data: made, error } = await db.from("memories").insert({
     layer: "durable", kind: candidate.kind, status: "active", scope: home.scope,
-    activity_space_id: spaceId, user_id: ownerId,
+    activity_space_id: spaceId, user_id: ownerId, ai_definition_id: aiDefinitionId,
     title: candidate.title, gist: candidate.gist, body: candidate.body, topic_key: topicKey,
-    fingerprint: topicKey ? null : fingerprintOf(candidate, home.scope, spaceId, ownerId),
+    fingerprint: topicKey ? null : fingerprintOf(candidate, home.scope, spaceId, ownerId, aiDefinitionId),
     integration_name: candidate.integrationName ?? null,
     origin: "person", created_by: userId,
     supersedes_id: replaceId,
@@ -321,6 +351,8 @@ async function updateMemoryVerb(
   db: SupabaseClient,
   input: Record<string, unknown>,
   actor: BoardActor,
+  spaceId: string | null,
+  bound: AiMemoryBound | null,
 ): Promise<ToolResult> {
   if (!actor.userId) return { ok: false, error: "誰の更新か分からないため保存できません。" };
   const id = typeof input.memoryId === "string" && input.memoryId.trim() ? input.memoryId.trim() : null;
@@ -329,7 +361,7 @@ async function updateMemoryVerb(
   if (!body) return { ok: false, error: "新しい body が必要です。" };
 
   const { data: existing, error: readErr } = await db.from("memories")
-    .select("id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, element_id, portfolio_id, integration_name")
+    .select("id, layer, kind, status, scope, activity_space_id, user_id, ai_definition_id, title, gist, body, topic_key, element_id, portfolio_id, integration_name")
     .eq("id", id)
     .eq("status", "active")
     .maybeSingle();
@@ -338,9 +370,12 @@ async function updateMemoryVerb(
 
   const old = existing as {
     id: string; layer: string; kind: string; scope: "space" | "personal";
-    activity_space_id: string | null; user_id: string | null; title: string; gist: string;
+    activity_space_id: string | null; user_id: string | null; ai_definition_id: string | null; title: string; gist: string;
     topic_key: string | null; element_id: string | null; portfolio_id: string | null; integration_name: string | null;
   };
+  if (!memoryReadable(old, bound, spaceId)) {
+    return { ok: false, error: "その記憶は見つかりませんでした（すでに置き換えられたか忘却済みの可能性があります）。" };
+  }
   const nextTitle = typeof input.title === "string" && input.title.trim() ? input.title.trim().slice(0, 120) : old.title;
   const nextGist = typeof input.gist === "string" && input.gist.trim() ? input.gist.trim().slice(0, 200) : old.gist;
   if (!scrubCandidate({ title: nextTitle, gist: nextGist, body }).clean) {
@@ -372,11 +407,14 @@ async function updateMemoryVerb(
     scope: old.scope,
     activity_space_id: old.scope === "space" ? old.activity_space_id : null,
     user_id: old.scope === "personal" ? actor.userId : null,
+    // The home never moves: correcting an AI's memory keeps it that
+    // AI's, never the person's overall.
+    ai_definition_id: old.ai_definition_id,
     title: nextTitle,
     gist: nextGist,
     body,
     topic_key: old.topic_key,
-    fingerprint: old.topic_key ? null : fingerprintOf(candidate, old.scope, old.activity_space_id, old.scope === "personal" ? actor.userId : null),
+    fingerprint: old.topic_key ? null : fingerprintOf(candidate, old.scope, old.activity_space_id, old.scope === "personal" ? actor.userId : null, old.ai_definition_id),
     element_id: old.element_id,
     portfolio_id: old.portfolio_id,
     integration_name: old.integration_name,
@@ -393,7 +431,7 @@ async function updateMemoryVerb(
   return { ok: true, data: { id: (made as { id: string }).id, supersededId: old.id, title: nextTitle }, meta: { rows: 1 } };
 }
 
-async function remember(db: SupabaseClient, input: Record<string, unknown>, actor: BoardActor): Promise<ToolResult> {
+async function remember(db: SupabaseClient, input: Record<string, unknown>, actor: BoardActor, bound: AiMemoryBound | null): Promise<ToolResult> {
   if (!actor.userId) return { ok: false, error: "誰の記憶か分からないため保存できません。" };
   const kind = typeof input.kind === "string" && (MEMORY_KINDS as readonly string[]).includes(input.kind)
     ? (input.kind as MemoryKind) : null;
@@ -411,7 +449,12 @@ async function remember(db: SupabaseClient, input: Record<string, unknown>, acto
   // memories are born from Space work (capture, an answered standing
   // question) or shared from personal ones in the settings screen,
   // where the body is shown before it crosses.
-  const kept = await writeDurableMemory(db, candidate, { scope: "personal" }, actor.userId);
+  // An AI that keeps to its own memory keeps even what it was told
+  // to remember there: asking this AI is not asking every AI. A
+  // wider AI writes the person's own, as before — never the shared
+  // one, which is shared from the settings screen, body shown first.
+  const kept = await writeDurableMemory(db, candidate,
+    { scope: "personal", aiDefinitionId: bound?.scope === "ai" ? bound.aiDefinitionId : null }, actor.userId);
   if (!kept.ok) return { ok: false, error: kept.error };
   return { ok: true, data: { id: kept.id, remembered: title, ...(kept.replaced ? { replaced: kept.replaced } : {}) } };
 }
@@ -427,20 +470,25 @@ async function remember(db: SupabaseClient, input: Record<string, unknown>, acto
  * making it standing machinery is the promotion path's (source A takes
  * durable procedures).
  */
-async function notePendingCapability(db: SupabaseClient, input: Record<string, unknown>, actor: BoardActor): Promise<ToolResult> {
+async function notePendingCapability(db: SupabaseClient, input: Record<string, unknown>, actor: BoardActor, bound: AiMemoryBound | null): Promise<ToolResult> {
   if (!actor.userId) return { ok: false, error: "誰のルールか分からないため記録できません。" };
   const preset = typeof input.preset === "string" ? input.preset.trim() : "";
   const command = typeof input.command === "string" ? input.command.trim() : "";
   const rule = typeof input.rule === "string" ? input.rule.trim().slice(0, 2_000) : "";
   const topicKey = pendingCapabilityTopicKey(preset, command);
   if (!topicKey || !rule) return { ok: false, error: "preset / command / rule が必要です。" };
-  const spaceId = typeof input.spaceId === "string" && input.spaceId.trim() ? input.spaceId.trim() : null;
+  // An AI never writes the shared memory, whatever id the model
+  // names: its own when it keeps to itself, its person's otherwise.
+  const spaceId = !bound && typeof input.spaceId === "string" && input.spaceId.trim() ? input.spaceId.trim() : null;
   const scope = spaceId ? "space" as const : "personal" as const;
   const title = `${preset} の ${command} が使えるようになったら`;
   const gist = rule.slice(0, 240);
   const body = `${rule}\n\n— 能力待ちの記録: ${preset} 連携の定義に ${command} が無いため保留中。使えるようになったら、このルールを効かせ始めるか人に確認する。`;
   const candidate: MemoryCandidate = { kind: "procedure", title, gist, body, topic: topicKey, integrationName: preset };
-  const kept = await writeDurableMemory(db, candidate, spaceId ? { scope: "space", spaceId } : { scope: "personal" }, actor.userId);
+  const kept = await writeDurableMemory(db, candidate,
+    spaceId ? { scope: "space", spaceId }
+      : { scope: "personal", aiDefinitionId: bound?.scope === "ai" ? bound.aiDefinitionId : null },
+    actor.userId);
   if (!kept.ok) return { ok: false, error: kept.error };
   return {
     ok: true,
@@ -460,16 +508,17 @@ async function notePendingCapability(db: SupabaseClient, input: Record<string, u
  * uses. Reconcile rule 1 applies here as everywhere: an open draft for
  * the same memory is joined, never duplicated.
  */
-async function startPromotion(db: SupabaseClient, input: Record<string, unknown>, actor: BoardActor): Promise<ToolResult> {
+async function startPromotion(db: SupabaseClient, input: Record<string, unknown>, actor: BoardActor, ambientSpaceId: string | null, bound: AiMemoryBound | null): Promise<ToolResult> {
   if (!actor.userId) return { ok: false, error: "誰の求めか分からないため起草を始められません。" };
   const memoryId = typeof input.memoryId === "string" && input.memoryId.trim() ? input.memoryId.trim() : null;
   if (!memoryId) return { ok: false, error: "memoryId が必要です。" };
   const { data: mem, error } = await db.from("memories")
-    .select("id, title, layer, kind, status, activity_space_id")
+    .select("id, title, layer, kind, status, scope, activity_space_id, ai_definition_id")
     .eq("id", memoryId).maybeSingle();
   if (error) return { ok: false, error: error.message };
   if (!mem) return { ok: false, error: "その記憶は見つかりませんでした。" };
-  const m = mem as { id: string; title: string; layer: string; kind: string; status: string; activity_space_id: string | null };
+  const m = mem as { id: string; title: string; layer: string; kind: string; status: string; scope: string; activity_space_id: string | null; ai_definition_id: string | null };
+  if (!memoryReadable(m, bound, ambientSpaceId)) return { ok: false, error: "その記憶は見つかりませんでした。" };
   if (m.layer !== "durable" || m.kind !== "procedure" || m.status !== "active") {
     return { ok: false, error: "定常化の対象は、active な durable の手順だけです。" };
   }

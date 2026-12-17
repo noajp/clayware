@@ -10,7 +10,7 @@ import type { AgentRunStatus } from '@/types/database';
 export interface AiFolder { id: string; name: string; created_at: string }
 /** `is_main`: the person's Main chat in this Space, fixed at the top of the
  *  list and never filed, renamed or deleted. */
-export interface AiSessionSummary { id: string; folder_id: string | null; title: string; updated_at: string; is_main?: boolean }
+export interface AiSessionSummary { id: string; folder_id: string | null; title: string; updated_at: string; is_main?: boolean; current_ai_definition_id?: string | null }
 
 export type AiSessionIndicator = 'working' | 'waiting' | null;
 
@@ -27,15 +27,20 @@ export function sessionIndicatorOf(
   return null;
 }
 
-const SESSION_COLUMNS = 'id,folder_id,title,updated_at,is_main';
+const SESSION_COLUMNS = 'id,folder_id,title,updated_at,is_main,current_ai_definition_id';
+// Before the AI column lands (20270404090000) the list still loads;
+// every conversation then stands under no AI of its own yet.
+const SESSION_COLUMNS_BEFORE_AI = 'id,folder_id,title,updated_at,is_main';
 // Before the is_main column reaches the database (20270214090000) the list
 // still loads, with no Main chat yet.
 const SESSION_COLUMNS_BEFORE_MAIN = 'id,folder_id,title,updated_at';
 const missingColumn = (e: { code?: string } | null) => e?.code === '42703' || e?.code === 'PGRST204';
 // A write reads its row back without is_main (it also works before the
 // column exists): the Main chat stays marked from the row already listed.
-const keepMain = (prev: AiSessionSummary[], row: AiSessionSummary): AiSessionSummary =>
-  ({ ...row, is_main: prev.find((s) => s.id === row.id)?.is_main ?? false });
+const keepMain = (prev: AiSessionSummary[], row: AiSessionSummary): AiSessionSummary => {
+  const before = prev.find((s) => s.id === row.id);
+  return { ...row, is_main: before?.is_main ?? false, current_ai_definition_id: row.current_ai_definition_id ?? before?.current_ai_definition_id ?? null };
+};
 
 export function useAiConversations(spaceId: string | null) {
   const [folders, setFolders] = useState<AiFolder[]>([]);
@@ -51,7 +56,8 @@ export function useAiConversations(spaceId: string | null) {
       supabase.from('ai_folders').select('id,name,created_at').eq('activity_space_id', spaceId).order('created_at'),
       listSessions(SESSION_COLUMNS),
     ]);
-    const s = missingColumn(first.error) ? await listSessions(SESSION_COLUMNS_BEFORE_MAIN) : first;
+    const second = missingColumn(first.error) ? await listSessions(SESSION_COLUMNS_BEFORE_AI) : first;
+    const s = missingColumn(second.error) ? await listSessions(SESSION_COLUMNS_BEFORE_MAIN) : second;
     if (f.error || s.error) { setError((f.error ?? s.error)!.message); return; }
     setError(null);
     setFolders(f.data ?? []);
@@ -203,7 +209,7 @@ export function useAiConversations(spaceId: string | null) {
     if (!spaceId) return null;
     // Read from the database, not the list: the list may not have loaded
     // yet (opening the app on Clay), or still hold the previous Space's.
-    const { data: made } = await supabase.from('ai_sessions').select(SESSION_COLUMNS)
+    const { data: made } = await supabase.from('ai_sessions').select(SESSION_COLUMNS_BEFORE_AI)
       .eq('activity_space_id', spaceId).eq('is_main', true).maybeSingle();
     if (made) {
       const row = made as unknown as AiSessionSummary;
@@ -212,14 +218,14 @@ export function useAiConversations(spaceId: string | null) {
     }
     const { data, error: e } = await supabase.from('ai_sessions')
       .insert({ activity_space_id: spaceId, title: '', messages: [], is_main: true })
-      .select(SESSION_COLUMNS).single();
+      .select(SESSION_COLUMNS_BEFORE_AI).single();
     if (data) {
       const row = data as unknown as AiSessionSummary;
       setSessions((prev) => [row, ...prev]);
       return row.id;
     }
     if (e?.code === '23505') {
-      const { data: other } = await supabase.from('ai_sessions').select(SESSION_COLUMNS)
+      const { data: other } = await supabase.from('ai_sessions').select(SESSION_COLUMNS_BEFORE_AI)
         .eq('activity_space_id', spaceId).eq('is_main', true).maybeSingle();
       if (other) {
         const row = other as unknown as AiSessionSummary;

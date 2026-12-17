@@ -25,8 +25,11 @@ export function topicKeyOf(topic: string | null | undefined): string | null {
 export function fingerprintOf(
   m: { topic_key: string | null; title: string; element_id: string | null; portfolio_id: string | null; integration_name: string | null },
   scope: 'space' | 'personal', spaceId: string | null, userId: string | null,
+  aiDefinitionId?: string | null,
 ): string {
-  const scopeKey = scope === 'space' ? `space:${spaceId ?? ''}` : `person:${userId ?? ''}`;
+  const scopeKey = scope === 'space'
+    ? `space:${spaceId ?? ''}`
+    : aiDefinitionId ? `ai:${userId ?? ''}:${aiDefinitionId}` : `person:${userId ?? ''}`;
   const about = m.topic_key ?? `title:${m.title.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')}`;
   const target = m.element_id ?? m.portfolio_id ?? m.integration_name ?? '';
   return `${scopeKey}|${about}|${target}`;
@@ -34,7 +37,7 @@ export function fingerprintOf(
 
 export interface MemoryRowLike {
   id?: unknown; layer?: unknown; kind?: unknown; status?: unknown; scope?: unknown;
-  activity_space_id?: unknown; user_id?: unknown; title?: unknown; gist?: unknown; body?: unknown;
+  activity_space_id?: unknown; user_id?: unknown; ai_definition_id?: unknown; title?: unknown; gist?: unknown; body?: unknown;
   topic_key?: unknown; fingerprint?: unknown; element_id?: unknown; portfolio_id?: unknown;
   integration_name?: unknown; origin?: unknown; created_by?: unknown; edited_by?: unknown;
   source_run_id?: unknown; source_session_id?: unknown; supersedes_id?: unknown;
@@ -58,6 +61,7 @@ export function memoryOf(row: MemoryRowLike | null | undefined): Memory | null {
     scope: oneOf(row.scope, ['space', 'personal'] as const, 'personal'),
     activity_space_id: nullableText(row.activity_space_id),
     user_id: nullableText(row.user_id),
+    ai_definition_id: nullableText(row.ai_definition_id),
     title: text(row.title),
     gist: text(row.gist),
     body: text(row.body),

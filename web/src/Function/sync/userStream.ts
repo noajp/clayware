@@ -9,6 +9,7 @@ import { fetchPingedElements, fetchPingedObjects, type PingedElement } from '@/h
 import { resyncAfterAgentWork, resyncSoon } from '@/Function/sync/resync';
 import { applyWorkspaceDelta, type DeltaContext } from '@/Function/sync/deltaStream';
 import type { ExplorerData } from '@/Function/sync/explorerPatch';
+import { patchWorkElements, type WorkElement, type WorkElementRow } from '@/AIP/ai/aiWorkModel';
 
 // The one realtime channel the app holds: u:<user id>, private to this user
 // (supabase/migrations/20270312090000_realtime_user_pings.sql). The database
@@ -108,13 +109,22 @@ function applyElement(qc: QueryClient, row: PingedElement): void {
 const remove = (qc: QueryClient, table: 'elements' | 'objects', id: string) =>
   applyWorkspaceDelta(qc, ctx(), { table, type: 'DELETE', new: {}, old: { id } });
 
+/** The Chat sidebar's work tree, patched from rows a ping already
+ *  read — it re-reads the tree only as a slow fallback. */
+function patchSidebarWork(qc: QueryClient, changed: readonly WorkElementRow[], removedIds: readonly string[] = []): void {
+  qc.setQueriesData<WorkElement[]>({ queryKey: ['ai-sidebar-work'] },
+    (old) => (old ? patchWorkElements(old, changed, removedIds) : old));
+}
+
 async function applyElements(qc: QueryClient, ids: string[]): Promise<void> {
   const seen = snapshot(ids);
   const rows = await fetchPingedElements(ids);
   const found = new Set(rows.map((r) => r.id));
   for (const row of rows) if (stillCurrent(seen, row.id)) applyElement(qc, row);
   // Named but not readable: gone, or no longer this viewer's to see.
-  for (const id of ids) if (!found.has(id) && stillCurrent(seen, id)) remove(qc, 'elements', id);
+  const gone = ids.filter((id) => !found.has(id) && stillCurrent(seen, id));
+  for (const id of gone) remove(qc, 'elements', id);
+  patchSidebarWork(qc, rows.filter((r) => stillCurrent(seen, r.id)), gone);
 }
 
 async function applyObjects(qc: QueryClient, ids: string[]): Promise<void> {
@@ -161,13 +171,14 @@ async function applyPing(qc: QueryClient, p: Ping): Promise<void> {
   switch (p.k) {
     case 'el':
       bump(ids);
-      if (p.op === 'D') { for (const id of ids) remove(qc, 'elements', id); return; }
+      if (p.op === 'D') { for (const id of ids) remove(qc, 'elements', id); patchSidebarWork(qc, [], ids); return; }
       await applyElements(qc, ids);
       return;
     case 'ob':
       bump(ids);
       if (p.op === 'D') {
         for (const id of p.els ?? []) remove(qc, 'elements', id);
+        patchSidebarWork(qc, [], p.els ?? []);
         for (const id of ids) remove(qc, 'objects', id);
         return;
       }

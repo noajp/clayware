@@ -12,7 +12,7 @@ import { claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice
 import { copilotContextHint, type CopilotContextLike } from "./copilotTurn.ts";
 
 /** Bump when the core chat toolset changes in a way that warrants retiring idle runs. */
-export const CHAT_TOOLSET_VERSION = 2;
+export const CHAT_TOOLSET_VERSION = 3;
 
 /** Transcript context-injection shape version (2 = frozen system[0], <clay-memory> user block, role:'system' deltas). */
 export const CONTEXT_SHAPE_VERSION = 2;
@@ -23,6 +23,8 @@ export interface ChatAnnounced {
   date?: string;
   tone?: ClayTone;
   connectors?: string;
+  /** The configured AI models last announced (aiModelChange.ts). */
+  aiModels?: string;
   memoryIndexIds?: string[];
   memoryBodyIds?: string[];
   removedTools?: string[];
@@ -47,6 +49,7 @@ export interface TurnContextDeltaInput {
   tone?: ClayTone;
   connectorsSection?: string;
   connectorsIndex?: string;
+  aiModelsSection?: string;
   memoriesText?: string;
   memoryIndexIds?: string[];
   memoryBodyIds?: string[];
@@ -70,6 +73,7 @@ export function buildTurnContextDelta(input: TurnContextDeltaInput): {
     date: prev.date,
     tone: prev.tone,
     connectors: prev.connectors,
+    aiModels: prev.aiModels,
     memoryIndexIds: prev.memoryIndexIds ? [...prev.memoryIndexIds] : [],
     memoryBodyIds: prev.memoryBodyIds ? [...prev.memoryBodyIds] : [],
   };
@@ -102,6 +106,16 @@ export function buildTurnContextDelta(input: TurnContextDeltaInput): {
       parts.push("# この Space の連携\n現在利用可能な連携はありません。");
     }
     next.connectors = connectors;
+  }
+
+  // Configured AI models: tool definitions freeze, so this delta is
+  // how a provider configured (or removed) later reaches an old
+  // conversation. An empty section means no AI tool this turn, not
+  // that every provider vanished, so it announces nothing.
+  const aiModels = input.aiModelsSection?.trim() ?? "";
+  if (aiModels && aiModels !== (prev.aiModels ?? "")) {
+    parts.push(aiModels);
+    next.aiModels = aiModels;
   }
 
   // Memories: announce only when there are unseen memory ids (or raw text on first pass)

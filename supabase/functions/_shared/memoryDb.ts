@@ -11,13 +11,13 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  decideEpisodeWrite, episodeExpiry, fingerprintOf, promotionDue, supersedeTargetFor, topicKeyOf,
-  type MemoryCandidate, type MemoryRow, type MemoryScope,
+  decideEpisodeWrite, episodeExpiry, fingerprintOf, memoryReadable, promotionDue, supersedeTargetFor, topicKeyOf,
+  type AiMemoryBound, type MemoryCandidate, type MemoryRow, type MemoryScope,
 } from "./memoryStore.ts";
 import { memorySection, pickBodies, type RankedMemory } from "./memoryRetrieve.ts";
 import { promotionOfferCandidate, promotionOfferText } from "./promotion.ts";
 
-const ROW_COLS = "id, layer, kind, status, scope, activity_space_id, user_id, title, gist, body, topic_key, fingerprint, element_id, portfolio_id, integration_name, origin, created_by, edited_by, source_run_id, source_session_id, supersedes_id, pinned, use_count, last_used_at, expires_at, created_at, updated_at, promotion_offered_at";
+const ROW_COLS = "id, layer, kind, status, scope, activity_space_id, user_id, ai_definition_id, title, gist, body, topic_key, fingerprint, element_id, portfolio_id, integration_name, origin, created_by, edited_by, source_run_id, source_session_id, supersedes_id, pinned, use_count, last_used_at, expires_at, created_at, updated_at, promotion_offered_at";
 
 /**
  * Whether automatic capture stands for a scope: the Space's toggle
@@ -81,23 +81,48 @@ export function memoryIndexFilterOf(args: { spaceId: string | null; includePerso
  */
 export async function loadMemoryContext(
   db: SupabaseClient,
-  args: { query: string; spaceId: string | null; elementId: string | null; includePersonal?: boolean },
+  args: {
+    query: string; spaceId: string | null; elementId: string | null; includePersonal?: boolean;
+    /** The AI this talk runs as, and how far its memory reaches
+     *  (memoryStore.ts). Absent is a run without an AI, which never
+     *  reads an AI's own rows. */
+    aiMemory?: AiMemoryBound | null;
+  },
   admin?: SupabaseClient,
 ): Promise<MemoryContextLoad> {
+  const bound = args.aiMemory ?? null;
+  if (bound?.scope === "conversation" || (bound?.sharedOnly && (bound.scope !== "place" || !args.spaceId))) {
+    return { text: "", usedIds: [], indexRows: [], bodies: [], offerText: null };
+  }
   const filter = memoryIndexFilterOf({ spaceId: args.spaceId, includePersonal: args.includePersonal });
   const indexQuery = db.from("memories").select(ROW_COLS)
     .eq("layer", "durable").eq("status", "active")
     .order("pinned", { ascending: false }).order("use_count", { ascending: false })
     .order("created_at", { ascending: false }).limit(200);
-  const scoped = filter.mode === "space_and_personal" && filter.spaceId
-    ? indexQuery.or(`activity_space_id.eq.${filter.spaceId},scope.eq.personal`)
+  // The bound is asked of the database, not only judged afterwards,
+  // so another AI's rows can never crowd this AI's out of the cap.
+  // The ids in an or() are the run's own, never the model's.
+  const mine = bound ? `ai_definition_id.is.null,ai_definition_id.eq.${bound.aiDefinitionId}` : "";
+  const scoped = bound?.sharedOnly
+    ? indexQuery.is("ai_definition_id", null).eq("scope", "space").eq("activity_space_id", args.spaceId)
+    : bound?.scope === "ai"
+    ? indexQuery.eq("scope", "personal").eq("ai_definition_id", bound.aiDefinitionId)
+    : bound?.scope === "person" || (bound?.scope === "place" && !args.spaceId)
+    ? indexQuery.eq("scope", "personal").or(mine)
+    : bound?.scope === "place"
+    ? indexQuery.or(`and(scope.eq.personal,or(${mine})),and(scope.eq.space,activity_space_id.eq.${args.spaceId})`)
+    : filter.mode === "space_and_personal" && filter.spaceId
+    ? indexQuery.is("ai_definition_id", null).or(`activity_space_id.eq.${filter.spaceId},scope.eq.personal`)
     : filter.mode === "space_only" && filter.spaceId
-    ? indexQuery.eq("activity_space_id", filter.spaceId).eq("scope", "space")
-    : indexQuery;
+    ? indexQuery.is("ai_definition_id", null).eq("activity_space_id", filter.spaceId).eq("scope", "space")
+    : indexQuery.is("ai_definition_id", null);
   const [{ data: indexData }, { data: searchData }, { data: episodeData }] = await Promise.all([
     scoped,
     args.query.trim()
-      ? db.rpc("search_memories", { p_query: args.query, p_space_id: args.spaceId, p_element_id: args.elementId, p_limit: 12 })
+      ? db.rpc("search_memories", {
+        p_query: args.query, p_space_id: args.spaceId, p_element_id: args.elementId, p_limit: 12,
+        p_ai_definition_id: bound?.aiDefinitionId ?? null, p_memory_bound: bound?.sharedOnly ? "space" : bound?.scope ?? null,
+      })
       : Promise.resolve({ data: [] as unknown[] }),
     args.elementId
       ? db.from("memories").select(ROW_COLS).eq("element_id", args.elementId)
@@ -105,12 +130,17 @@ export async function loadMemoryContext(
         .order("created_at", { ascending: false }).limit(6)
       : Promise.resolve({ data: [] as unknown[] }),
   ]);
-  const indexRows = (indexData ?? []) as unknown as MemoryRow[];
-  const rawRanked = (searchData ?? []) as unknown as RankedMemory[];
-  const ranked = filter.filterPersonalFromSearch
+  // Judged again here, every tier by the one function: a query or an
+  // RPC that ever widened would still not put a row outside the
+  // bound into the context.
+  const inside = <T extends MemoryRow>(rows: T[]): T[] =>
+    rows.filter((m) => memoryReadable(m, bound, args.spaceId));
+  const indexRows = inside((indexData ?? []) as unknown as MemoryRow[]);
+  const rawRanked = inside((searchData ?? []) as unknown as RankedMemory[]);
+  const ranked = !bound && filter.filterPersonalFromSearch
     ? rawRanked.filter((m) => m.scope !== "personal")
     : rawRanked;
-  const episodes = (episodeData ?? []) as unknown as MemoryRow[];
+  const episodes = inside((episodeData ?? []) as unknown as MemoryRow[]);
   const bodies = pickBodies(ranked, episodes, args.elementId);
   const section = memorySection(indexRows, bodies);
   let text = section.text;
@@ -183,11 +213,14 @@ export async function recordMemoryUses(
 export async function promoteMemory(admin: SupabaseClient, m: MemoryRow): Promise<void> {
   const topicKey = m.topic_key ?? topicKeyOf(m.title);
   if (topicKey) {
-    const { data: existing } = await admin.from("memories").select(ROW_COLS)
+    const home = admin.from("memories").select(ROW_COLS)
       .eq("layer", "durable").eq("status", "active").eq("topic_key", topicKey)
       .eq(m.scope === "space" ? "activity_space_id" : "user_id", m.scope === "space" ? m.activity_space_id : m.user_id);
+    const { data: existing } = await (m.ai_definition_id
+      ? home.eq("ai_definition_id", m.ai_definition_id)
+      : home.is("ai_definition_id", null));
     const target = supersedeTargetFor(topicKey, m.scope, m.activity_space_id, m.user_id,
-      (existing ?? []) as unknown as MemoryRow[], m.id);
+      (existing ?? []) as unknown as MemoryRow[], m.id, m.ai_definition_id);
     if (target) {
       await admin.from("memories").update({ status: "superseded", updated_at: new Date().toISOString() })
         .eq("id", target).eq("status", "active");
@@ -208,16 +241,22 @@ export async function writeDistilledEpisodes(
   admin: SupabaseClient,
   args: {
     scope: MemoryScope; spaceId: string | null; userId: string;
+    /** Set when an AI learned it by itself: the row is that AI's and
+     *  its person's, whatever place the talk happened in. */
+    aiDefinitionId?: string | null;
     candidates: readonly (MemoryCandidate & { topicKey: string | null })[];
     sourceRunId: string | null; sourceSessionId: string | null;
     links: { elementId?: string | null; strategyId?: string | null };
   },
 ): Promise<number> {
   if (!args.candidates.length) return 0;
-  const { data: existing } = await admin.from("memories")
+  const home = admin.from("memories")
     .select("id, fingerprint, status")
     .eq(args.scope === "space" ? "activity_space_id" : "user_id", args.scope === "space" ? args.spaceId : args.userId)
     .eq("status", "active").not("fingerprint", "is", null).limit(500);
+  const { data: existing } = await (args.aiDefinitionId
+    ? home.eq("ai_definition_id", args.aiDefinitionId)
+    : home.is("ai_definition_id", null));
   const rows = (existing ?? []) as Pick<MemoryRow, "id" | "fingerprint" | "status">[];
   let written = 0;
   const now = new Date();
@@ -227,14 +266,15 @@ export async function writeDistilledEpisodes(
       elementId: c.elementId ?? args.links.elementId ?? null,
       strategyId: c.strategyId ?? args.links.strategyId ?? null,
     };
-    if (decideEpisodeWrite(candidate, args.scope, args.spaceId, args.userId, rows).action === "drop-duplicate") continue;
+    if (decideEpisodeWrite(candidate, args.scope, args.spaceId, args.userId, rows, args.aiDefinitionId).action === "drop-duplicate") continue;
     const { error } = await admin.from("memories").insert({
       layer: "episode", kind: candidate.kind, status: "active", scope: args.scope,
       activity_space_id: args.scope === "space" ? args.spaceId : null,
       user_id: args.scope === "personal" ? args.userId : null,
+      ai_definition_id: args.scope === "personal" ? args.aiDefinitionId ?? null : null,
       title: candidate.title, gist: candidate.gist, body: candidate.body,
       topic_key: c.topicKey,
-      fingerprint: fingerprintOf(candidate, args.scope, args.spaceId, args.userId),
+      fingerprint: fingerprintOf(candidate, args.scope, args.spaceId, args.userId, args.aiDefinitionId),
       element_id: candidate.elementId ?? null,
       portfolio_id: candidate.strategyId ?? null, integration_name: candidate.integrationName ?? null,
       origin: "clay", created_by: null,

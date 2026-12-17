@@ -68,6 +68,7 @@ import { isHumanElementAction, resolveElementIdTraced, runBoardTool, scopeElemen
 import { OPEN_RUN_STATUSES } from "../_shared/runStatus.ts";
 import { runStrategyTool } from "../_shared/strategyTools.ts";
 import { AGENT_MODELS, DEFAULT_AGENT_MODEL, costAt, costOf, type ModelUsage, usageDelta } from "../_shared/aiPricing.ts";
+import { availableModels } from "../_shared/modelProviders.ts";
 import {
   McpSession, HTTP_REQUEST_SCHEMA, isAuthFailure, isCredentialRefusal, isSafeEndpoint, pointsAtClayware, resolveCredential, type IntegrationRow,
 } from "../_shared/integrationClient.ts";
@@ -484,7 +485,7 @@ Deno.serve(async (req: Request) => {
   if (!supabaseUrl || !anonKey || !serviceKey) return json({ error: "server env not configured" }, 500);
 
   let body: {
-    runId?: string; advance?: string; ping?: boolean; resume?: boolean; continue?: boolean; children?: boolean; token?: string; message?: string;
+    runId?: string; advance?: string; ping?: boolean; availableModels?: boolean; resume?: boolean; continue?: boolean; children?: boolean; token?: string; message?: string;
     /** Optional per-run model choice on first turn (chat-model-choice / CUX-10). */
     model?: string;
     /** Optional per-message effort toggle (chat-effort-toggle). */
@@ -504,14 +505,21 @@ Deno.serve(async (req: Request) => {
   try { body = await req.json(); } catch { return json({ error: "invalid JSON body" }, 400); }
 
   if (body.ping) {
-    return json({ ok: !!anthropicKey, key_configured: !!anthropicKey, model_default: DEFAULT_AGENT_MODEL, allowed_models: Object.keys(AGENT_MODELS) });
+    // Unauthenticated, so it says nothing about which external
+    // providers this server has configured. allowed_models stays
+    // the Claude per-run request list; the AI creator's registry
+    // is the authenticated availableModels action below.
+    return json({
+      ok: !!anthropicKey, key_configured: !!anthropicKey, model_default: DEFAULT_AGENT_MODEL,
+      allowed_models: Object.keys(AGENT_MODELS),
+    });
   }
 
   const authHeader = req.headers.get("Authorization") ?? "";
   const jwt = authHeader.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!jwt || jwt === anonKey) return json({ error: "sign-in required" }, 401);
   const runId = body.runId;
-  if (!runId && !body.advance && !body.definitionTest) return json({ error: "runId is required" }, 400);
+  if (!runId && !body.advance && !body.definitionTest && !body.availableModels) return json({ error: "runId is required" }, 400);
 
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
   const userDb = createClient(supabaseUrl, anonKey, {
@@ -519,6 +527,16 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: { user } } = await userDb.auth.getUser(jwt);
+
+  // The AI creator's picker: the registry gated on this server's
+  // actual configuration (modelProviders.ts) — ids, labels, real
+  // Chat features and list prices only, never a key or a base URL.
+  // Behind a verified person, not on ping: which providers are
+  // configured is this deployment's business.
+  if (body.availableModels) {
+    if (!user) return json({ error: "session expired or invalid" }, 401);
+    return json({ available_models: availableModels((name) => Deno.env.get(name)) });
+  }
 
   // A person closed an Element: under 'auto', what it unblocks starts, as
   // that person — the same step an AI's finished run takes.

@@ -23,6 +23,10 @@ export interface MemoryRow {
   scope: MemoryScope;
   activity_space_id: string | null;
   user_id: string | null;
+  /** Set only on a personal row kept for one AI and its person
+   *  (20270404090000): no other AI, and no run without an AI, reads
+   *  it. Null is the person's own memory overall, or a Space's. */
+  ai_definition_id: string | null;
   title: string;
   gist: string;
   body: string;
@@ -66,6 +70,52 @@ export interface MemoryCandidate {
 
 export const MEMORY_KINDS: readonly MemoryKind[] = ["event", "procedure", "fact"];
 
+/**
+ * How far one AI's memory reaches (docs/research/2026-12-action-ai-creator.md):
+ * the conversation alone reads none; this AI alone reads only what
+ * this AI and its person kept; my memory adds the person's own
+ * overall; this place adds that place's shared memory. The id is
+ * the AI's memory identity — a preset slot keeps the preset's id
+ * however its person edits the face, so editing never orphans what
+ * the AI learned (aiDefinitionDb.ts).
+ */
+export interface AiMemoryBound {
+  scope: "conversation" | "ai" | "person" | "place";
+  aiDefinitionId: string;
+  /** An eval run reads no personal memory: a this-place AI keeps
+   *  only the place's shared rows, every narrower AI nothing. */
+  sharedOnly?: boolean;
+}
+
+/**
+ * Pure. Whether one row stands inside a bound. No bound is a run
+ * without an AI (an Element, a Portfolio conversation): it reads
+ * what it always read, except that an AI's own rows are nobody
+ * else's — not another AI's, and not a shared run's either. RLS has
+ * already decided the person may read the row at all; this only
+ * narrows, and every reader (context, search, the tools) judges by
+ * this one function, so the line cannot drift between them.
+ */
+export function memoryReadable(
+  m: { scope: string; activity_space_id: string | null; ai_definition_id?: string | null },
+  bound: AiMemoryBound | null | undefined,
+  spaceId: string | null,
+): boolean {
+  const aiId = m.ai_definition_id ?? null;
+  if (!bound) return aiId === null;
+  if (bound.scope === "conversation") return false;
+  if (bound.sharedOnly) {
+    return bound.scope === "place" && m.scope === "space" && aiId === null
+      && spaceId !== null && m.activity_space_id === spaceId;
+  }
+  if (m.scope === "personal") {
+    if (aiId !== null) return aiId === bound.aiDefinitionId;
+    return bound.scope !== "ai";
+  }
+  return bound.scope === "place" && aiId === null
+    && spaceId !== null && m.activity_space_id === spaceId;
+}
+
 /** An episode's life: written after work, it expires unless it is used
  *  into durability or a person pins it first. */
 export const EPISODE_TTL_DAYS = 90;
@@ -84,8 +134,14 @@ export function topicKeyOf(topic: string | null | undefined): string | null {
   return key || null;
 }
 
-const scopeKeyOf = (scope: MemoryScope, spaceId: string | null, userId: string | null): string =>
-  scope === "space" ? `space:${spaceId ?? ""}` : `person:${userId ?? ""}`;
+const scopeKeyOf = (
+  scope: MemoryScope, spaceId: string | null, userId: string | null, aiDefinitionId?: string | null,
+): string =>
+  scope === "space"
+    ? `space:${spaceId ?? ""}`
+    : aiDefinitionId
+      ? `ai:${userId ?? ""}:${aiDefinitionId}`
+      : `person:${userId ?? ""}`;
 
 /**
  * Pure. What makes two candidate episodes the same memory: same scope,
@@ -95,11 +151,12 @@ const scopeKeyOf = (scope: MemoryScope, spaceId: string | null, userId: string |
  */
 export function fingerprintOf(
   c: MemoryCandidate, scope: MemoryScope, spaceId: string | null, userId: string | null,
+  aiDefinitionId?: string | null,
 ): string {
   const topic = topicKeyOf(c.topic);
   const about = topic ?? `title:${c.title.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ")}`;
   const target = c.elementId ?? c.strategyId ?? c.integrationName ?? "";
-  return `${scopeKeyOf(scope, spaceId, userId)}|${about}|${target}`;
+  return `${scopeKeyOf(scope, spaceId, userId, aiDefinitionId)}|${about}|${target}`;
 }
 
 /**
@@ -119,8 +176,9 @@ export type StoreDecision =
 export function decideEpisodeWrite(
   c: MemoryCandidate, scope: MemoryScope, spaceId: string | null, userId: string | null,
   existing: readonly Pick<MemoryRow, "id" | "fingerprint" | "status">[],
+  aiDefinitionId?: string | null,
 ): StoreDecision {
-  const fp = fingerprintOf(c, scope, spaceId, userId);
+  const fp = fingerprintOf(c, scope, spaceId, userId, aiDefinitionId);
   const dup = existing.find((m) => m.status === "active" && m.fingerprint === fp);
   return dup ? { action: "drop-duplicate", existingId: dup.id } : { action: "write" };
 }
@@ -134,13 +192,19 @@ export function decideEpisodeWrite(
  */
 export function supersedeTargetFor(
   topicKey: string | null, scope: MemoryScope, spaceId: string | null, userId: string | null,
-  existing: readonly Pick<MemoryRow, "id" | "layer" | "status" | "scope" | "activity_space_id" | "user_id" | "topic_key">[],
+  existing: readonly (Pick<MemoryRow, "id" | "layer" | "status" | "scope" | "activity_space_id" | "user_id" | "topic_key">
+    & { ai_definition_id?: string | null })[],
   selfId?: string | null,
+  aiDefinitionId?: string | null,
 ): string | null {
   if (!topicKey) return null;
+  // One fact per home, and an AI's home is its own: the same topic
+  // may stand for this AI, for the person overall, and for another
+  // AI, and none of them replaces another.
   const hit = existing.find((m) =>
     m.id !== selfId && m.layer === "durable" && m.status === "active" && m.topic_key === topicKey
     && m.scope === scope
+    && (m.ai_definition_id ?? null) === (scope === "personal" ? aiDefinitionId ?? null : null)
     && (scope === "space" ? m.activity_space_id === spaceId : m.user_id === userId));
   return hit?.id ?? null;
 }

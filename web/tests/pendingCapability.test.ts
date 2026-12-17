@@ -68,6 +68,7 @@ describe('note_pending_capability — the recording tool', () => {
       const q: any = {
         select: () => q,
         eq: (k: string, v: unknown) => { filters.set(k, v); return q; },
+        is: (k: string, v: unknown) => { filters.set(k, v); return q; },
         insert: (row: Row) => { mode = 'insert'; payload = row; return q; },
         update: (row: Row) => { mode = 'update'; payload = row; return q; },
         single: async () => {
@@ -81,7 +82,7 @@ describe('note_pending_capability — the recording tool', () => {
         then: (res: (v: { data: Row[]; error: null }) => unknown, rej?: (e: unknown) => unknown) => {
           // An update answers with the rows it matched: the writer reads
           // that to know the standing fact was really set aside.
-          const data = existing.filter((r) => [...filters.entries()].every(([k, v]) => r[k] === v));
+          const data = existing.filter((r) => [...filters.entries()].every(([k, v]) => (r[k] ?? null) === v));
           if (mode === 'update') {
             updated.push({ id: filters.get('id'), patch: payload });
             return Promise.resolve({ data, error: null }).then(res, rej);

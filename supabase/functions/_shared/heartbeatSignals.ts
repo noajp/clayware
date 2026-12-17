@@ -244,7 +244,9 @@ export async function readHeartbeatSignals(userDb: SupabaseClient, spaceId: stri
   // ── Pending-capability rules whose command has landed ──
   const pendingRules = await guard(
     userDb.from("memories").select("id, topic_key, title, created_at, scope, activity_space_id")
-      .eq("status", "active").eq("kind", "procedure").like("topic_key", "pending-capability:%")
+      // An AI's own rule is that AI's: a signal read by other runs
+      // never carries it.
+      .eq("status", "active").eq("kind", "procedure").is("ai_definition_id", null).like("topic_key", "pending-capability:%")
       .order("created_at", { ascending: true }).limit(40),
     [] as { id: string; topic_key: string | null; title: string; created_at: string; scope: string; activity_space_id: string | null }[],
   );

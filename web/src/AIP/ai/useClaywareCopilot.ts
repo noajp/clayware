@@ -253,6 +253,10 @@ export interface CopilotMessage {
   sources?: { url: string; host: string; title?: string; pageAge?: string; cited?: true }[];
   /** Explicit @mention / /harness references attached to a user message (CUX-12 / CUX-13). */
   refs?: ChatRef[];
+  /** Who answered, as they stood when they answered: the AI
+   *  definition, its revision, and that revision's face and name.
+   *  Editing an AI never rewrites what it said before. */
+  ai?: { definitionId: string; revisionId: string; revision: number; name: string; avatarUrl?: string | null; avatarColor?: string | null; runId: string };
 }
 
 export interface CopilotContext {
@@ -292,7 +296,7 @@ export function copilotTitleOf(messages: readonly CopilotMessage[]): string {
 export function toKeptMessages(messages: readonly CopilotMessage[]): CopilotMessage[] {
   return messages.map(({
     role, content, toolEvents, attachments, approvals, connections, credentials,
-    questions, plan, startRequests, waitingRuns, chartColors, stopped, usage, effort, sources, refs,
+    questions, plan, startRequests, waitingRuns, chartColors, stopped, usage, effort, sources, refs, ai,
   }) => ({
     role, content,
     ...(toolEvents?.length ? { toolEvents } : {}),
@@ -307,6 +311,7 @@ export function toKeptMessages(messages: readonly CopilotMessage[]): CopilotMess
     ...(effort ? { effort } : {}),
     ...(sources?.length ? { sources } : {}),
     ...(refs?.length ? { refs } : {}),
+    ...(ai ? { ai } : {}),
     // A stopped turn's mark is part of its record, like its words:
     // without this line the next edit/retry would silently un-stop it.
     ...(stopped ? { stopped: true } : {}),
@@ -425,13 +430,21 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const clearQueued = useCallback(() => {
     setQueuedList([]);
   }, [setQueuedList]);
-  /** Retires the active run cleanly (e.g. when the user changes model in CUX-10). */
-  const retireActiveRun = useCallback(async () => {
-    const rid = runIdRef.current;
-    if (!rid) return;
+  /** Retires the session's open run so the next send starts fresh —
+   *  what switching AI needs, since a run pins its model, its frozen
+   *  prefix and its permissions. False while a turn is in flight or
+   *  waiting on a person: the switch waits for the turn to end. The
+   *  run is read from the database, not this window's memory, so a
+   *  conversation another window drove retires all the same. */
+  const retireActiveRun = useCallback(async (): Promise<boolean> => {
+    const sessionId = sessionIdNow();
+    const run = sessionId ? await fetchOpenCopilotRun(sessionId).catch(() => null) : null;
+    if (!run) { setRunId(null); return true; }
+    if (run.status === 'running' || run.status === 'awaiting_approval' || run.status === 'awaiting_runs') return false;
     setRunId(null);
-    await retireCopilotRun(rid).catch(() => undefined);
-  }, [setRunId]);
+    await retireCopilotRun(run.id);
+    return true;
+  }, [setRunId, sessionIdNow]);
   const pendingApproval = useMemo(() => findPendingApproval(messages), [messages]);
   /** Bumped whenever the shown conversation is replaced or cut back:
    *  a follow loop from before the change stops following. */

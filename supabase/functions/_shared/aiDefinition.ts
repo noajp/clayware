@@ -8,15 +8,17 @@
 // conversation — are the platform's and no field here can switch them off.
 
 import { parseCapabilityChoices, type CapabilityChoices } from "./aiCapabilities.ts";
+import { REGISTRY_MODEL_IDS } from "./modelProviders.ts";
+import type { AiMemoryBound } from "./memoryStore.ts";
 
-/** The only models Chat actually runs today (aiPricing.ts AGENT_MODELS).
- *  A retired model is never silently swapped: the row keeps its value
- *  and the loader refuses it, so the person is asked to choose again. */
-export const AI_DEFINITION_MODELS = [
-  "claude-sonnet-5-5",
-  "claude-opus-5-5",
-  "claude-haiku-5-5",
-] as const;
+/** The models a definition may name: the registry's
+ *  (modelProviders.ts — Anthropic, DeepSeek, Sakana Fugu). Naming one
+ *  is not being able to run it: an unconfigured provider's model is
+ *  refused at call time with what is missing, and no picker offers it
+ *  (availableModels). A retired model is never silently swapped: the
+ *  row keeps its value and the loader refuses it, so the person is
+ *  asked to choose again. */
+export const AI_DEFINITION_MODELS = REGISTRY_MODEL_IDS;
 export type AiDefinitionModel = (typeof AI_DEFINITION_MODELS)[number];
 
 export type AiMemoryScope = "conversation" | "ai" | "person" | "place";
@@ -36,6 +38,23 @@ export interface AiDefinitionRevision {
   caution: AiCaution;
   avatarUrl: string | null;
   avatarColor: string | null;
+  /** The definition row's own facts, when the loader read it: a preset
+   *  is read-only, so editing one writes the person's own definition
+   *  for that slot. Absent on a bare revision row. */
+  presetKey?: string | null;
+  basedOnPresetKey?: string | null;
+  /** Whose memory this AI keeps: the definition itself, except a
+   *  preset slot, which keeps the preset's id however its person
+   *  edits the face (the loader fills it in). */
+  memoryDefinitionId?: string;
+}
+
+/** Pure. The memory bound this AI runs under (memoryStore.ts). */
+export function aiMemoryBound(ai: AiDefinitionRevision, sharedOnly = false): AiMemoryBound {
+  return {
+    scope: ai.memoryScope, aiDefinitionId: ai.memoryDefinitionId ?? ai.definitionId,
+    ...(sharedOnly ? { sharedOnly: true } : {}),
+  };
 }
 
 const MEMORY_SCOPES = new Set(["conversation", "ai", "person", "place"]);

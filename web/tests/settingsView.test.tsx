@@ -28,6 +28,7 @@ vi.mock('@/AIP/harness/HarnessesPanel', () => ({ HarnessesPanel: () => 'Harnesse
 vi.mock('@/AIP/connectors/ClaywareConnectPanel', () => ({ ClaywareConnectPanel: () => 'API panel' }));
 vi.mock('@/AIP/connectors/AssetRelayPanel', () => ({ AssetRelayPanel: () => 'Assets panel' }));
 vi.mock('@/Function/settings/PlanSettings', () => ({ PlanSettings: () => 'Plans panel' }));
+vi.mock('@/AIP/ai/AiCreator', () => ({ AiSettings: () => 'AIs panel' }));
 vi.mock('@/Function/settings/useUserPreferences', () => ({
   useUserPreferences: () => ({
     preferences: {
