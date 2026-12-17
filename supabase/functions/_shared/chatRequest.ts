@@ -384,7 +384,16 @@ export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
   if (!disabled.has("diagnostics")) {
     req.diagnostics = { previous_message_id: call.lastMessageId ?? null };
   }
+  // A container belongs to the code execution tool, and skills only
+  // ride inside one: Anthropic refuses the whole request (400,
+  // "skills can only be used when a code execution tool is enabled")
+  // when either is sent without that tool. An AI whose definition
+  // cuts code, or a model that never carried it, therefore sends
+  // neither — however fresh the conversation, and whatever sandbox
+  // an earlier turn left behind.
+  const withCode = tools.some((tool) => tool?.name === "code_execution");
   if (
+    withCode &&
     opts.prebuiltSkills &&
     !disabled.has(`beta:${CODE_EXECUTION_SKILLS_BETA}`)
   ) {
@@ -393,7 +402,7 @@ export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
       ...(opts.containerId ? { id: opts.containerId } : {}),
       skills: ANTHROPIC_PREBUILT_SKILLS,
     };
-  } else if (opts.containerId) {
+  } else if (withCode && opts.containerId) {
     req.container = opts.containerId;
   }
   if (betaSet.size > 0) {

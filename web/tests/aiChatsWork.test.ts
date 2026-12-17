@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aiIdForSession, chatsByAi, standingAiById, standingAis, type AiDefinition } from '@/AIP/ai/aiCreatorModel';
+import { aiIdForSession, chatAiId, chatsByAi, standingAiById, standingAis, type AiDefinition } from '@/AIP/ai/aiCreatorModel';
+import { withSessionAi } from '@/hooks/useAiConversations';
 import { patchWorkElements, unfiledRequests, workElementIds, workTree, type WorkElement } from '@/AIP/ai/aiWorkModel';
 import type { ClayRequest } from '@/AIP/ai/clayRequestModel';
 
@@ -33,6 +34,29 @@ describe('chats under each AI', () => {
     expect(by.get('researcher')?.map((s) => s.id)).toEqual(['a', 'b']);
     expect(by.get('my-clay')?.map((s) => s.id)).toEqual(['c']);
     expect(by.get('mine')?.map((s) => s.id)).toEqual(['d']);
+  });
+
+  it('a pick noted on the list files the new chat under that AI at once', () => {
+    // The insert reads the row back without the AI column, so the
+    // listed row starts with no pick — Clay's, until the pick written
+    // to the database is noted here too.
+    const listed = [{ id: 'new', folder_id: null, title: '', updated_at: '', current_ai_definition_id: undefined }];
+    expect(chatsByAi(listed, ais).get('my-clay')?.map((s) => s.id)).toEqual(['new']);
+    const noted = withSessionAi(listed, 'new', 'mine');
+    expect(chatsByAi(noted, ais).get('mine')?.map((s) => s.id)).toEqual(['new']);
+    expect(chatsByAi(noted, ais).get('my-clay')).toEqual([]);
+    expect(withSessionAi(noted, 'elsewhere', 'researcher')).toEqual(noted);
+  });
+
+  it('the chat on screen is with the picked AI, draft or kept', () => {
+    expect(chatAiId({ sessionId: null, draftAiId: 'mine' }, ais)).toBe('mine');
+    // Just sent: the listed row carries the noted pick while a fresh
+    // read of the stored column is still in flight.
+    expect(chatAiId({ sessionId: 'new', listedAiId: 'mine', storedAiId: null, draftAiId: 'mine' }, ais)).toBe('mine');
+    // A conversation the list does not hold answers from the column.
+    expect(chatAiId({ sessionId: 'x', storedAiId: 'researcher' }, ais)).toBe('researcher');
+    expect(chatAiId({ sessionId: 'x' }, ais)).toBe('my-clay');
+    expect(chatAiId({ sessionId: null }, [])).toBeNull();
   });
 });
 

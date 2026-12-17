@@ -35,6 +35,16 @@ const SESSION_COLUMNS_BEFORE_AI = 'id,folder_id,title,updated_at,is_main';
 // still loads, with no Main chat yet.
 const SESSION_COLUMNS_BEFORE_MAIN = 'id,folder_id,title,updated_at';
 const missingColumn = (e: { code?: string } | null) => e?.code === '42703' || e?.code === 'PGRST204';
+/** Pure. The list with one conversation's AI noted, as written.
+ *  Writes read their row back without the AI column (above), so a
+ *  pick that is only sent to the database leaves the list believing
+ *  the conversation has none — and no pick stands under Clay. */
+export function withSessionAi(
+  sessions: readonly AiSessionSummary[], id: string, definitionId: string,
+): AiSessionSummary[] {
+  return sessions.map((s) => (s.id === id ? { ...s, current_ai_definition_id: definitionId } : s));
+}
+
 // A write reads its row back without is_main (it also works before the
 // column exists): the Main chat stays marked from the row already listed.
 const keepMain = (prev: AiSessionSummary[], row: AiSessionSummary): AiSessionSummary => {
@@ -190,6 +200,12 @@ export function useAiConversations(spaceId: string | null) {
     }
   }, []);
 
+  /** Notes an AI pick already written to the row, so the sidebar
+   *  files the conversation under that AI now, not at the next read. */
+  const noteSessionAi = useCallback((id: string, definitionId: string) => {
+    setSessions((prev) => withSessionAi(prev, id, definitionId));
+  }, []);
+
   const renameSession = useCallback(async (id: string, title: string) => {
     setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title } : s)));
     const { error: e } = await supabase.from('ai_sessions').update({ title }).eq('id', id);
@@ -262,6 +278,6 @@ export function useAiConversations(spaceId: string | null) {
   return {
     folders, sessions, sessionStatus, error,
     createFolder, renameFolder, deleteFolder,
-    loadMessages, saveSession, fileSession, renameSession, moveSession, deleteSession, ensureMain, searchSessions,
+    loadMessages, saveSession, fileSession, noteSessionAi, renameSession, moveSession, deleteSession, ensureMain, searchSessions,
   };
 }

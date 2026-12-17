@@ -108,7 +108,7 @@ describe('Wave 4.5 memory-skills', () => {
         model: 'claude-sonnet-5-5',
         maxTokens: 16000,
         systemText: 'sys',
-        tools: [],
+        tools: [{ type: 'code_execution_20260521', name: 'code_execution' }],
         messages: [{ role: 'user', content: 'make a deck' }],
         prebuiltSkills: true,
       });
@@ -120,13 +120,30 @@ describe('Wave 4.5 memory-skills', () => {
         model: 'claude-sonnet-5-5',
         maxTokens: 16000,
         systemText: 'sys',
-        tools: [],
+        tools: [{ type: 'code_execution_20260521', name: 'code_execution' }],
         messages: [{ role: 'user', content: 'continue' }],
         containerId: 'cntr_123',
         prebuiltSkills: false,
       });
       expect(inflight.betas ?? []).not.toContain(chatReqMod.CODE_EXECUTION_SKILLS_BETA);
       expect(inflight.container).toBe('cntr_123');
+    });
+
+    it('sends no container, skills or beta without the code execution tool', () => {
+      // An AI whose definition cuts code: Anthropic refuses the whole
+      // request when skills ride without that tool, fresh or not, and
+      // a sandbox an earlier turn left behind is no exception.
+      for (const extra of [{ prebuiltSkills: true }, { prebuiltSkills: true, containerId: 'cntr_123' }, { containerId: 'cntr_123' }]) {
+        const req = chatReqMod.buildChatRequest({
+          model: 'claude-sonnet-5-5',
+          systemText: 'sys',
+          tools: [{ name: 'recall_memory', input_schema: { type: 'object' } }],
+          messages: [{ role: 'user', content: 'hello' }],
+          ...extra,
+        });
+        expect(req.container).toBeUndefined();
+        expect(req.betas ?? []).not.toContain(chatReqMod.CODE_EXECUTION_SKILLS_BETA);
+      }
     });
   });
 });
