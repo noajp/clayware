@@ -57,13 +57,29 @@ import { useSpaceExplorer } from '@/hooks/useSpaceExplorer';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 
 export default function Home() {
-  const { isAuthenticated, loading: authLoading } = useAuthContext();
+  const { isAuthenticated, loading: authLoading, unavailable: authUnavailable } = useAuthContext();
+  const { t } = useI18n();
 
   // Signed out: / is the homepage, like linear.app. Sign-in is at /login.
+  // An unreachable Auth is not signed out: say so, with a reload.
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) window.location.replace('/homepage');
-  }, [authLoading, isAuthenticated]);
+    if (!authLoading && !isAuthenticated && !authUnavailable) window.location.replace('/homepage');
+  }, [authLoading, isAuthenticated, authUnavailable]);
 
+  if (authUnavailable) {
+    return (
+      <div className="h-dvh flex flex-col items-center justify-center gap-3 bg-background p-4 text-center">
+        <p className="text-sm text-muted-foreground">{t('Could not load. Reload the page to try again.')}</p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-md bg-muted px-3 py-1.5 text-sm text-foreground"
+        >
+          {t('Reload')}
+        </button>
+      </div>
+    );
+  }
   if (!authLoading && !isAuthenticated) return null;
   // Assume the happy path during the (usually instant) session check and
   // paint the app shell — if it turns out logged-out, the line above flips

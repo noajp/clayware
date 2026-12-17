@@ -76,6 +76,22 @@ export interface RetestResult {
 
 const MAX_RETESTS_PER_TICK = 5;
 
+/** Pure. The optimistic-concurrency filters for claiming one row:
+ *  the test stamp and the claim stamp we read must still be the ones
+ *  on the row. JSON paths, never the whole last_test object —
+ *  supabase-js stringifies an object filter value as
+ *  "[object Object]", which PostgREST refuses as invalid JSON, so
+ *  the claim never landed and the same five rows failed every tick.
+ *  A null value means the path must still be absent/null. */
+export function retestClaimFilters(
+  lastTest: RetestIntegrationRow["last_test"],
+): { column: string; value: string | null }[] {
+  return [
+    { column: "last_test->>at", value: lastTest?.at ?? null },
+    { column: "last_test->>retest_claimed_at", value: lastTest?.retest_claimed_at ?? null },
+  ];
+}
+
 /**
  * One retest pass. Each due connection is claimed by stamping
  * retest_claimed_at into last_test with an optimistic-concurrency
@@ -111,10 +127,15 @@ export async function runConnectionRetests(
   for (const row of due) {
     const claimed = { ...(row.last_test ?? {}), retest_claimed_at: now.toISOString() };
     let claimQuery = admin.from("integrations").update({ last_test: claimed }).eq("id", row.id);
-    claimQuery = row.last_test == null
-      ? claimQuery.is("last_test", null)
-      : claimQuery.eq("last_test", row.last_test as never);
-    const { data: claimedRows } = await claimQuery.select("id");
+    for (const f of retestClaimFilters(row.last_test)) {
+      claimQuery = f.value === null ? claimQuery.is(f.column, null) : claimQuery.eq(f.column, f.value);
+    }
+    const { data: claimedRows, error: claimError } = await claimQuery.select("id");
+    if (claimError) {
+      result.failed += 1;
+      console.error("connection retest claim failed", row.id, claimError.message);
+      continue;
+    }
     if (!claimedRows?.length) continue;
 
     const ownerId = owners.get(row.activity_space_id) ?? (await deps.spaceOwner(row.activity_space_id));

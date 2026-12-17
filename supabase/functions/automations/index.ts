@@ -619,7 +619,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
     env.admin.from("agent_runs").select("id, status, error, triggered_by, element_id, chain_scope, created_at")
       .in("triggered_from", ["automation", "clay", "copilot", "drive"]).eq("status", "queued").lt("created_at", stuckBefore)
       .limit(10),
-    env.admin.from("drive_engagements").select("root_element_id").eq("status", "active").limit(100),
+    env.admin.from("drive_engagements").select("root_element_id").eq("state", "active").limit(100),
   ]);
   const driveRoots = new Set(((activeDrives ?? []) as { root_element_id?: string | null }[]).map((d) => d.root_element_id).filter(Boolean));
   const seenPickup = new Set<string>();

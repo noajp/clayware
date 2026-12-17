@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canRefreshWorktree, implementPrompt, pickDispatchable, promptFileFor, sessionName } from '../../.claude/ops/dispatch.mjs';
+import { canRefreshWorktree, implementPrompt, pickDispatchable, pollDelayMs, promptFileFor, sessionName } from '../../.claude/ops/dispatch.mjs';
 
 const now = Date.parse('2026-11-07T10:00:00Z');
 const row = (over: Record<string, unknown> = {}) => ({
@@ -144,5 +144,14 @@ describe('canRefreshWorktree', () => {
     expect(canRefreshWorktree({ dirty: false, ahead: 0 })).toBe(true);
     expect(canRefreshWorktree({ dirty: true, ahead: 0 })).toBe(false);
     expect(canRefreshWorktree({ dirty: false, ahead: 2 })).toBe(false);
+  });
+});
+
+describe('pollDelayMs', () => {
+  it('polls every minute while healthy and backs off to a half hour', () => {
+    expect(pollDelayMs(0)).toBe(60_000);
+    expect(pollDelayMs(1)).toBe(120_000);
+    expect(pollDelayMs(4)).toBe(16 * 60_000);
+    expect(pollDelayMs(20)).toBe(30 * 60_000);
   });
 });

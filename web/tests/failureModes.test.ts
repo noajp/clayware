@@ -41,6 +41,9 @@ describe('surface mapping', () => {
     expect(fm.occurrenceFromFailureDetail({ ...row, failure_detail: null })).toBeNull();
     expect(fm.occurrenceFromFailureDetail({ ...row, failure_detail: { class: '何か変な文' } })).toBeNull();
     expect(fm.occurrenceFromFailureDetail({ ...row, failure_detail: 'auth_failed' })).toBeNull();
+    // A personal run has no Space: failure_modes is per-Space, and a
+    // null in the modes read refused the whole every-minute pass.
+    expect(fm.occurrenceFromFailureDetail({ ...row, activity_space_id: null })).toBeNull();
   });
 
   it('drafts count their sealed close/test class; non-code text is bucketed, never trusted', () => {
