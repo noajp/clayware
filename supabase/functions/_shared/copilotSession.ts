@@ -120,6 +120,16 @@ export interface PanelApproval {
   results?: { name: string; ok: boolean; content: string }[];
 }
 
+export interface PanelAiAttribution {
+  definitionId: string;
+  revisionId: string;
+  revision: number;
+  name: string;
+  avatarUrl?: string | null;
+  avatarColor?: string | null;
+  runId: string;
+}
+
 export interface PanelMessage {
   role: string;
   content: string;
@@ -155,6 +165,9 @@ export interface PanelMessage {
   sources?: { url: string; host: string; title?: string; pageAge?: string; cited?: true }[];
   /** Explicit @mention / /harness references attached to a user turn (CUX-12 / CUX-13). */
   refs?: { kind: string; id: string; title: string }[];
+  /** Who answered, as they stood then: definition, revision, face
+   *  and name, and the run. Editing an AI never rewrites its past. */
+  ai?: PanelAiAttribution;
   [k: string]: unknown;
 }
 
@@ -202,12 +215,14 @@ export function stoppedAssistantMessage(args: {
   credentials?: { requestId: string; label: string; waitingFor: string }[];
   plan?: PlanStep[];
   startRequests?: { elementIds: string[]; titles: string[] }[];
+  ai?: PanelAiAttribution;
 }): PanelMessage {
   return {
     role: "assistant",
     content: args.text,
     done: true,
     stopped: true,
+    ...(args.ai ? { ai: args.ai } : {}),
     ...(args.toolEvents?.length ? { toolEvents: args.toolEvents } : {}),
     ...(args.connections?.length ? { connections: args.connections } : {}),
     ...(args.credentials?.length ? { credentials: args.credentials } : {}),
@@ -231,6 +246,7 @@ export function resumedAssistantMessage(args: {
   usage?: { contextTokens: number; compactAt: number; costUsd: number; compacted?: boolean };
   effort?: "low" | "medium" | "high";
   sources?: { url: string; host: string; title?: string; pageAge?: string; cited?: true }[];
+  ai?: PanelAiAttribution;
 }): PanelMessage {
   return {
     role: "assistant",
@@ -246,6 +262,7 @@ export function resumedAssistantMessage(args: {
     ...(args.usage ? { usage: args.usage } : {}),
     ...(args.effort ? { effort: args.effort } : {}),
     ...(args.sources?.length ? { sources: args.sources.slice(0, 12) } : {}),
+    ...(args.ai ? { ai: args.ai } : {}),
   };
 }
 

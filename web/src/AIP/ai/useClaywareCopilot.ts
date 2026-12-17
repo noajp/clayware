@@ -253,6 +253,44 @@ export interface CopilotMessage {
   sources?: { url: string; host: string; title?: string; pageAge?: string; cited?: true }[];
   /** Explicit @mention / /harness references attached to a user message (CUX-12 / CUX-13). */
   refs?: ChatRef[];
+  /** Who answered, as they stood when they answered: the AI
+   *  definition, its revision, and that revision's face and name.
+   *  Editing an AI never rewrites what it said before. */
+  ai?: { definitionId: string; revisionId: string; revision: number; name: string; avatarUrl?: string | null; avatarColor?: string | null; runId: string };
+}
+
+export type CopilotAiAttribution = NonNullable<CopilotMessage['ai']>;
+
+/** Pure. One kept answer's AI, checked before it is believed: the
+ *  record is jsonb, and a malformed or partial attribution shows as
+ *  none — the same honest blank an answer kept before AIs existed
+ *  carries, never a face guessed from the conversation's current AI. */
+export function parseAiAttribution(value: unknown): CopilotAiAttribution | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const v = value as Record<string, unknown>;
+  const text = (k: string) => (typeof v[k] === 'string' && v[k] ? v[k] as string : null);
+  const definitionId = text('definitionId');
+  const revisionId = text('revisionId');
+  const name = text('name');
+  const runId = text('runId');
+  if (!definitionId || !revisionId || !name || !runId) return undefined;
+  if (typeof v.revision !== 'number' || !Number.isInteger(v.revision) || v.revision < 1) return undefined;
+  return {
+    definitionId, revisionId, revision: v.revision, name, runId,
+    avatarUrl: text('avatarUrl'), avatarColor: text('avatarColor'),
+  };
+}
+
+/** Pure. A kept conversation with every attribution checked: an
+ *  answer keeps only a whole one, and the person's own words never
+ *  carry an AI's name. Everything else stands as kept. */
+export function withCheckedAttribution(messages: readonly CopilotMessage[]): CopilotMessage[] {
+  return messages.map((m) => {
+    const ai = m.role === 'assistant' ? parseAiAttribution(m.ai) : undefined;
+    const rest = { ...m };
+    delete rest.ai;
+    return ai ? { ...rest, ai } : rest;
+  });
 }
 
 export interface CopilotContext {
@@ -292,7 +330,7 @@ export function copilotTitleOf(messages: readonly CopilotMessage[]): string {
 export function toKeptMessages(messages: readonly CopilotMessage[]): CopilotMessage[] {
   return messages.map(({
     role, content, toolEvents, attachments, approvals, connections, credentials,
-    questions, plan, startRequests, waitingRuns, chartColors, stopped, usage, effort, sources, refs,
+    questions, plan, startRequests, waitingRuns, chartColors, stopped, usage, effort, sources, refs, ai,
   }) => ({
     role, content,
     ...(toolEvents?.length ? { toolEvents } : {}),
@@ -307,6 +345,7 @@ export function toKeptMessages(messages: readonly CopilotMessage[]): CopilotMess
     ...(effort ? { effort } : {}),
     ...(sources?.length ? { sources } : {}),
     ...(refs?.length ? { refs } : {}),
+    ...(role === 'assistant' && parseAiAttribution(ai) ? { ai: parseAiAttribution(ai) } : {}),
     // A stopped turn's mark is part of its record, like its words:
     // without this line the next edit/retry would silently un-stop it.
     ...(stopped ? { stopped: true } : {}),
@@ -425,13 +464,21 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const clearQueued = useCallback(() => {
     setQueuedList([]);
   }, [setQueuedList]);
-  /** Retires the active run cleanly (e.g. when the user changes model in CUX-10). */
-  const retireActiveRun = useCallback(async () => {
-    const rid = runIdRef.current;
-    if (!rid) return;
+  /** Retires the session's open run so the next send starts fresh —
+   *  what switching AI needs, since a run pins its model, its frozen
+   *  prefix and its permissions. False while a turn is in flight or
+   *  waiting on a person: the switch waits for the turn to end. The
+   *  run is read from the database, not this window's memory, so a
+   *  conversation another window drove retires all the same. */
+  const retireActiveRun = useCallback(async (): Promise<boolean> => {
+    const sessionId = sessionIdNow();
+    const run = sessionId ? await fetchOpenCopilotRun(sessionId).catch(() => null) : null;
+    if (!run) { setRunId(null); return true; }
+    if (run.status === 'running' || run.status === 'awaiting_approval' || run.status === 'awaiting_runs') return false;
     setRunId(null);
-    await retireCopilotRun(rid).catch(() => undefined);
-  }, [setRunId]);
+    await retireCopilotRun(run.id);
+    return true;
+  }, [setRunId, sessionIdNow]);
   const pendingApproval = useMemo(() => findPendingApproval(messages), [messages]);
   /** Bumped whenever the shown conversation is replaced or cut back:
    *  a follow loop from before the change stops following. */
@@ -468,7 +515,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
   const load = useCallback((kept: CopilotMessage[]) => {
     followGenRef.current++;
     setRunId(null);
-    setMessages(kept.map((m) => ({ ...m, done: true })));
+    setMessages(withCheckedAttribution(kept).map((m) => ({ ...m, done: true })));
     setError(null);
     setStop(null);
     setStreaming(false);

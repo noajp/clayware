@@ -10,6 +10,7 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { notifySuccess } from '@/Function/shared/toastStore';
 import { openInApp } from '@/Function/shared/appNavigation';
 import { translate } from '@/Function/i18n/I18nProvider';
+import { setSessionAi } from './aiCreatorData';
 
 // One conversation with the AI across the app: the pop-up and the AI screen
 // are two windows onto it, so expanding the pop-up carries the talk along.
@@ -25,6 +26,10 @@ type Conversation = ReturnType<typeof useClaywareCopilot> & {
   /** Folder a fresh unsaved conversation will be filed into; null for Recent. */
   draftFolderId: string | null;
   setDraftFolderId: (folderId: string | null) => void;
+  /** The AI picked for a conversation not yet kept; its first send
+   *  writes the pick onto the row it makes, before the engine runs. */
+  draftAiId: string | null;
+  setDraftAiId: (id: string | null) => void;
   openSession: (id: string) => Promise<void>;
   /** The person's Main chat in this Space, when one has been made. */
   mainId: string | null;
@@ -32,6 +37,10 @@ type Conversation = ReturnType<typeof useClaywareCopilot> & {
   openMain: () => Promise<void>;
   /** Open this kept conversation on the next arrival at an AI surface. */
   openOnArrival: (id: string) => void;
+  /** Enter an AI's chat: its kept conversation when given, else a
+   *  fresh one already picked as that AI. Off the AI screen it waits
+   *  for the arrival, so the Main chat never overwrites the pick. */
+  openAiChat: (aiId: string, sessionId: string | null) => void;
   /** A fresh conversation, kept in this folder once answered (none: loose). */
   newConversation: (folderId?: string | null) => void;
   /** CUX-09: Fork the current conversation up through message index `upToIndex`. */
@@ -58,6 +67,12 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   const saveSessionRef = useRef<((id: string | null, patch: { title?: string; folder_id?: string | null; messages: unknown[] }) => Promise<string | null>) | null>(null);
   const folderForNew = useRef<string | null>(null);
   const [draftFolderId, setDraftFolderIdState] = useState<string | null>(null);
+  const [draftAiId, setDraftAiIdState] = useState<string | null>(null);
+  const draftAiRef = useRef<string | null>(null);
+  const setDraftAiId = useCallback((id: string | null) => {
+    draftAiRef.current = id;
+    setDraftAiIdState(id);
+  }, []);
   const setDraftFolderId = useCallback((folderId: string | null) => {
     folderForNew.current = folderId;
     setDraftFolderIdState(folderId);
@@ -77,6 +92,9 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
       const save = saveSessionRef.current;
       if (!save) return null;
       const id = await save(null, { title: '', folder_id: folderForNew.current, messages: [] });
+      // The AI picked on the empty screen goes onto the row before
+      // the first turn runs, so the turn is that AI's from the start.
+      if (id && draftAiRef.current) await setSessionAi(id, draftAiRef.current).catch(() => undefined);
       if (id) adoptSession(id);
       return id;
     },
@@ -122,8 +140,9 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     detach();
     reset();
     setDraftFolderId(folderId);
+    setDraftAiId(null);
     adoptSession(null);
-  }, [detach, reset, setDraftFolderId, adoptSession]);
+  }, [detach, reset, setDraftFolderId, setDraftAiId, adoptSession]);
 
   const openSession = useCallback(async (id: string) => {
     detach();
@@ -132,9 +151,10 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     load(kept as CopilotMessage[]);
     // A kept conversation is already filed; its saves never move it.
     setDraftFolderId(null);
+    setDraftAiId(null);
     adoptSession(id);
     void attach(id);
-  }, [detach, loadMessages, load, attach, setDraftFolderId, adoptSession]);
+  }, [detach, loadMessages, load, attach, setDraftFolderId, setDraftAiId, adoptSession]);
 
   // The Main chat: one per person and Space, fixed at the top of the list.
   const mainId = library.sessions.find((s) => s.is_main)?.id ?? null;
@@ -152,6 +172,16 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   // A conversation another screen asked to open (the Inbox's "Open in
   // Agent"): the next arrival opens it instead of starting afresh.
   const pendingOpen = useRef<string | null>(null);
+  const pendingAi = useRef<{ aiId: string; sessionId: string | null } | null>(null);
+  const enterAi = useCallback(({ aiId, sessionId: kept }: { aiId: string; sessionId: string | null }) => {
+    if (kept) { void openSession(kept); return; }
+    newConversation();
+    setDraftAiId(aiId);
+  }, [openSession, newConversation, setDraftAiId]);
+  const openAiChat = useCallback((aiId: string, kept: string | null) => {
+    if (aiVisibleRef.current) enterAi({ aiId, sessionId: kept });
+    else pendingAi.current = { aiId, sessionId: kept };
+  }, [enterAi]);
   const openOnArrival = useCallback((id: string) => { pendingOpen.current = id; }, []);
 
   // Coming to the AI chat lands on the Main chat (copilotArrival.ts);
@@ -160,6 +190,12 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   // server-side, untouched.
   const arriveAtAi = useCallback((transition: CopilotArrivalTransition) => {
     aiVisibleRef.current = transition.visible;
+    const askedAi = pendingAi.current;
+    if (askedAi && transition.visible && !transition.wasVisible) {
+      pendingAi.current = null;
+      enterAi(askedAi);
+      return;
+    }
     const asked = pendingOpen.current;
     if (asked && transition.visible && !transition.wasVisible) {
       pendingOpen.current = null;
@@ -169,7 +205,7 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     const onMain = mainId !== null && sessionId === mainId;
     if (!shouldOpenMainOnArrival({ ...transition, streaming, onMain })) return;
     void openMain();
-  }, [sessionId, mainId, streaming, openMain, openSession]);
+  }, [sessionId, mainId, streaming, openMain, openSession, enterAi]);
 
 
   // Another Space has its own conversations: with an AI surface showing,
@@ -223,7 +259,7 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   }, [messages, saveSession, detach, adoptSession, load]);
 
   return (
-    <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, openSession, mainId, openMain, openOnArrival, newConversation, forkFrom, arriveAtAi }}>
+    <CopilotContext.Provider value={{ ...conversation, library, sessionId, draftFolderId, setDraftFolderId, draftAiId, setDraftAiId, openSession, mainId, openMain, openOnArrival, openAiChat, newConversation, forkFrom, arriveAtAi }}>
       {children}
     </CopilotContext.Provider>
   );

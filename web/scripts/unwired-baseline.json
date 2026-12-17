@@ -33,6 +33,8 @@
     "src/AIP/ai/clayRequestModel.ts#requestsOfRun": "同一ファイルの inboxRequests が使う純粋な分割（一つの実行→依頼ごと）。tests/clayRequestModel.test.ts が直接確かめるために export している",
     "src/AIP/ai/clayRequestModel.ts#worthListing": "同一ファイルの inboxRequests が使う純粋な判定（Inbox に並べるか）。tests/clayRequestModel.test.ts が直接確かめるために export している",
     "src/AIP/ai/clayRequestModel.ts#thingOf": "同一ファイルの lineTitle が使う純粋な判定（道具の名前→何を扱ったか）。tests/clayRequestModel.test.ts の行の見出しが通して確かめる",
-    "src/Function/sync/userStream.ts#mergePings": "ping を種類と操作ごとにまとめる純粋関数。tests/userStreamPings.test.ts から直接確かめるために export している"
+    "src/Function/sync/userStream.ts#mergePings": "ping を種類と操作ごとにまとめる純粋関数。tests/userStreamPings.test.ts から直接確かめるために export している",
+    "src/AIP/ai/useClaywareCopilot.ts#parseAiAttribution": "同一ファイルの load と toKeptMessages が使う純粋な検証（保存された発言のAI帰属）。tests/aiAttribution.test.ts が直接確かめるために export している",
+    "src/AIP/ai/useClaywareCopilot.ts#withCheckedAttribution": "同一ファイルの load が使う純粋な変換（会話全体のAI帰属の検証）。tests/aiAttribution.test.ts が直接確かめるために export している"
   }
 }

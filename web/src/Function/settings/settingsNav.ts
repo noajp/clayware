@@ -3,7 +3,7 @@
 import { openInApp } from '@/Function/shared/appNavigation';
 import type React from 'react';
 import { useSyncExternalStore } from 'react';
-import { SlidersHorizontal, User, Bell, KeyRound, Plug, Globe, UserRound, Users, Sparkles, Link2, Tag, FileText, Boxes, CircleCheck, CreditCard, ClayChat } from '@/ui/icons';
+import { SlidersHorizontal, User, Bell, KeyRound, Plug, Globe, UserRound, Users, Sparkles, Bot, Link2, Tag, FileText, Boxes, CircleCheck, CreditCard, ClayChat } from '@/ui/icons';
 import { ObjectIcon, ElementIcon } from '@/Function/shared/conceptIcons';
 import { NavPortfolioIcon, NavAutomationIcon } from '@/Frame/sidebar/NavIcons';
 
@@ -52,6 +52,7 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
   {
     title: 'Action',
     items: [
+      { id: 'ais', label: 'AIs', holds: ['Make an AI', 'Characters', 'Roles'], icon: Bot },
       { id: 'clay', label: 'Clay', holds: ['Heartbeat', 'Memory', 'Approval mode'], icon: ClayChat },
       { id: 'harnesses', label: 'Harnesses', icon: Sparkles },
       { id: 'connectors', label: 'Connectors', icon: Plug },

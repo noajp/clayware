@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { fingerprintOf, memoryOf, topicKeyOf, type Memory } from '@/Function/settings/action/memoryModel';
 
@@ -22,6 +23,19 @@ export interface MemoryListState {
   loading: boolean;
   error: Error | null;
   refetch: () => Promise<void>;
+}
+
+// ai_definition_id (20270404090000) is newer than the generated
+// types, and the lists must load before it lands: the personal list
+// asks for it and falls back without it, a write reads it on its
+// own, and a schema without it answers null. A shared memory can
+// never name an AI (the migration's constraint), so the Space list
+// does not ask.
+const untyped = supabase as unknown as SupabaseClient;
+async function aiDefinitionIdOf(id: string): Promise<string | null> {
+  const { data, error } = await untyped.from('memories').select('ai_definition_id').eq('id', id).maybeSingle();
+  if (error) return null;
+  return (data as { ai_definition_id?: string | null } | null)?.ai_definition_id ?? null;
 }
 
 const toMemories = (rows: unknown[] | null): Memory[] =>
@@ -60,9 +74,10 @@ export function usePersonalMemories(userId: string | null): MemoryListState {
   const query = useQuery({
     queryKey: personalKey(userId),
     queryFn: async () => {
+      const personal = (cols: string) => untyped.from('memories').select(cols).eq('scope', 'personal').eq('user_id', userId!)
+        .order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(300);
       const [mem, profile] = await Promise.all([
-        supabase.from('memories').select(ROW_COLS).eq('scope', 'personal').eq('user_id', userId!)
-          .order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(300),
+        personal(`${ROW_COLS}, ai_definition_id`).then((r) => (r.error ? personal(ROW_COLS) : r)),
         supabase.from('profiles').select('memory_auto_capture').eq('id', userId!).maybeSingle(),
       ]);
       if (mem.error) throw mem.error;
@@ -105,6 +120,9 @@ export async function updateMemory(id: string, patch: { title: string; gist: str
   if (readErr) throw readErr;
   const prev = old ? memoryOf(old as Record<string, unknown>) : null;
   if (!prev) throw new Error('Memory not found');
+  // The home never moves: correcting an AI's memory keeps it that
+  // AI's, never the person's overall.
+  const aiDefinitionId = await aiDefinitionIdOf(id);
   const nowIso = new Date().toISOString();
   const { error: asideErr } = await supabase
     .from('memories')
@@ -112,13 +130,14 @@ export async function updateMemory(id: string, patch: { title: string; gist: str
     .eq('id', id)
     .eq('status', 'active');
   if (asideErr) throw asideErr;
-  const { error: insErr } = await supabase.from('memories').insert({
+  const { error: insErr } = await untyped.from('memories').insert({
     layer: prev.layer,
     kind: prev.kind,
     status: 'active',
     scope: prev.scope,
     activity_space_id: prev.activity_space_id,
     user_id: prev.user_id ?? userId,
+    ...(aiDefinitionId ? { ai_definition_id: aiDefinitionId } : {}),
     title: patch.title,
     gist: patch.gist,
     body: patch.body,
@@ -134,6 +153,7 @@ export async function updateMemory(id: string, patch: { title: string; gist: str
       prev.scope,
       prev.activity_space_id,
       prev.user_id ?? userId,
+      aiDefinitionId,
     ),
     element_id: prev.element_id,
     portfolio_id: prev.portfolio_id,
@@ -182,9 +202,13 @@ export async function setMemoryPinned(id: string, pinned: boolean): Promise<void
 export async function promoteMemory(m: Memory): Promise<void> {
   const key = m.topic_key ?? topicKeyOf(m.title);
   if (key) {
-    let q = supabase.from('memories').select('id')
+    // One fact per home: an AI's episode claims its own AI's slot,
+    // never the person's overall or another AI's.
+    const aiDefinitionId = await aiDefinitionIdOf(m.id);
+    let q = untyped.from('memories').select('id')
       .eq('layer', 'durable').eq('status', 'active').eq('topic_key', key).eq('scope', m.scope);
     q = m.scope === 'space' ? q.eq('activity_space_id', m.activity_space_id ?? '') : q.eq('user_id', m.user_id ?? '');
+    q = aiDefinitionId ? q.eq('ai_definition_id', aiDefinitionId) : q.is('ai_definition_id', null);
     const { data } = await q.limit(1);
     const target = (data?.[0] as { id: string } | undefined)?.id ?? null;
     if (target && target !== m.id) {

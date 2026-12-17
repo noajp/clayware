@@ -7,7 +7,10 @@ import Anthropic, { toFile } from "npm:@anthropic-ai/sdk@0.110.0";
 import { FILES_API_BETA } from "../../../_shared/anthropicFiles.ts";
 import { errorMessage } from "../../../_shared/boardTools.ts";
 import { runStrategyTool } from "../../../_shared/strategyTools.ts";
-import { AGENT_MODELS, DEFAULT_AGENT_MODEL, isAgentModel, type AgentModel } from "../../../_shared/aiPricing.ts";
+import { UNPRICED_MODEL } from "../../../_shared/aiPricing.ts";
+import {
+  availableModels, classifyProviderFailure, modelEntry, priceAt, resolveModelClientConfig, streamModelRequest,
+} from "../../../_shared/modelProviders.ts";
 import {
   appendToolChanges, appendTurnSystemMessage, buildTurnContextDelta, CHAT_TOOLSET_VERSION,
   CONTEXT_SHAPE_VERSION, deserializeMessagesWire, mergeFrozenTools, MID_CONVERSATION_TOOL_CHANGES_BETA,
@@ -55,6 +58,11 @@ import {
 import {
   buildCopilotTurn, foldCopilotContext, type CopilotTurn, type GeneratedFileSource,
 } from "../../../_shared/copilotTurn.ts";
+import { changeSessionAiModel, loadAiRevision, loadSessionAi } from "../../../_shared/aiDefinitionDb.ts";
+import { aiMemoryBound } from "../../../_shared/aiDefinition.ts";
+import {
+  chatModelForRun, explicitModelChangeRequest, shouldRetireForModelChange,
+} from "../../../_shared/aiModelChange.ts";
 import {
   COPILOT_AGENT_NAME, persistCopilotApproval, updateCopilotSessionMessages,
 } from "../../../_shared/copilotAnchor.ts";
@@ -166,10 +174,36 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const deadline = Date.now() + SLICE_MS;
   const isMessage = a.body.message !== undefined;
 
+  // The conversation's current AI definition, when it has one
+  // (aiDefinitionDb.ts, read under the person's RLS), read before the
+  // transcript: a model changed in Settings or by asking in Chat is
+  // found here, at the next message, not whenever the run happens to end.
+  // A fresh message takes the conversation's current AI. Anything
+  // else — a slice continuation, an approval decision, a question
+  // answer, a delegated report — finishes under the immutable
+  // revision pinned when that turn began, so editing or switching
+  // the AI meanwhile never re-signs work already in flight. A turn
+  // kept before the pin existed has none, and is not guessed at.
+  const sessionAi = isMessage
+    ? await loadSessionAi(userDb, sessionId)
+    : run.transcript?.turnAiRevisionId
+    ? await loadAiRevision(userDb, run.transcript.turnAiRevisionId)
+    : null;
   // If an idle run was frozen on an older toolsetVersion and a fresh message
   // arrives with no pending approval, reset its frozen prefix and re-seed from
   // the kept session messages so new core tools take effect cleanly (CUX-00).
-  const retiredPrefix = isMessage && !run.transcript?.pending && shouldRetireFrozenRun(run.transcript?.toolsetVersion);
+  // A definition that now names another model retires the same way, with
+  // nothing waiting: the transcript, prefix and sandbox were the old
+  // model's, and this message is the first under the new one.
+  const retiredForModel = shouldRetireForModelChange({
+    isMessage,
+    hasTranscript: !!run.transcript,
+    waiting: !!(run.transcript?.pending || run.transcript?.children || run.transcript?.question),
+    pinnedModel: run.model,
+    definitionModel: sessionAi?.model,
+  });
+  const retiredPrefix = retiredForModel
+    || (isMessage && !run.transcript?.pending && shouldRetireFrozenRun(run.transcript?.toolsetVersion));
   const imageStore = supabaseImageStore(admin);
   const imageScope = run.activity_space_id ?? run.triggered_by ?? run.id;
   const loadedMessages = retiredPrefix ? [] : await hydrateTranscriptImages(deserializeMessagesWire(run.transcript), imageStore);
@@ -180,7 +214,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     revisions: 0,
     sliceAborts: run.transcript?.sliceAborts ?? 0,
   };
-  let containerId: string | undefined = run.transcript?.container;
+  let containerId: string | undefined = retiredForModel ? undefined : run.transcript?.container;
   const uploadedFiles: string[] = retiredPrefix ? [] : [...(run.transcript?.files ?? [])];
   let pending = run.transcript?.pending
     ? await hydratePendingImages(run.transcript.pending as SavedPending, imageStore)
@@ -193,16 +227,44 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   let wavesSinceMessage = isMessage ? 0 : (run.transcript?.wavesSinceMessage ?? 0);
   const hadWork = !!pending || (isChildren && !!savedChildren) || (isAnswer && !!savedQuestion);
   const startCost = chatStartCost(a.body, run);
-  // chat-model-choice: pin the chosen model on the run row at slice 0 (if valid),
-  // and keep run.model fixed for every subsequent slice and price calculation.
-  const requestedModel: AgentModel | null = !run.transcript && isAgentModel(a.body.model) ? a.body.model : null;
-  const runModel: AgentModel = isAgentModel(run.model) ? run.model : (requestedModel ?? DEFAULT_AGENT_MODEL);
-  if (!run.model && runModel) {
+  // Every assistant turn this driver keeps says who answered, as
+  // they stood then — definition, revision, face, name, run.
+  const aiAttribution = sessionAi
+    ? {
+      definitionId: sessionAi.definitionId, revisionId: sessionAi.revisionId,
+      revision: sessionAi.revision, name: sessionAi.name,
+      avatarUrl: sessionAi.avatarUrl, avatarColor: sessionAi.avatarColor, runId: run.id,
+    }
+    : undefined;
+  const assistantMessage = (args: Parameters<typeof resumedAssistantMessage>[0]) =>
+    resumedAssistantMessage({ ...args, ...(aiAttribution ? { ai: aiAttribution } : {}) });
+  const stoppedMessage = (args: Parameters<typeof stoppedAssistantMessage>[0]) =>
+    stoppedAssistantMessage({ ...args, ...(aiAttribution ? { ai: aiAttribution } : {}) });
+  // A fresh or just-retired run takes the definition's model; a run
+  // carrying a transcript keeps its pin for every slice and price.
+  const runModel = chatModelForRun({
+    fresh: retiredPrefix || !run.transcript,
+    pinnedModel: run.model,
+    definitionModel: sessionAi?.model,
+    requestedModel: a.body.model,
+  });
+  if (run.model !== runModel) {
     await admin.from("agent_runs").update({ model: runModel }).eq("id", run.id);
   }
-  const requestedEffort = a.body.effort === "low" || a.body.effort === "medium" || a.body.effort === "high"
-    ? a.body.effort
-    : undefined;
+  // Who serves this model, and whether this server can call them
+  // (modelProviders.ts). Resolved before the turn is assembled, so an
+  // external run never borrows Anthropic's side channels — its Files
+  // API, sandbox files, explore sub-loop or memory distillation: the
+  // conversation goes to the provider the definition named, or the
+  // turn pauses saying what configuration is missing. Never a swap.
+  const modelEnv = (name: string) =>
+    name === "ANTHROPIC_API_KEY" ? a.anthropicKey ?? undefined : Deno.env.get(name);
+  const modelConfig = resolveModelClientConfig(runModel, modelEnv);
+  const configuredModels = availableModels(modelEnv);
+  const modelProvider = modelEntry(runModel)?.provider ?? "anthropic";
+  const anthropicRun = modelProvider === "anthropic";
+  const requestedEffort = sessionAi?.effort
+    ?? (a.body.effort === "low" || a.body.effort === "medium" || a.body.effort === "high" ? a.body.effort : undefined);
   let lastContextTokens = 0;
   let compactedThisTurn = false;
   let remindersThisMessage = 0;
@@ -211,7 +273,10 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const messageStartTurns = isMessage ? state.turns : (run.transcript?.messageStartTurns ?? state.turns);
   let messageContinuations = isMessage ? 0 : (run.transcript?.messageContinuations ?? 0);
   let announced: ChatAnnounced = retiredPrefix ? {} : (run.transcript?.announced ?? {});
-  let deliveredRuns: string[] = retiredPrefix ? [] : [...(run.transcript?.deliveredRuns ?? [])];
+  // Which child results were already reported is bookkeeping, not the
+  // old model's context: a model change keeps it, or settled work
+  // would be announced twice.
+  let deliveredRuns: string[] = retiredPrefix && !retiredForModel ? [] : [...(run.transcript?.deliveredRuns ?? [])];
   const turnMeta: TurnMetaEntry[] = retiredPrefix ? [] : [...(run.transcript?.turnMeta ?? [])];
   const evalIso = evalIsolationPolicy((run as { triggered_from?: string | null }).triggered_from);
   const callState: ChatCallState = retiredPrefix
@@ -264,10 +329,20 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   };
   // Memory (PR3): loaded ONLY at a fresh user message entry (chat-prefix-freeze),
   // never re-queried on approval decisions or continuations where `said` is empty.
-  const mem = !isMessage ? null : await loadMemoryContext(userDb, {
+  // The AI definition's memory scope bounds the context
+  // (memoryStore.ts): this conversation alone reads none, this AI
+  // alone only what this AI and its person kept, my memory never
+  // the shared one, and a cut memory capability nothing either. An
+  // eval run reads no personal memory at all, so only a this-place
+  // AI still reads, and only the place's shared rows.
+  const aiReads = !sessionAi
+    || ((sessionAi.capabilities.memory ?? "off") !== "off" && sessionAi.memoryScope !== "conversation"
+      && (!evalIso.blockPersonalMemory || sessionAi.memoryScope === "place"));
+  const mem = !isMessage || !aiReads ? null : await loadMemoryContext(userDb, {
     query: said,
     spaceId: context.spaceId ?? run.activity_space_id, elementId: context.elementId ?? null,
     includePersonal: !evalIso.blockPersonalMemory,
+    aiMemory: sessionAi ? aiMemoryBound(sessionAi, evalIso.blockPersonalMemory) : null,
   }, admin).catch(() => null);
   const memTurn = mem
     ? memoryTurnBlock(mem.indexRows, mem.bodies, announced.memoryIndexIds, announced.memoryBodyIds, mem.offerText)
@@ -300,13 +375,49 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const turn: CopilotTurn = await buildCopilotTurn({
     userDb, admin, context, supabaseUrl: a.supabaseUrl, approvalMode: turnMode, runId: run.id,
     model: runModel,
+    ...(sessionAi ? { ai: sessionAi } : {}),
+    // Asking in Chat for another model: the person's own words this
+    // message are the gate, the write is a new revision under their
+    // RLS, and the change stands on the mechanical log in machine
+    // fields only — plus a step, which a personal conversation with
+    // no Space can also carry (run_events cannot, until G1).
+    ...(sessionAi && !evalIso.isEval ? {
+      aiModelChange: {
+        explicit: isMessage && explicitModelChangeRequest(said),
+        models: configuredModels,
+        change: async (model: string) => {
+          const r = await changeSessionAiModel(userDb, {
+            userId: user.id, sessionId, current: sessionAi, model,
+            configuredModels: configuredModels.map((m) => m.id),
+          });
+          if (r.changed) {
+            const payload = {
+              event: "ai_model_changed",
+              source: "chat_explicit_request",
+              ai_definition_id: r.definitionId,
+              previous_revision_id: r.previousRevisionId,
+              ai_revision_id: r.revisionId,
+              ai_revision: r.revision,
+              from_model: r.fromModel,
+              to_model: r.toModel,
+            };
+            await recordRunEvent(admin, {
+              runId: run.id, spaceId: run.activity_space_id ?? null,
+              kind: "step_transition", payload,
+            });
+            await bound("write", "AIのモデルを変更しました", JSON.stringify(payload));
+          }
+          return r;
+        },
+      },
+    } : {}),
     unavailableTools,
     unattended,
     // Files the code execution sandbox made, fetched by id with the
     // engine's key — Clay keeps them as Clayware files (saveGeneratedFile).
     // Only a file this conversation's own sandbox made: its id is in the
     // turn's code execution results — the key is shared, the files are not.
-    ...(a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), () => conversationFileIds(state.messages)) } : {}),
+    ...(anthropicRun && a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), () => conversationFileIds(state.messages)) } : {}),
     // Clay hands work to Element runs (startElementRuns) the way the
     // person's own click does: the row is theirs, and the engine is
     // driven with their session.
@@ -332,7 +443,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         return { ok: false, error: errorMessage(e) };
       }
     },
-    ...(a.anthropicKey ? {
+    ...(anthropicRun && a.anthropicKey ? {
       explore: {
         run: async (question, scope) => {
           const client = new Anthropic({ apiKey: a.anthropicKey! });
@@ -441,6 +552,35 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       },
     },
   });
+  // The run's snapshot of who it ran as: the definition revision and the
+  // effective capabilities, never the behavior text. Best effort — a
+  // schema that has not migrated yet simply does not carry it.
+  if (sessionAi && turn.effectiveCapabilities) {
+    await admin.from("agent_runs").update({
+      ai_definition_revision_id: sessionAi.revisionId,
+      ai_effective_capabilities: turn.effectiveCapabilities,
+    }).eq("id", run.id).then(() => {}, () => {});
+    // The mechanical log says it too, in machine fields only: which
+    // AI revision this turn ran as, its model, and the capabilities
+    // actually in effect. Never the behavior text. A run with no
+    // Space still falls out of run_events (recordRunEvent needs
+    // one) — the G1 owner-scope work, not this turn's to invent.
+    if (isMessage) {
+      await recordRunEvent(admin, {
+        runId: run.id,
+        spaceId: run.activity_space_id ?? null,
+        kind: "step_transition",
+        payload: {
+          ai_definition_id: sessionAi.definitionId,
+          ai_revision_id: sessionAi.revisionId,
+          ai_revision: sessionAi.revision,
+          model: runModel,
+          ...(retiredForModel ? { retired_for_model_change: true } : {}),
+          effective_capabilities: turn.effectiveCapabilities,
+        },
+      });
+    }
+  }
   // Freeze static system + tool definitions on the first call of a conversation
   // (chat-prefix-freeze / CUX-00). Later slices keep the exact same prefix and
   // append newly appeared tools as deferred; removed tools are refused before
@@ -496,6 +636,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     announced,
     deliveredRuns,
     wavesSinceMessage,
+    ...(sessionAi ? { turnAiRevisionId: sessionAi.revisionId } : {}),
     call: callState,
     engine: engineSnapshot,
     ...(turnMeta.length ? { turnMeta } : {}),
@@ -743,7 +884,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       // chat-media-file-ids: upload PDF attachments to Anthropic Files API so the
       // transcript keeps a compact file_id reference instead of 10MB+ base64.
       // Falls back seamlessly to base64 if upload fails or key is absent.
-      if (a.anthropicKey && !(callState.disabled ?? []).includes("files-api") && rawAttachments.some((f) => f.mediaType === "application/pdf")) {
+      if (anthropicRun && a.anthropicKey && !(callState.disabled ?? []).includes("files-api") && rawAttachments.some((f) => f.mediaType === "application/pdf")) {
         const fileClient = new Anthropic({ apiKey: a.anthropicKey });
         for (let idx = 0; idx < rawAttachments.length; idx++) {
           const f = rawAttachments[idx];
@@ -777,7 +918,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await bound("error", "添付ファイルを使えませんでした", reason);
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
         { role: "user", content: said, ...(files.length ? { attachments: files } : {}) },
-        resumedAssistantMessage({ text: `添付ファイルを使えませんでした: ${reason}` })]);
+        assistantMessage({ text: `添付ファイルを使えませんでした: ${reason}` })]);
       await rest("awaiting_input", "添付ファイルを使えませんでした");
       return;
     }
@@ -968,6 +1109,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       tone: turnTone,
       connectorsSection: turn.connectorsSection,
       connectorsIndex: turn.connectorsIndex,
+      aiModelsSection: turn.aiModelsSection,
       announced,
     });
     announced = {
@@ -1092,26 +1234,37 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     }).then(() => {}, () => {});
   };
 
-  if (!a.anthropicKey) {
+  if (!modelConfig.ok) {
     // Any decision above stands; only the turn cannot run. The run
     // pauses rather than fails — failing would end the session's run
-    // and strand the transcript it carries.
+    // and strand the transcript it carries. An unconfigured external
+    // model pauses the same way, naming the missing setting: it is
+    // never quietly run on another provider's model.
     const note = decided
-      ? "承認の結果は記録しましたが、続きを実行できませんでした（ANTHROPIC_API_KEY が設定されていません）。"
-      : "ANTHROPIC_API_KEY が設定されていないため、応答できませんでした。";
+      ? `承認の結果は記録しましたが、続きを実行できませんでした。${modelConfig.note}`
+      : modelConfig.note;
     await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-      resumedAssistantMessage({ text: note, toolEvents })]);
+      assistantMessage({ text: note, toolEvents })]);
     await pause("続きを実行できませんでした");
     await notifyDone("承認の結果は記録しましたが、続きを実行できませんでした");
     return;
   }
-  const modelClient = new Anthropic({ apiKey: a.anthropicKey });
+  // One SDK for every provider: Anthropic's own, or the provider's
+  // Anthropic-compatible baseURL with its key in both header shapes,
+  // as the external Element runs already do (engine/execute.ts).
+  const modelClient = new Anthropic({
+    apiKey: modelConfig.apiKey,
+    ...(modelConfig.baseURL ? { authToken: modelConfig.apiKey, baseURL: modelConfig.baseURL } : {}),
+  });
 
   // ── Budget: the session's spend counts toward its Space's month, or
-  // its person's own when the session has no Space (budget.ts). ─────────
+  // its person's own when the session has no Space (budget.ts). The
+  // price is the registry's at this slice's start (DeepSeek's peak
+  // window included); a slice is minutes, so a boundary crossed
+  // mid-slice is priced from the next slice, not re-priced per call. ──
   const { budget, spentBefore } = await loadRunBudget(admin, run, user.id);
   const { usage, recordUsage } = makeUsageRecorder({
-    admin, run, defaultModel: runModel, defaultPrice: AGENT_MODELS[runModel],
+    admin, run, defaultModel: runModel, defaultPrice: priceAt(runModel) ?? UNPRICED_MODEL,
   });
 
   // The month over the whole conversation, the per-run cap over this message.
@@ -1276,6 +1429,17 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         }).catch(() => {}).finally(() => { stopPollInFlight = false; });
       };
       const stopTimer = setInterval(pollCancel, 1000);
+      // An external provider's key / billing / rate / outage failure
+      // reaches the person as the registry's Japanese note (status and
+      // env names only, never the provider's own text). A 400 keeps its
+      // original error — that text is the only debugging material a
+      // first live call leaves — and an abort stays an abort, so the
+      // slice hand-off still recognises it.
+      const providerError = (e: unknown): unknown => {
+        if (anthropicRun) return e;
+        const f = classifyProviderFailure(modelProvider, e);
+        return ["auth", "billing", "rate_limit", "server"].includes(f.kind) ? new Error(f.note) : e;
+      };
       const open = () => {
         const wireMsgs = callState.noSystemMessages ? foldSystemToUser(messages) : messages;
         const req = buildChatRequest({
@@ -1294,8 +1458,17 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),
           stopController.signal,
         ]);
-        // deno-lint-ignore no-explicit-any
-        return modelClient.beta.messages.stream(req as any, { signal });
+        // Anthropic: the beta request as built. Another provider: the
+        // plain Messages surface, betas / cache marks / compaction /
+        // container / diagnostics / thinking / effort / server tools
+        // stripped at the wire (modelProviders.ts).
+        return streamModelRequest({
+          // deno-lint-ignore no-explicit-any
+          client: modelClient as any,
+          provider: modelProvider,
+          request: req as unknown as Record<string, unknown>,
+          signal,
+        }) as ReturnType<typeof modelClient.beta.messages.stream>;
       };
       let draftIdx: number | null = null;
       lastReplyIdx = null;
@@ -1317,7 +1490,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           };
         }
         const rawErr = errorMessage(e);
-        const classified = classifyChatError(rawErr);
+        // The feature-downgrade retries below are Anthropic's betas;
+        // an external request carried none of them to begin with.
+        const classified = anthropicRun ? classifyChatError(rawErr) : { kind: "other" as const };
         let retried = false;
         if (classified.kind === "container" && containerId) {
           containerId = undefined;
@@ -1364,7 +1539,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           await bound("status", "拡張した呼び出しが断られたため、該当機能を外して続けます", rawErr.slice(0, 500));
           retried = true;
         }
-        if (!retried) throw e;
+        if (!retried) throw providerError(e);
         stream = open();
         iter = stream[Symbol.asyncIterator]();
         first = await iter.next();
@@ -1483,7 +1658,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         if (partialUsage) {
           await recordUsage(partialUsage, { model: runModel, stopReason: "aborted" }).catch(() => {});
         }
-        throw e;
+        throw providerError(e);
       }
       if (stopController.signal.aborted) {
         if (draftIdx !== null) await deleteStep(admin, run.id, draftIdx).catch(() => {});
@@ -1599,7 +1774,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     // in the per-message budget (max 3 reminders per user message).
     afterToolResults: ({ messages: loopMsgs, turns, silentToolTurns }) => {
       if (remindersThisMessage >= 3) return null;
-      if (callState.noSystemMessages || (callState.disabled ?? []).includes("clear_at")) return null;
+      // clear_at is Anthropic's; the sanitizer would drop it anyway.
+      if (!anthropicRun || callState.noSystemMessages || (callState.disabled ?? []).includes("clear_at")) return null;
       if (!canAppendAfter(loopMsgs, "system")) return null;
       const remaining = (messageStartTurns + CHAT_TURNS_PER_MESSAGE) - turns;
       if (remaining === 3) {
@@ -1612,8 +1788,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       }
       return null;
     },
-    // The panel calls Anthropic, which takes pictures.
-    acceptsImages: true,
+    // Pictures only where the registry says the model reads them
+    // (DeepSeek V4 Pro does not).
+    acceptsImages: modelEntry(runModel)?.vision ?? true,
     // The reply contract's mechanical check (clayVoice.ts): a reply that
     // lays out options with no recommendation goes back once, and its
     // step is withdrawn so the person sees only the answer that stands.
@@ -1650,7 +1827,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await saveTranscript();
       const text = outcome.finish.message || outcome.finish.summary;
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        resumedAssistantMessage({
+        assistantMessage({
           text, toolEvents, connections: connectProposals, credentials: credentialAsks,
           plan: latestPlan, startRequests,
           ...(lastContextTokens > 0
@@ -1673,17 +1850,29 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       const turnSteps = await loadTurnSteps(admin, run.id);
       const turnTools = turnToolCount(turnSteps);
       const currentTurnTitles = turnStepsSinceLastMessage(turnSteps).map((s) => s.title);
-      if (!evalIso.blockPersonalMemory) {
+      // Automatic capture only for an AI that may act on memory, and
+      // what it learns by itself is that AI's and its person's —
+      // never the shared memory, never another AI's, and not the
+      // person's overall either, however wide the AI may read.
+      // Sharing is a person's explicit act, body shown first.
+      if (!evalIso.blockPersonalMemory
+        && (!sessionAi || (sessionAi.capabilities.memory === "act"
+          && sessionAi.memoryScope !== "conversation"))) {
         await captureMemories({
           admin, userId: user.id,
-          scope: captureScopeOf(run.activity_space_id), spaceId: run.activity_space_id,
+          scope: sessionAi ? "personal" : captureScopeOf(run.activity_space_id),
+          spaceId: sessionAi ? null : run.activity_space_id,
+          aiDefinitionId: sessionAi ? aiMemoryBound(sessionAi).aiDefinitionId : null,
           material: {
             finishSummary: outcome.finish.summary, finishMessage: text,
             stepTitles: currentTurnTitles,
             verdictGaps: [], integrationNames: [],
             subjectTitle: null, subjectDescription: null, personSaid: said || null,
           },
-          call: { client: modelClient, model: DISTILL_MODEL, recordUsage },
+          // Distillation is a Claude call; an external run's
+          // conversation is not sent to Anthropic behind its back, so
+          // automatic memory capture simply does not run there yet.
+          call: anthropicRun ? { client: modelClient, model: DISTILL_MODEL, recordUsage } : null,
           budgetOk: budgetStop() === null,
           thresholdOk: landingWorthDistilling(turnTools),
           sourceRunId: run.id, sourceSessionId: sessionId,
@@ -1724,7 +1913,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         .eq("id", run.id).eq("status", "running").select("id").maybeSingle();
       if (!waiting) return;
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        resumedAssistantMessage({
+        assistantMessage({
           text: lastWords(),
           toolEvents,
           connections: connectProposals,
@@ -1764,7 +1953,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         appendDecisionResults(state, outcome.pending, abortResults);
         await saveTranscript(undefined, undefined);
         await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-          resumedAssistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+          assistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
         await rest("awaiting_input", note);
         return;
       }
@@ -1789,7 +1978,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         return { runId: r.id, elementId: r.element_id, title: el?.title ?? null, status: r.status };
       });
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages, {
-        ...resumedAssistantMessage({ text: lastWords() || summary, toolEvents, connections: connectProposals, credentials: credentialAsks, plan: latestPlan, startRequests }),
+        ...assistantMessage({ text: lastWords() || summary, toolEvents, connections: connectProposals, credentials: credentialAsks, plan: latestPlan, startRequests }),
         waitingRuns,
       }]);
       await bound("status", summary, `上限 ${maxMin} 分`);
@@ -1839,7 +2028,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         imageScope,
       });
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        resumedAssistantMessage({
+        assistantMessage({
           text: lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks,
           plan: latestPlan, startRequests,
           approval: { calls: p.calls, inputHash: persisted.inputHash, status: "pending", runId: run.id, actionId: persisted.actionId },
@@ -1853,7 +2042,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         await saveTranscript();
         const note = "1 回の発言での継続回数の上限に達したため、ここで止めました。チャットで話しかけると続けられます。";
         await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-          resumedAssistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+          assistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
         await rest("awaiting_input", note);
         await notifyDone(note);
         return;
@@ -1873,7 +2062,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       await flushLifted();
       await saveTranscript();
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        stoppedAssistantMessage({ text: outcome.partialText || lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks, plan: latestPlan, startRequests })]);
+        stoppedMessage({ text: outcome.partialText || lastWords(), toolEvents, connections: connectProposals, credentials: credentialAsks, plan: latestPlan, startRequests })]);
       await bound("status", "停止しました");
       return;
     }
@@ -1891,7 +2080,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         : outcome.kind === "refusal" ? chatRefusalNote(outcome.category)
         : "作業の上限に達したため、続きは止まりました。チャットで話しかけると続けられます。";
       await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
-        resumedAssistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
+        assistantMessage({ text: note, toolEvents, connections: connectProposals, credentials: credentialAsks })]);
       if (outcome.kind === "budget") {
         await bound("error", "予算の上限に達しました", note);
         await pause(note);

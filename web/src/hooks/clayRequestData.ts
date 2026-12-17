@@ -1,16 +1,20 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { selectIn } from '@/hooks/chunkedIn';
 import { supabase } from '@/lib/supabase';
 import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { inboxRequests, type ClayAsk, type ClayRequest, type ClayRunRow, type ClayStepRow } from '@/AIP/ai/clayRequestModel';
+import { clayRequestsIntervalMs, inboxRequests, requestPingDelayMs, type ClayAsk, type ClayRequest, type ClayRunRow, type ClayStepRow } from '@/AIP/ai/clayRequestModel';
+import { onAnyRunPing, onNotificationPing } from '@/Function/sync/userStream';
 
 // What the person asked Clay lately, for the Inbox (clayRequestModel.ts):
 // their own runs in this Space from the last two weeks, each run's steps,
-// and the approvals and questions those runs still wait on. Re-read every
-// 10s while one of them is working or waiting.
+// and the approvals and questions those runs still wait on. One read is
+// four queries, so it is woken by realtime pings — a conversation run's
+// steps and state, and the notifications work leaves — gathered so a
+// streaming run cannot read it more than once per gap, with the slow
+// interval in clayRequestModel.ts only for what no ping covers.
 
 const WINDOW_DAYS = 14;
 const MAX_RUNS = 25;
@@ -55,6 +59,22 @@ async function fetchClayRequests(userId: string, spaceId: string | null): Promis
 
 const EMPTY: ClayRequest[] = [];
 
+// Shared across every mount (the sidebar and the Inbox read the same
+// query): one ping-read per gap however many listeners hear it, and
+// a trailing read so the last step of a run is never the one missed.
+let lastPingRead = 0;
+let pingTimer: ReturnType<typeof setTimeout> | null = null;
+function readOnPing(invalidate: () => void): void {
+  const delay = requestPingDelayMs(lastPingRead, Date.now());
+  if (delay === 0) { lastPingRead = Date.now(); invalidate(); return; }
+  if (pingTimer) return;
+  pingTimer = setTimeout(() => {
+    pingTimer = null;
+    lastPingRead = Date.now();
+    invalidate();
+  }, delay);
+}
+
 /** The person's requests to Clay for the Inbox, waiting ones first. */
 export function useClayRequests(userId: string | null) {
   const spaceId = useActiveSpaceId();
@@ -65,8 +85,14 @@ export function useClayRequests(userId: string | null) {
     queryFn: () => fetchClayRequests(userId as string, spaceId ?? null),
     enabled: Boolean(userId),
     staleTime: 10_000,
-    refetchInterval: (q) => ((q.state.data as ClayRequest[] | undefined) ?? []).some((r) => r.state === 'working' || r.state === 'waiting') ? 10_000 : 60_000,
+    refetchInterval: (q) => clayRequestsIntervalMs((q.state.data as ClayRequest[] | undefined) ?? []),
   });
   const refresh = useCallback(() => { void queryClient.invalidateQueries({ queryKey: ['clay-requests'] }); }, [queryClient]);
+  useEffect(() => {
+    if (!userId) return;
+    const wake = () => readOnPing(refresh);
+    const stops = [onAnyRunPing(wake), onNotificationPing(wake)];
+    return () => { for (const stop of stops) stop(); };
+  }, [userId, refresh]);
   return { requests: query.data ?? EMPTY, loading: query.isPending && Boolean(userId), refresh };
 }

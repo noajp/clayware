@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  inboxRequests, isReadTool, lineTitle, linesOf, plainReply, requestsOfRun, worthListing,
+  clayRequestsIntervalMs, inboxRequests, isReadTool, lineTitle, linesOf, plainReply, requestPingDelayMs, requestsOfRun, worthListing,
   type ClayAsk, type ClayRunRow, type ClayStepRow,
 } from '@/AIP/ai/clayRequestModel';
 
@@ -128,5 +128,20 @@ describe('words a person reads', () => {
 
   it('reads an answer without its Markdown marks', () => {
     expect(plainReply('**作ったもの**\n\n\n- **項目**: 氏名\n- `code`')).toBe('作ったもの\n\n・項目: 氏名\n・code');
+  });
+});
+
+describe('how often the requests are read', () => {
+  it('a ping reads at once, then the window rides one trailing read', () => {
+    expect(requestPingDelayMs(0, 100_000)).toBe(0);
+    expect(requestPingDelayMs(100_000, 101_000)).toBe(14_000);
+    expect(requestPingDelayMs(100_000, 115_000)).toBe(0);
+  });
+
+  it('the interval is only the safety net for what no ping covers', () => {
+    expect(clayRequestsIntervalMs([{ state: 'working' }])).toBe(60_000);
+    expect(clayRequestsIntervalMs([{ state: 'done' }, { state: 'waiting' }])).toBe(60_000);
+    expect(clayRequestsIntervalMs([{ state: 'done' }, { state: 'failed' }])).toBe(300_000);
+    expect(clayRequestsIntervalMs([])).toBe(300_000);
   });
 });

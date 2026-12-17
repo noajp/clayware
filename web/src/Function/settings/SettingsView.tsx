@@ -38,6 +38,7 @@ import { SettingsIsland, SettingRow, SelectRow, SegmentedRow, SegmentedControl, 
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { PortfolioSettings } from './work/PortfolioSettings';
 import { PlanSettings } from './PlanSettings';
+import { AiSettings } from '@/AIP/ai/AiCreator';
 
 // =============================================================
 // SettingsView — content pane only. The settings NAV lives in
@@ -55,6 +56,7 @@ import { PlanSettings } from './PlanSettings';
  *  of their own. */
 const AREA_DESCRIPTIONS: Record<string, string> = {
   preferences: 'Language, appearance, and defaults for how Clayware works for you.',
+  ais: 'The AIs you can talk to: the ones Clayware brings, and the ones you make. Chat is where they are picked; here they are kept.',
   clay: 'How Clay works in this Space: when it wakes by itself, what it remembers, and which of its moves wait for a person.',
   harnesses: 'How AI carries out a kind of work: the goal, the steps, where it stops and asks, the shape of the result and the connectors it uses.',
   connectors: 'The outside services AI can use when it works in this Space.',
@@ -87,6 +89,7 @@ export function SettingsView() {
       case 'objects': return <TypeSettings kind="object" />;
       case 'work-statuses': return <StatusSettings scope="work" />;
       case 'element-statuses': return <StatusSettings scope="element" />;
+      case 'ais': return <AiSettings />;
       case 'clay': return <ClaySettings />;
       case 'harnesses': return <HarnessesPanel />;
       case 'connectors': return <ConnectorsSettings />;

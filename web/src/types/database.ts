@@ -150,6 +150,8 @@ export interface Memory {
   scope: MemoryScope
   activity_space_id: string | null
   user_id: string | null
+  /** Set only on a personal row kept for one AI and its person. */
+  ai_definition_id?: string | null
   title: string
   gist: string
   body: string

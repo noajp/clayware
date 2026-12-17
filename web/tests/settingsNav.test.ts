@@ -75,7 +75,7 @@ describe('nav model', () => {
 
   it('follows the Space: Personal, Action, Work, then Administration', () => {
     expect(SETTINGS_NAV.map((g) => g.title)).toEqual(['Personal', 'Action', 'Work', 'Administration']);
-    expect(SETTINGS_NAV.find((g) => g.title === 'Action')!.items.map((i) => i.id)).toEqual(['clay', 'harnesses', 'connectors', 'automation']);
+    expect(SETTINGS_NAV.find((g) => g.title === 'Action')!.items.map((i) => i.id)).toEqual(['ais', 'clay', 'harnesses', 'connectors', 'automation']);
     expect(SETTINGS_NAV.find((g) => g.title === 'Work')!.items.map((i) => i.id))
       .toEqual(['portfolio', 'objects', 'work-statuses', 'element-types', 'element-statuses', 'element-labels', 'element-templates']);
     // A section of several pages keeps its label.

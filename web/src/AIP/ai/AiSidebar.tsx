@@ -12,6 +12,10 @@ import { Panel, PanelBody, PanelGroup, PanelHeader, PanelGroupButton, PanelNote,
 import { useCopilotConversation } from '@/AIP/ai/CopilotProvider';
 import type { AiSessionSummary } from '@/hooks/useAiConversations';
 import { RenameInput } from '@/Function/shared/RenameInput';
+import { AiFace } from '@/AIP/ai/AiCreator';
+import { useAiDefinitions } from '@/AIP/ai/aiCreatorData';
+import { chatsByAi } from '@/AIP/ai/aiCreatorModel';
+import { AiWorkSidebar } from '@/AIP/ai/AiWorkSidebar';
 
 const PINNED = 'pinned';
 const FOLDERS = 'folders';
@@ -23,7 +27,8 @@ const DRAG_SESSION_TYPE = 'application/x-clayware-ai-session';
  *  dragged into a folder, or out of one. */
 export function AiSidebar({ onOpen }: { onOpen: () => void }) {
   const { t } = useI18n();
-  const { library, sessionId, draftFolderId, openSession, newConversation, mainId, openMain } = useCopilotConversation();
+  const { library, sessionId, draftFolderId, draftAiId, openSession, newConversation, mainId, openMain, openAiChat } = useCopilotConversation();
+  const { ais } = useAiDefinitions();
   const { folders } = library;
   // The Main chat has its own fixed row: never in a folder, pinned or the
   // list of conversations.
@@ -229,6 +234,53 @@ export function AiSidebar({ onOpen }: { onOpen: () => void }) {
             <span className="min-w-0 flex-1 truncate">{t('Main chat')}</span>
           </span>
         </SidebarRow>
+
+        {/* Each AI with its own chats under it: a role is a place to
+            talk, not only a face on one conversation. + starts a
+            fresh chat as that AI. */}
+        {ais.length > 0 && (
+          <PanelGroup title={t('AIs')} open={!closed.has('ais')} onToggle={() => toggle('ais')}>
+            {ais.map((ai) => {
+              const chats = chatsByAi(shown, ais).get(ai.id) ?? [];
+              const key = `ai:${ai.id}`;
+              const isOpen = q ? true : !closed.has(key);
+              const hasDraft = sessionId === null && draftAiId === ai.id;
+              return (
+                <div key={ai.id}>
+                  <SidebarRow size="sm"
+                    icon={<AiFace name={ai.name} avatarUrl={ai.avatarUrl} avatarColor={ai.avatarColor} size={18} />}
+                    title={ai.role ? `${ai.name} — ${ai.role}` : ai.name}
+                    actions={<>
+                      <SidebarRowAction label={t('New chat')} onClick={() => { openAiChat(ai.id, null); onOpen(); }}>
+                        <Plus size={13} />
+                      </SidebarRowAction>
+                      <SidebarRowAction label={t(isOpen ? 'Collapse {name}' : 'Expand {name}', { name: ai.name })} aria-expanded={isOpen} onClick={() => toggle(key)}>
+                        <DisclosureTriangle open={isOpen} />
+                      </SidebarRowAction>
+                    </>}>
+                    <button type="button" onClick={() => toggle(key)} aria-expanded={isOpen}
+                      className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none">
+                      <span className="min-w-0 truncate font-medium">{ai.name}</span>
+                      <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{ai.role}</span>
+                    </button>
+                  </SidebarRow>
+                  {isOpen && (
+                    <div className="ml-[15px] mt-0.5 space-y-0.5 border-l border-[var(--border-subtle)] pl-1.5">
+                      {hasDraft && <SidebarRow active size="sm" label={t('New conversation')} />}
+                      {chats.map(sessionRow)}
+                      {chats.length === 0 && !hasDraft && !q && (
+                        <SidebarRow size="sm" icon={<Plus size={14} />} label={t('Start a chat…')}
+                          onClick={() => { openAiChat(ai.id, null); onOpen(); }} />
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </PanelGroup>
+        )}
+
+        <AiWorkSidebar />
 
         {/* Pinned exists once something is pinned: an empty group is a heading about nothing. */}
         {pinnedSessions.length > 0 && (

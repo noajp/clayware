@@ -21,6 +21,7 @@ import { runRunEvidenceTool } from "./runEvidence.ts";
 import { CODE_EXECUTION_TOOL, webTools } from "./webTools.ts";
 import { fileOwnerOf, saveFile } from "./fileTools.ts";
 import { DEFAULT_AGENT_MODEL } from "./aiPricing.ts";
+import { modelEntry, type AvailableModel } from "./modelProviders.ts";
 import type { ToolCall, ToolKind } from "./agentLoop.ts";
 import {
   liftOf, verdictWithAutonomy, type ApprovalMode, type ApprovalVerdict,
@@ -50,6 +51,12 @@ import type { ToolImage } from "./toolResultImages.ts";
 import { fitToolResult, fitToolResultJson, resultCapFor } from "./toolResultFit.ts";
 import { CLAY_WORK_CONTRACT, claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice.ts";
 import { RESEARCH_METHOD } from "./researchMethod.ts";
+import {
+  capabilityAllows, capabilityRefusal, resolveEffectiveCapabilities,
+  type EffectiveCapabilities, type ToolDescriptor,
+} from "./aiCapabilities.ts";
+import { aiDefinitionSection, aiMemoryBound, type AiDefinitionRevision } from "./aiDefinition.ts";
+import { availableModelSection, CHANGE_AI_MODEL_TOOL, modelChangeNotes, type AiModelChange } from "./aiModelChange.ts";
 
 export const COPILOT_SYSTEM_PROMPT = `あなたは Clay、Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される業務アシスタントです。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
 
@@ -224,6 +231,9 @@ export interface CopilotTurn {
   /** Current Space's integration prompt section and index lines, for delta announcements. */
   connectorsSection: string;
   connectorsIndex: string;
+  /** The configured AI models this turn may be moved to, for the
+   *  context delta (tool definitions freeze; configuration does not). */
+  aiModelsSection: string;
   /** Tool parameters for the model call (the tool search first). */
   // deno-lint-ignore no-explicit-any
   toolParams: any[];
@@ -231,6 +241,9 @@ export interface CopilotTurn {
   toolset: SpaceIntegrationTools | null;
   /** The approval mode this turn's Space runs under ("auto" without one). */
   approvalMode: ApprovalMode;
+  /** The definition's effective capabilities this turn, when an AI was
+   *  given — what the driver snapshots on the run. */
+  effectiveCapabilities: EffectiveCapabilities | null;
   kindOf(name: string): ToolKind;
   /** True when this specific call performs a write/delete (per-call effectOfCall / integrationCallIsRead, G7/G8). */
   isWriteCall(call: ToolCall): boolean;
@@ -357,6 +370,21 @@ export async function buildCopilotTurn(args: {
   /** EVO-05: true for `triggered_from === 'eval'` runs — denies external
    *  connectors and blocks personal-scope memory writes. */
   evalIsolation?: boolean;
+  /** The AI definition this turn runs as (aiDefinition.ts), when the
+   *  conversation has one. It only narrows: tools outside its effective
+   *  capabilities are not offered and are refused again at execution,
+   *  and "ask_before_write" can only add approval, never remove it. */
+  ai?: AiDefinitionRevision;
+  /** Changing that AI's model by asking in Chat (aiModelChange.ts),
+   *  the chat driver's alone: whether the person's own words this
+   *  message explicitly asked for it, and the write itself. Without
+   *  it the tool is not offered. */
+  aiModelChange?: {
+    explicit: boolean;
+    /** This server's configured registry models, and no others. */
+    models: readonly AvailableModel[];
+    change(model: string): Promise<AiModelChange>;
+  };
 }): Promise<CopilotTurn> {
   const { userDb, admin, context: ctx, actor, events } = args;
   const approvalMode: ApprovalMode = args.approvalMode ?? "auto";
@@ -374,7 +402,49 @@ export async function buildCopilotTurn(args: {
   // propose_connection rides beside the catalog: internal, always loaded
   // (a connection ask must never wait behind a tool search), and gated by
   // nothing — it writes nothing; connecting stays the person's act.
-  const catalogTools = toolsFor("panel");
+  // Another provider's model (modelProviders.ts) gets Clayware's own
+  // tools only: Anthropic's server tools — web search / fetch, code
+  // execution, tool search — do not travel, and with no tool search
+  // nothing stays deferred. The sanitizer enforces the same line at
+  // the wire; assembling it here keeps the frozen prefix honest.
+  const externalModel = (modelEntry(args.model)?.provider ?? "anthropic") !== "anthropic";
+  const web = externalModel ? [] : webTools(args.model ?? DEFAULT_AGENT_MODEL);
+  const withCode = web.some((t) => t.type === "web_search_20260209");
+  // The AI definition's effective permission (aiCapabilities.ts):
+  // definition ∩ what is actually here. No Space means no connections,
+  // no delegation deps means nothing to delegate to, and code rides the
+  // model variant that carries it.
+  const effective = args.ai
+    ? resolveEffectiveCapabilities(args.ai.capabilities, {
+      connections: ctx.spaceId && admin && !args.evalIsolation ? "act" : "off",
+      delegate: args.delegation ? "act" : "off",
+      code: withCode ? "act" : "off",
+      // A conversation-only AI carries no long-term memory tools at
+      // all. Every other scope has a store, bounded at the tools'
+      // entrance by the AI's own memory bound.
+      memory: args.ai.memoryScope === "conversation" ? "off" : "act",
+    })
+    : null;
+  const descriptorOf = (name: string): ToolDescriptor => ({
+    name,
+    area: catalogTool(name)?.area,
+    integration: toolset?.tools.has(name) ?? false,
+  });
+  const effectOf = (name: string, input: Record<string, unknown>): "read" | "write" | "delete" => {
+    const it = toolset?.tools.get(name);
+    if (it) return integrationCallIsRead(it, { id: "", name, input }) ? "read" : "write";
+    const meta = catalogTool(name);
+    if (meta) return effectOfCall(meta, input);
+    return name === "explore" ? "read" : "write";
+  };
+  // Offered when some call of it may run: a multi-action tool is offered
+  // for its reads, its writes judged call by call at execution.
+  const offered = (name: string): boolean =>
+    !effective
+    || capabilityAllows(effective, descriptorOf(name), effectOf(name, {}))
+    || (["tableData", "widgetBoard", "campaignMeasure"].includes(name)
+      && capabilityAllows(effective, descriptorOf(name), "read"));
+  const catalogTools = toolsFor("panel").filter((t) => offered(t.name));
   // Connection tools stay deferred however few they are: a loaded
   // definition is part of the request's prefix, and a connection added,
   // removed or re-tested mid-conversation would rewrite it — the prompt
@@ -389,9 +459,10 @@ export async function buildCopilotTurn(args: {
     ...(args.generatedFiles ? [SAVE_GENERATED_FILE_TOOL] : []),
     ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL, AWAIT_RUNS_TOOL] : []),
     ...(args.explore ? [EXPLORE_TOOL] : []),
+    ...(args.ai && args.aiModelChange?.models.length ? [CHANGE_AI_MODEL_TOOL] : []),
     ...(ctx.spaceId && admin && args.runId && !args.evalIsolation ? [UNDO_RECENT_WRITES_TOOL] : []),
     ...(toolset?.defs ?? []),
-  ];
+  ].filter((t) => offered(t.name));
   const cache = { cache_control: { type: "ephemeral" as const } };
   // Web search and fetch ride beside the tool search: Anthropic runs them
   // inside the model call, so they read the outside world and write
@@ -399,13 +470,16 @@ export async function buildCopilotTurn(args: {
   // Code execution is Clay's own computer: computing, analysing and
   // making files in a sandbox. Beside the _20260209 web tools it costs no
   // more than tokens; without them (another model) it is left out.
-  const web = webTools(args.model ?? DEFAULT_AGENT_MODEL);
-  const withCode = web.some((t) => t.type === "web_search_20260209");
-  const toolParams = [...web, ...(withCode ? [CODE_EXECUTION_TOOL] : []), TOOL_SEARCH, ...toolParamsFor(tools, cache, false, { streaming: true })];
+  const toolParams = [
+    ...(!effective || effective.web !== "off" ? web : []),
+    ...(withCode && (!effective || effective.code === "act") ? [CODE_EXECUTION_TOOL] : []),
+    ...(externalModel ? [] : [TOOL_SEARCH]),
+    ...toolParamsFor(tools, externalModel ? {} : cache, externalModel, { streaming: true }),
+  ];
   const staticSystem = [COPILOT_SYSTEM_PROMPT, catalogIndex(catalogTools)].filter(Boolean).join("\n\n");
-  const connectorsSection = toolset ? integrationPromptSection(toolset) : "";
-  const connectorsIndex = toolset ? integrationIndexLines(toolset) : "";
-  const contextBlock = `# 現在の文脈\n${copilotContextHint(ctx)}\n（明示されない限りこのスコープを優先してください）\n\n${claySpeakingStyle(args.tone ?? DEFAULT_CLAY_TONE)}${args.memories ? `\n\n${args.memories}` : ""}`;
+  const connectorsSection = toolset && (!effective || effective.connections !== "off") ? integrationPromptSection(toolset) : "";
+  const connectorsIndex = toolset && (!effective || effective.connections !== "off") ? integrationIndexLines(toolset) : "";
+  const contextBlock = `# 現在の文脈\n${copilotContextHint(ctx)}\n（明示されない限りこのスコープを優先してください）\n\n${claySpeakingStyle(args.tone ?? DEFAULT_CLAY_TONE)}${args.ai ? `\n\n${aiDefinitionSection(args.ai)}` : ""}${args.memories ? `\n\n${args.memories}` : ""}`;
   // system[0] carries ONLY the static, Space-independent prompt + catalog index
   // so every Space and turn shares one prefix (chat-prefix-freeze / CUX-00).
   const system: CopilotTurn["system"] = [
@@ -449,6 +523,7 @@ export async function buildCopilotTurn(args: {
   const unattended = !!args.unattended;
   let delegatedCountThisTurn = 0;
   let firedAutomationsThisTurn = 0;
+  let modelChangedThisTurn = false;
 
   return {
     system,
@@ -456,10 +531,12 @@ export async function buildCopilotTurn(args: {
     contextBlock,
     connectorsSection,
     connectorsIndex,
+    aiModelsSection: args.ai && args.aiModelChange ? availableModelSection(args.aiModelChange.models) : "",
     toolParams,
     toolset,
     argumentsProblem,
     approvalMode,
+    effectiveCapabilities: effective,
     verdictOf,
     liftOf: (call) => entryOf(call)?.lift ?? null,
     grantOf: (call) => {
@@ -481,10 +558,17 @@ export async function buildCopilotTurn(args: {
         const meta = catalogTool(name);
         if (meta && meta.effect === "delete") return "write";
       }
+      // A definition that asks before writing routes its write-capable
+      // catalog tools through the approval gate; needsApproval lets the
+      // read calls of a multi-action tool straight through.
+      if (args.ai?.caution === "ask_before_write") {
+        const meta = catalogTool(name);
+        if (meta && meta.effect !== "read") return "write";
+      }
       return "board";
     },
     isWriteCall: (call) => {
-      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name || call.name === "runAutomationNow" || call.name === UNDO_RECENT_WRITES_TOOL.name) {
+      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name || call.name === "runAutomationNow" || call.name === UNDO_RECENT_WRITES_TOOL.name || call.name === CHANGE_AI_MODEL_TOOL.name) {
         return true;
       }
       const it = toolset?.tools.get(call.name);
@@ -498,7 +582,7 @@ export async function buildCopilotTurn(args: {
       if (it) return integrationCallIsRead(it, call) ? "action" : "write";
       const meta = catalogTool(call.name);
       if (meta) return effectOfCall(meta, call.input) === "read" ? "action" : "write";
-      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name || call.name === UNDO_RECENT_WRITES_TOOL.name) {
+      if (call.name === "saveGeneratedFile" || call.name === "remember" || call.name === "propose_connection" || call.name === START_RUNS_TOOL.name || call.name === STOP_RUNS_TOOL.name || call.name === UNDO_RECENT_WRITES_TOOL.name || call.name === CHANGE_AI_MODEL_TOOL.name) {
         return "write";
       }
       return "action";
@@ -512,6 +596,12 @@ export async function buildCopilotTurn(args: {
     },
     needsApproval: (call) => {
       if (unavailable?.has(call.name)) return false;
+      // The person's explicit words are the authorization, checked
+      // again at the entrance — an approval card on top of them would
+      // ask the same question twice, and its decision turn carries no
+      // words of theirs to check.
+      if (call.name === CHANGE_AI_MODEL_TOOL.name) return false;
+      if (args.ai?.caution === "ask_before_write" && effectOf(call.name, call.input) !== "read") return true;
       // D4: unattended resume turn locks external writes, catalog deletes, startElementRuns,
       // and delegation=auto behind explicit approval (bypasses PERMISSION_ZERO / free / grants).
       if (unattended) {
@@ -562,6 +652,53 @@ export async function buildCopilotTurn(args: {
         const error = `道具「${call.name}」は今は使えません。`;
         events?.onToolResult?.({ name: call.name, ok: false, error });
         return { content: JSON.stringify({ error }), is_error: true };
+      }
+      // The definition's gate, again at the entrance: a frozen or
+      // guessed tool name outside the effective capabilities stops here
+      // whatever was offered when the prefix froze.
+      if (effective && !capabilityAllows(effective, descriptorOf(call.name), effectOf(call.name, call.input))) {
+        const error = capabilityRefusal(descriptorOf(call.name));
+        events?.onToolResult?.({ name: call.name, ok: false, error });
+        return { content: JSON.stringify({ error }), is_error: true };
+      }
+      if (call.name === CHANGE_AI_MODEL_TOOL.name) {
+        const fail = (error: string) => {
+          events?.onToolResult?.({ name: call.name, ok: false, error });
+          return { content: JSON.stringify({ error }), is_error: true };
+        };
+        if (!args.ai || !args.aiModelChange) return fail("この会話ではAIのモデルを変えられません。");
+        // The hard gate: the person's own words this message, not the
+        // model's reading of them and not anything a file or a page said.
+        if (!args.aiModelChange.explicit) {
+          return fail("本人がこの発言でモデルの変更を頼んでいないため、変えませんでした。");
+        }
+        if (modelChangedThisTurn) return fail("モデルの変更は1回の発言につき1回までです。");
+        const wanted = typeof call.input.model === "string" ? call.input.model : "";
+        // The frozen tool carries no enum, so the configured list is
+        // checked here, at the moment of the call: an unconfigured
+        // or guessed model stops before the write is reached.
+        if (!args.aiModelChange.models.some((m) => m.id === wanted)) {
+          return fail(`モデル「${wanted || "不明"}」はこのサーバーに設定されていないため、選べません。別のモデルへは置き換えていません。`);
+        }
+        modelChangedThisTurn = true;
+        try {
+          const r = await args.aiModelChange.change(wanted);
+          events?.onToolResult?.({ name: call.name, ok: true });
+          return { content: JSON.stringify({
+            changed: r.changed,
+            ai: args.ai.name,
+            fromModel: r.fromModel,
+            toModel: r.toModel,
+            revision: r.revision,
+            effective: "next_message",
+            notes: modelChangeNotes(r.fromModel, r.toModel, args.ai.capabilities),
+            tell: r.changed
+              ? "次の発言から新しいモデルになります。notes があれば、そのまま短く伝えてください。"
+              : "すでにそのモデルです。何も変えていません。",
+          }) };
+        } catch (e) {
+          return fail((e instanceof Error ? e.message : String(e)).slice(0, 300));
+        }
       }
       const it = toolset?.tools.get(call.name);
       if (it) {
@@ -1034,7 +1171,10 @@ export async function buildCopilotTurn(args: {
         events?.onToolResult?.({ name: call.name, ok: false, error });
         return { content: JSON.stringify({ error }), is_error: true };
       }
-      const r = await runCatalogTool(userDb, call.name, call.input, actor, { entry: "panel", spaceId: ctx.spaceId ?? null, runId: args.runId ?? null });
+      const r = await runCatalogTool(userDb, call.name, call.input, actor, {
+        entry: "panel", spaceId: ctx.spaceId ?? null, runId: args.runId ?? null,
+        aiMemory: args.ai ? aiMemoryBound(args.ai, args.evalIsolation) : null,
+      });
       const created = r.ok ? createdOf(call.name, r.data) : undefined;
       const deleted = r.ok ? deletedOf(call.name, r.data) : undefined;
       events?.onToolResult?.({
