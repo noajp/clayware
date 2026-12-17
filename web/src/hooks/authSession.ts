@@ -6,7 +6,7 @@
 // signed out — so the caller can say so and offer a reload instead of
 // bouncing a signed-in person to the homepage.
 
-export const AUTH_SESSION_TIMEOUT_MS = 8_000;
+const AUTH_SESSION_TIMEOUT_MS = 8_000;
 
 export type SessionRead<T> = { ok: true; value: T } | { ok: false };
 
