@@ -98,6 +98,7 @@ const SHARED_MESSAGES: Record<string, Row> = {
   'Add files and more': ['ファイルなどを追加', '파일 등 추가', 'Ajouter des fichiers et plus', 'Añadir archivos y más'],
   'Scroll to the latest': ['最新へ', '최신으로', 'Aller au plus récent', 'Ir a lo más reciente'],
   'Clay is working': ['Clay が作業中', 'Clay 작업 중', 'Clay travaille', 'Clay está trabajando'],
+  '{name} is working': ['{name} が作業中', '{name} 작업 중', '{name} travaille', '{name} está trabajando'],
   'Due — by week': ['期限 — 週ごと', '마감일 — 주별', 'Échéance — par semaine', 'Fecha límite — por semana'],
   'Due — by month': ['期限 — 月ごと', '마감일 — 월별', 'Échéance — par mois', 'Fecha límite — por mes'],
   'No status': ['ステータスなし', '상태 없음', 'Aucun statut', 'Sin estado'],

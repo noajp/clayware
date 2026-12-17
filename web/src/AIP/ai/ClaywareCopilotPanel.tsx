@@ -48,6 +48,8 @@ import { useSpacePlan } from '@/hooks/spacePlanData';
 import { planHasClay } from '@/Function/space/spacePlan';
 import { openPlanSettings } from '@/Function/settings/settingsNav';
 import { AiTileRow } from './AiCreator';
+import { useAiDefinitions, useSessionAiId } from './aiCreatorData';
+import { chatAiId } from './aiCreatorModel';
 
 const SlidesAssistant = dynamic(() => import('@/ActivitySpace/work/artifacts/slides/SlidesAssistant').then((m) => m.SlidesAssistant), { ssr: false });
 
@@ -175,6 +177,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     library,
     sessionId,
     draftFolderId,
+    draftAiId,
   } = useCopilotConversation();
   const activeSpaceId = useActiveSpaceId();
   const { data: definitions } = useDefinitions(activeSpaceId);
@@ -185,6 +188,14 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   const activeSessionTitle = isMainChat ? t('Main chat') : activeSession?.title || null;
   const activeFolderId = activeSession ? activeSession.folder_id : draftFolderId;
   const activeFolder = activeFolderId ? library.folders.find((f) => f.id === activeFolderId) ?? null : null;
+  // Who this conversation is with, by name: the composer and the
+  // working mark speak to that AI, not to Clay whatever was picked.
+  // Before any AI stands (no definitions read yet) Clay is who runs.
+  const { ais } = useAiDefinitions();
+  const storedAiId = useSessionAiId(sessionId);
+  const currentAiName = ais.find((a) => a.id === chatAiId({
+    sessionId, listedAiId: activeSession?.current_ai_definition_id, storedAiId, draftAiId,
+  }, ais))?.name ?? 'Clay';
   // A standing approval on an approval card is the Space owner's to give.
   const canRememberApproval = useIsSpaceOwner(activeSpaceId) === true;
   // A Space whose plan has no Clay: the screen says so instead of letting a message fail.
@@ -652,7 +663,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             ? t('Approve on the card, or type here to decline and say what to change')
             : streaming
               ? t('Type to queue your next message…')
-              : t('Ask Clay anything')
+              : t('Ask {name} anything', { name: currentAiName })
         }
         aria-label={t('Message AI')}
         className={`max-h-48 w-full resize-none overflow-hidden bg-transparent leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
@@ -843,7 +854,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
                     <ArrowDown size={page ? 18 : 15} />
                   </button>
                 ) : (
-                  <span role="status" aria-label={t('Clay is working')}
+                  <span role="status" aria-label={t('{name} is working', { name: currentAiName })}
                     className={`flex ${page ? 'size-10' : 'size-8'} items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--surface-raised)] text-foreground shadow-md`}>
                     <ClayMark size={page ? 18 : 15} working cells={clayWork.cells} />
                   </span>

@@ -20,7 +20,7 @@ import { IntegrationIcon } from '@/AIP/connectors/IntegrationDetailDialog';
 import type { Integration } from '@/types/database';
 import { CHAT_EFFORT_OPTIONS } from './claySettings';
 import {
-  AI_CAPABILITIES, AI_MEMORY_SCOPES, effectiveCapabilities, modelCapabilityState,
+  AI_CAPABILITIES, AI_MEMORY_SCOPES, chatAiId, effectiveCapabilities, modelCapabilityState,
   type AiCapabilityId, type AiDefinition, type AiModelId, type AvailableAiModel,
   type CapabilityLevel,
 } from './aiCreatorModel';
@@ -195,7 +195,7 @@ export function AiTileRow({ onPicked }: { onPicked?: () => void }) {
   const modelList = useAvailableAiModels();
   const { data: integrations } = useIntegrations(spaceId);
   const {
-    sessionId, draftAiId, setDraftAiId, streaming, stopping, pendingApproval, retireActiveRun,
+    library, sessionId, draftAiId, setDraftAiId, streaming, stopping, pendingApproval, retireActiveRun,
   } = useCopilotConversation();
   const sessionAiId = useSessionAiId(sessionId);
   const qc = useQueryClient();
@@ -205,8 +205,12 @@ export function AiTileRow({ onPicked }: { onPicked?: () => void }) {
   if (!ais.length) return null;
   const services = connectedServices(integrations);
   const currentId = (picked && picked.sessionId === sessionId ? picked.id : null)
-    ?? (sessionId ? sessionAiId : draftAiId)
-    ?? ais.find((a) => a.presetKey === 'clay')?.id
+    ?? chatAiId({
+      sessionId,
+      listedAiId: library.sessions.find((s) => s.id === sessionId)?.current_ai_definition_id,
+      storedAiId: sessionAiId,
+      draftAiId,
+    }, ais)
     ?? ais[0].id;
   const current = ais.find((a) => a.id === currentId) ?? ais[0];
   const busy = streaming || stopping || !!pendingApproval;
@@ -221,6 +225,9 @@ export function AiTileRow({ onPicked }: { onPicked?: () => void }) {
           return;
         }
         await setSessionAi(sessionId, id);
+        // The list too, or the sidebar keeps filing this conversation
+        // under whoever held it before the switch.
+        library.noteSessionAi(sessionId, id);
         void qc.invalidateQueries({ queryKey: ['ai-session-current', sessionId] });
       } else {
         setDraftAiId(id);

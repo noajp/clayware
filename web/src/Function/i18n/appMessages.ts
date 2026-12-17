@@ -159,6 +159,7 @@ const APP_MESSAGES: Record<string, Row> = {
   'The Object could not be deleted. Try again.': ['Object を削除できませんでした。もう一度お試しください。', 'Object를 삭제하지 못했습니다. 다시 시도하세요.', 'Impossible de supprimer l’Object. Réessayez.', 'No se pudo eliminar el Object. Inténtalo de nuevo.'],
   'Thought for {n}s': ['{n} 秒考えました', '{n}초 동안 생각함', 'Réflexion de {n} s', 'Pensó durante {n} s'],
   'Ask Clay anything': ['Clay に頼む', 'Clay에게 요청', 'Demandez à Clay', 'Pide algo a Clay'],
+  'Ask {name} anything': ['{name} に頼む', '{name}에게 요청', 'Demandez à {name}', 'Pide algo a {name}'],
   'Show what is waiting on me': ['自分の判断待ちを見せて', '내 판단을 기다리는 것 보기', 'Montrer ce qui m’attend', 'Mostrar lo que espera mi decisión'],
   'Find Elements that have stalled': ['止まっている Element を探して', '멈춘 Element 찾기', 'Trouver les Elements bloqués', 'Buscar Elements detenidos'],
   'Plan the next steps for a Portfolio': ['Portfolio の次の一手を計画して', 'Portfolio의 다음 단계 계획', 'Planifier la suite d’un Portfolio', 'Planificar los próximos pasos de un Portfolio'],

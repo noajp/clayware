@@ -588,6 +588,10 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   const frozenSystem = !retiredPrefix && typeof run.transcript?.system === "string" && run.transcript.system.length > 0
     ? run.transcript.system
     : turn.staticSystem;
+  // Whether code is live this turn, as assembled — not whether a
+  // frozen prefix still names it. The sandbox and its skills follow
+  // this, so cutting the capability takes the container with it.
+  const codeLive = turn.toolParams.some((tool) => tool?.name === "code_execution");
   const mergedTools = mergeFrozenTools(retiredPrefix ? null : run.transcript?.tools, turn.toolParams);
   for (const name of mergedTools.unavailableNames) unavailableTools.add(name);
   const frozenTools = mergedTools.toolParams;
@@ -1448,11 +1452,11 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           systemText: frozenSystem,
           tools: frozenTools,
           messages: wireMsgs,
-          containerId,
+          containerId: codeLive ? containerId : undefined,
           callState,
           thinkingDisplay: "updates",
           enableCompaction: true,
-          prebuiltSkills: !!callState.prebuiltSkills,
+          prebuiltSkills: codeLive && !!callState.prebuiltSkills,
         });
         const signal = AbortSignal.any([
           AbortSignal.timeout(Math.max(deadline - Date.now(), 1)),

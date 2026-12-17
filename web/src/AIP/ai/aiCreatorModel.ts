@@ -249,3 +249,24 @@ export function chatsByAi<T extends { current_ai_definition_id?: string | null }
   }
   return out;
 }
+
+/** Pure. Who a chat on screen is with: a draft's pick before its row
+ *  exists, then the row's own pick. The listed row answers first —
+ *  it is noted the moment a pick is written, while a fresh read of
+ *  the stored column is still in flight — and the stored column
+ *  covers a conversation the list does not hold. No pick at all is
+ *  the Clay slot, as the server runs it. */
+export function chatAiId(
+  args: {
+    sessionId: string | null;
+    listedAiId?: string | null;
+    storedAiId?: string | null;
+    draftAiId?: string | null;
+  },
+  ais: readonly AiDefinition[],
+): string | null {
+  return aiIdForSession(
+    args.sessionId ? args.listedAiId ?? args.storedAiId : args.draftAiId,
+    ais,
+  );
+}

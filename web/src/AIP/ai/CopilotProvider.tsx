@@ -65,6 +65,7 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   const loadRef = useRef<((kept: CopilotMessage[]) => void) | null>(null);
   const loadMessagesRef = useRef<((id: string) => Promise<unknown[] | null>) | null>(null);
   const saveSessionRef = useRef<((id: string | null, patch: { title?: string; folder_id?: string | null; messages: unknown[] }) => Promise<string | null>) | null>(null);
+  const noteSessionAiRef = useRef<((id: string, definitionId: string) => void) | null>(null);
   const folderForNew = useRef<string | null>(null);
   const [draftFolderId, setDraftFolderIdState] = useState<string | null>(null);
   const [draftAiId, setDraftAiIdState] = useState<string | null>(null);
@@ -93,8 +94,16 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
       if (!save) return null;
       const id = await save(null, { title: '', folder_id: folderForNew.current, messages: [] });
       // The AI picked on the empty screen goes onto the row before
-      // the first turn runs, so the turn is that AI's from the start.
-      if (id && draftAiRef.current) await setSessionAi(id, draftAiRef.current).catch(() => undefined);
+      // the first turn runs, so the turn is that AI's from the start —
+      // and onto the list too, whose insert read the row back without
+      // the AI column: unnoted, the new conversation stands under
+      // Clay while the picked AI is the one answering.
+      const pickedAi = draftAiRef.current;
+      if (id && pickedAi) {
+        await setSessionAi(id, pickedAi)
+          .then(() => noteSessionAiRef.current?.(id, pickedAi))
+          .catch(() => undefined);
+      }
       if (id) adoptSession(id);
       return id;
     },
@@ -130,10 +139,11 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   const spaceId = useActiveSpaceId();
   const library = useAiConversations(spaceId);
   const { messages, streaming, reset, load, attach, detach } = conversation;
-  const { saveSession, loadMessages, fileSession } = library;
+  const { saveSession, loadMessages, fileSession, noteSessionAi } = library;
   useEffect(() => { loadRef.current = load; }, [load]);
   useEffect(() => { loadMessagesRef.current = loadMessages; }, [loadMessages]);
   useEffect(() => { saveSessionRef.current = saveSession; }, [saveSession]);
+  useEffect(() => { noteSessionAiRef.current = noteSessionAi; }, [noteSessionAi]);
   useEffect(() => () => detach(), [detach]);
 
   const newConversation = useCallback((folderId: string | null = null) => {
