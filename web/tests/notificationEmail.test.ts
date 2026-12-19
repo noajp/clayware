@@ -14,6 +14,11 @@ describe('renderNotificationEmail', () => {
     expect(linked.text).toContain('https://app.example.com/?element=abc');
   });
 
+  it('draws the logo from a public address under the app', () => {
+    const e = renderNotificationEmail({ kind: 'due_soon', title: 't', appUrl: 'https://app.example.com/' });
+    expect(e.html).toContain('src="https://app.example.com/clayware-logo.png"');
+  });
+
   it('escapes what people typed', () => {
     const e = renderNotificationEmail({ kind: 'assigned', title: 't', actorName: '<b>x</b>', target: { type: 'element', title: '<script>' }, appUrl: 'https://a.example' });
     expect(e.html).not.toContain('<script>');

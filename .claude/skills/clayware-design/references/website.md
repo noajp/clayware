@@ -11,6 +11,7 @@
 ## 見た目
 
 - 絵は製品そのもの：実際の画面のスクリーンショット（`assets/*-list.jpg` など、言語とライト / ダーク別）、実際の部品を HTML で組んだもの（ハブ、連携の一覧、実行の様子）。イラストや飾りの図形を作らない
+- Clayware のロゴは銅色の器のマーク。紹介ページは `assets/clayware-logo.webp`、アプリのログイン画面とメールは `web/public/clayware-logo.png`、タブのアイコンは `web/src/app/favicon.ico`、ホーム画面のアイコンは `web/public/apple-touch-icon.png`。四つは同じ絵なので、変えるときは全部直す。横の「Clayware」は画像にせず文字で置く
 - 外のサービスのロゴは `assets/logos/` に置く。新しいロゴは https://svgl.app/ から取り、ライトとダークで別の版があれば両方置く
 - 文は写真や画面の上に重ねず、横に置く
 - ヘッダの右端：言語とライト / ダークの切り替えを一つの錠剤形（`.prefs`）にまとめ、ログインは錠剤形のボタン（`.btn--pill`）

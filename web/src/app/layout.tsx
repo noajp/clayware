@@ -26,6 +26,8 @@ const PRELOAD_FONTS = [
 export const metadata: Metadata = {
   title: "Clayware",
   description: "Organizational activity support for people and AI.",
+  // The tab icon is app/favicon.ico, which the homepage's pages get too.
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 // Mobile rendering: without this, mobile Safari lays the page out at ~980px and
