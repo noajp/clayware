@@ -112,6 +112,10 @@ export function claimGapClassOf(gap: string): string | null {
   return null;
 }
 
+/** Pure. Whether a gap names a check item, both already folded. */
+const namesCheckItem = (foldedGap: string, foldedItem: string): boolean =>
+  !!foldedItem && (foldedGap.includes(foldedItem) || foldedItem.includes(foldedGap));
+
 /**
  * Pure. One verifier gap's signature. The definition's `checks`
  * section names the items a reviewer holds work to — a gap naming
@@ -128,7 +132,7 @@ export function gapSignatureOf(gap: string, checkItems: readonly string[]): stri
   const foldedGap = fold(gap);
   for (const item of checkItems) {
     const foldedItem = fold(item);
-    if (foldedItem && (foldedGap.includes(foldedItem) || foldedItem.includes(foldedGap))) return `check:${foldedItem}`;
+    if (namesCheckItem(foldedGap, foldedItem)) return `check:${foldedItem}`;
   }
   const norm = normalizeGapText(gap);
   return norm ? `gap:${norm}` : null;
@@ -177,6 +181,9 @@ export interface AnsweredDraftRow {
   status: string;
   decided_at: string | null;
   updated_at: string;
+  /** The draft's own log; a rejection says whether the target had been
+   *  edited since the draft was written (target_changed). */
+  events?: unknown;
 }
 
 export interface LandedConstraintRow {
@@ -188,6 +195,12 @@ export interface LandedConstraintRow {
   retired_at: string | null;
 }
 
+/** Pure. Whether the rejection in a draft's log was of a stale draft. */
+function askedForRedraft(events: unknown): boolean {
+  return Array.isArray(events) && events.some((e: { kind?: unknown; target_changed?: unknown } | null) =>
+    e?.kind === "rejected" && e.target_changed === true);
+}
+
 /**
  * Pure. When each lesson was last answered, as epoch ms. Activating,
  * rejecting or retiring one is a person's answer to the evidence that
@@ -196,6 +209,10 @@ export interface LandedConstraintRow {
  * failures that happen afterwards can. A lesson in force is answered for
  * as long as it stands (Infinity): whether it works is the effect
  * evaluator's question, and a second draft of it could not be activated.
+ *
+ * One rejection answers nothing: a draft whose target was edited after it
+ * was written cannot be activated, and the refusal tells the owner to
+ * reject it to have it drafted again against the target as it now reads.
  */
 export function answeredLessonsOf(
   drafts: readonly AnsweredDraftRow[],
@@ -210,6 +227,7 @@ export function answeredLessonsOf(
   };
   for (const d of drafts) {
     if (d.status === "draft" || d.status === "awaiting_review") continue;
+    if (d.status === "rejected" && askedForRedraft(d.events)) continue;
     answer(d, Date.parse(d.decided_at ?? d.updated_at));
   }
   for (const c of constraints) {
@@ -217,6 +235,35 @@ export function answeredLessonsOf(
     else if (c.retired_at) answer(c, Date.parse(c.retired_at));
   }
   return out;
+}
+
+/**
+ * Pure. When a failure, as one run's record words it, was last answered.
+ * A gap's signature depends on the definition's check items, which people
+ * edit — often because of the very failure. So the answer is looked up by
+ * what the gap says, not only by today's signature: under its plain form,
+ * and under any answered check item it names.
+ */
+export function answerLookup(
+  answered: ReadonlyMap<string, number>,
+): (scope: ConstraintScope, targetId: string, signature: string, gap: string | null) => number {
+  const checksByTarget = new Map<string, { item: string; at: number }[]>();
+  for (const [key, at] of answered) {
+    const m = /^([^:]+:[^:]+):check:([\s\S]+)$/.exec(key);
+    if (m) checksByTarget.set(m[1], [...(checksByTarget.get(m[1]) ?? []), { item: m[2], at }]);
+  }
+  return (scope, targetId, signature, gap) => {
+    const under = (sig: string | null) => (sig ? answered.get(lessonKeyOf(scope, targetId, sig)) : undefined) ?? -Infinity;
+    let at = under(signature);
+    if (gap === null) return at;
+    at = Math.max(at, under(gapSignatureOf(gap, [])));
+    if (claimGapClassOf(gap)) return at; // a claim clusters under its class, never a check item
+    const foldedGap = fold(gap);
+    for (const c of checksByTarget.get(`${scope}:${targetId}`) ?? []) {
+      if (namesCheckItem(foldedGap, c.item)) at = Math.max(at, c.at);
+    }
+    return at;
+  };
 }
 
 // ── The cluster ───────────────────────────────────────────────────────
@@ -329,17 +376,33 @@ export function clustersOf(
     if (f.definitionId) countFor(`definition:${f.definitionId}`, f);
     if (f.strategyId) countFor(`strategy:${f.strategyId}`, f);
   }
-  const answeredAt = (scope: ConstraintScope, targetId: string, signature: string) =>
-    answered.get(lessonKeyOf(scope, targetId, signature)) ?? -Infinity;
+  const answeredAt = answerLookup(answered);
 
-  const groups = new Map<string, GroupAcc>();
+  // Entries first, groups after: one group has one starting point — the
+  // latest answer any of its failures has had — so its evidence, its floor
+  // and its baseline are counted over the same stretch of time.
+  const entries: {
+    scope: ConstraintScope; targetId: string; spaceId: string;
+    derivedFrom: ConstraintDerivedFrom; signature: string; fact: OutcomeEvidenceFact; sample: string;
+  }[] = [];
+  const sinceByKey = new Map<string, number>();
+  const groupKeyOf = (scope: ConstraintScope, targetId: string, derivedFrom: ConstraintDerivedFrom, signature: string) =>
+    `${scope}:${targetId}:${derivedFrom}:${signature}`;
   const add = (
     scope: ConstraintScope, targetId: string, spaceId: string,
     derivedFrom: ConstraintDerivedFrom, signature: string,
     fact: OutcomeEvidenceFact, sample: string,
   ) => {
-    if (Date.parse(fact.finishedAt) <= answeredAt(scope, targetId, signature)) return;
-    const key = `${scope}:${targetId}:${derivedFrom}:${signature}`;
+    entries.push({ scope, targetId, spaceId, derivedFrom, signature, fact, sample });
+    const key = groupKeyOf(scope, targetId, derivedFrom, signature);
+    const at = answeredAt(scope, targetId, signature, derivedFrom === "rejection_cluster" ? null : sample);
+    sinceByKey.set(key, Math.max(sinceByKey.get(key) ?? -Infinity, at));
+  };
+
+  const groups = new Map<string, GroupAcc>();
+  const collect = ({ scope, targetId, spaceId, derivedFrom, signature, fact, sample }: (typeof entries)[number]) => {
+    const key = groupKeyOf(scope, targetId, derivedFrom, signature);
+    if (Date.parse(fact.finishedAt) <= sinceByKey.get(key)!) return;
     const g = groups.get(key) ?? {
       key, spaceId, scope, targetId, derivedFrom, signature,
       ids: [], signalled: 0, signalledIds: new Set<string>(), tainted: false, samples: [], connectors: new Set<string>(),
@@ -400,6 +463,8 @@ export function clustersOf(
     }
   }
 
+  for (const e of entries) collect(e);
+
   // The definition span of a strategy group: the distinct definitions
   // (plus "none" for definition-less runs) its facts carry. The facts
   // are looked up through the group's outcome ids.
@@ -418,7 +483,7 @@ export function clustersOf(
       }
       if (defs.size < 2) continue; // one definition's cluster stays its own
     }
-    const since = answeredAt(g.scope, g.targetId, g.signature);
+    const since = sinceByKey.get(g.key)!;
     const windowOutcomes = (finishedByTarget.get(`${g.scope}:${g.targetId}`) ?? []).filter((at) => at > since).length;
     const withSignature = g.ids.length;
     clusters.push({
@@ -896,7 +961,7 @@ export async function deriveConstraintDrafts(
   // turned down must not come back because a read failed.
   const [answeredDrafts, landed] = await Promise.all([
     admin.from("constraint_drafts")
-      .select("scope, target_definition_id, target_portfolio_id, signature, status, decided_at, updated_at")
+      .select("scope, target_definition_id, target_portfolio_id, signature, status, decided_at, updated_at, events")
       .in("status", ["activated", "rejected", "expired"]).gte("updated_at", windowStart)
       .order("updated_at", { ascending: false }).limit(CONSTRAINT_POLICY.answerReadLimit),
     admin.from("planning_constraints")

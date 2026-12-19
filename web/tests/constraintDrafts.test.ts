@@ -555,6 +555,37 @@ describe('deriveConstraintDrafts — the tick derivation', () => {
     expect(store.constraint_drafts[1].signature).not.toBe(store.constraint_drafts[0].signature);
   });
 
+  it('rejecting a draft whose target was edited asks for a new one against the new text', async () => {
+    const store = seedDerivationWorld();
+    const admin = fakeAdmin(store) as never;
+    await cd.deriveConstraintDrafts(admin, NOW, phraser);
+    answerTheDraft(store, 'rejected', NOW.toISOString());
+    store.constraint_drafts[0].events = [{ kind: 'rejected', target_changed: true }];
+    store.definitions[0].body = '# 目的\n請求書を期日までに送る';
+    expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(1);
+    expect(store.constraint_drafts[1].target_snapshot).toBe('# 目的\n請求書を期日までに送る');
+    // The redraft, rejected as it stands, is an answer.
+    Object.assign(store.constraint_drafts[1], { status: 'rejected', decided_at: NOW.toISOString(), updated_at: NOW.toISOString(), expires_at: null, events: [{ kind: 'rejected', target_changed: false }] });
+    expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(0);
+  });
+
+  it('a check item added or removed after the answer does not bring the old evidence back', async () => {
+    const withCheck = '# 目的\n請求書を送る\n\n# 点検\n- 集計期間の明記';
+    const without = '# 目的\n請求書を送る\n\n# 点検\n- 金額を検算する';
+    for (const [before, after] of [[without, withCheck], [withCheck, without]]) {
+      const store = seedDerivationWorld();
+      const admin = fakeAdmin(store) as never;
+      store.definitions[0].body = before;
+      expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(1);
+      answerTheDraft(store, 'rejected', NOW.toISOString());
+      store.definitions[0].body = after;
+      expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(0);
+      failAgain(store, 3, (i) => new Date(NOW.getTime() + i * 3_600_000).toISOString());
+      expect((await cd.deriveConstraintDrafts(admin, new Date(NOW.getTime() + 86_400_000), phraser)).drafted).toBe(1);
+      expect(store.constraint_drafts[1].cluster).toMatchObject({ withSignature: 3, windowOutcomes: 3, baselineRate: 1 });
+    }
+  });
+
   it('drafts nothing when the answers cannot be read', async () => {
     const store = seedDerivationWorld();
     const real = fakeAdmin(store);
