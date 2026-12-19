@@ -51,6 +51,10 @@
 //                                      Sustainment intakes whose mail or
 //                                      schedule trigger is due
 //                                      (sustainmentTriggers.ts).
+//                                      Work nobody is waiting on — expiries,
+//                                      records, their evaluation, retention —
+//                                      takes turns: every ten minutes or every
+//                                      hour, not every tick (tickDuties.ts)
 //   POST ?hook=<id> (x-clayware-token)    an outside event for a webhook
 //                                      automation; the body is its input
 //   POST ?intake=<id> (x-clayware-token)  a file or rows for a Sustainment
@@ -68,6 +72,7 @@
 // and quoted, in a form a person can read (receivedContent.ts).
 
 import { quietFor } from "../_shared/runQuiet.ts";
+import { tickDuties } from "../_shared/tickDuties.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.110.0";
 import { deleteAnthropicFiles } from "../_shared/anthropicFiles.ts";
@@ -527,6 +532,7 @@ async function fireHeartbeat(env: Env, s: HeartbeatSpace): Promise<"fired" | "di
 async function tick(env: Env): Promise<Record<string, number>> {
   const started = Date.now();
   const now = new Date();
+  const duty = tickDuties(now);
   let fired = 0, scheduled = 0, resumed = 0, expired = 0;
 
   // Notifications the recipient chose to get by email (notificationEmail.ts),
@@ -669,12 +675,14 @@ async function tick(env: Env): Promise<Record<string, number>> {
   }
 
   // Copilot approvals whose seven days ran out undecided.
-  const { data: lapsing } = await env.admin.from("agent_actions").select("id, run_id")
-    .eq("status", "pending").not("expires_at", "is", null).lt("expires_at", now.toISOString())
-    .limit(20);
-  for (const a of lapsing ?? []) {
-    try { if (await expireCopilotApproval(env, a.id as string, a.run_id as string)) expired += 1; }
-    catch (e) { console.error("automations: could not expire", a.id, e instanceof Error ? e.message : e); }
+  if (duty.expiry) {
+    const { data: lapsing } = await env.admin.from("agent_actions").select("id, run_id")
+      .eq("status", "pending").not("expires_at", "is", null).lt("expires_at", now.toISOString())
+      .limit(20);
+    for (const a of lapsing ?? []) {
+      try { if (await expireCopilotApproval(env, a.id as string, a.run_id as string)) expired += 1; }
+      catch (e) { console.error("automations: could not expire", a.id, e instanceof Error ? e.message : e); }
+    }
   }
 
   // Credential capture asks past their window, and one-time
@@ -695,30 +703,34 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // tickets expire, and a run still resting on them ends as blocked
   // with its questions preserved — the honest end, never a guess.
   let questionTicketsExpired = 0, questionRunsBlocked = 0;
-  try {
-    const lapsed = await expireQuestionTickets(env, now);
-    questionTicketsExpired = lapsed.tickets;
-    questionRunsBlocked = lapsed.runs;
-  } catch (e) {
-    console.error("automations: could not expire question tickets", e instanceof Error ? e.message : e);
+  if (duty.expiry) {
+    try {
+      const lapsed = await expireQuestionTickets(env, now);
+      questionTicketsExpired = lapsed.tickets;
+      questionRunsBlocked = lapsed.runs;
+    } catch (e) {
+      console.error("automations: could not expire question tickets", e instanceof Error ? e.message : e);
+    }
   }
 
   // Drafted connections whose review window ran out undecided (G4):
   // the draft expires and its staged row goes with it, so an unreviewed
   // definition never lingers as a connection-shaped leftover.
   let draftsExpired = 0;
-  const { data: staleDrafts } = await env.admin.from("integration_drafts").select("id")
-    .eq("status", "awaiting_review").not("expires_at", "is", null).lt("expires_at", now.toISOString())
-    .limit(20);
-  for (const row of staleDrafts ?? []) {
-    try {
-      const draft = await loadDraft(env.admin, row.id as string);
-      if (draft && await transitionDraft(env.admin, draft, "expired")) {
-        await deleteStagedRow(env.admin, draft);
-        draftsExpired += 1;
+  if (duty.expiry) {
+    const { data: staleDrafts } = await env.admin.from("integration_drafts").select("id")
+      .eq("status", "awaiting_review").not("expires_at", "is", null).lt("expires_at", now.toISOString())
+      .limit(20);
+    for (const row of staleDrafts ?? []) {
+      try {
+        const draft = await loadDraft(env.admin, row.id as string);
+        if (draft && await transitionDraft(env.admin, draft, "expired")) {
+          await deleteStagedRow(env.admin, draft);
+          draftsExpired += 1;
+        }
+      } catch (e) {
+        console.error("automations: could not expire draft", row.id, e instanceof Error ? e.message : e);
       }
-    } catch (e) {
-      console.error("automations: could not expire draft", row.id, e instanceof Error ? e.message : e);
     }
   }
   // Memory episodes whose 90 days ran out: an unpinned episode expires.
@@ -727,16 +739,18 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // with the memory. Pinned episodes and everything durable are the
   // sweep's to leave alone — a pin is a person's word to keep it.
   let episodesExpired = 0;
-  const { data: staleEpisodes } = await env.admin.from("memories").select("id")
-    .eq("layer", "episode").eq("status", "active").eq("pinned", false)
-    .not("expires_at", "is", null).lt("expires_at", now.toISOString())
-    .limit(50);
-  for (const row of staleEpisodes ?? []) {
-    const { data: moved } = await env.admin.from("memories")
-      .update({ status: "expired", updated_at: now.toISOString() })
-      .eq("id", row.id as string).eq("status", "active").eq("pinned", false)
-      .select("id").maybeSingle();
-    if (moved) episodesExpired += 1;
+  if (duty.expiry) {
+    const { data: staleEpisodes } = await env.admin.from("memories").select("id")
+      .eq("layer", "episode").eq("status", "active").eq("pinned", false)
+      .not("expires_at", "is", null).lt("expires_at", now.toISOString())
+      .limit(50);
+    for (const row of staleEpisodes ?? []) {
+      const { data: moved } = await env.admin.from("memories")
+        .update({ status: "expired", updated_at: now.toISOString() })
+        .eq("id", row.id as string).eq("status", "active").eq("pinned", false)
+        .select("id").maybeSingle();
+      if (moved) episodesExpired += 1;
+    }
   }
   // Promotion drafts whose rehearsal run has finished: the settle is
   // deterministic (the report classifies itself), so the tick can land
@@ -759,15 +773,17 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // Promotion drafts whose review window ran out undecided: the draft
   // expires; nothing it proposed was ever born, so nothing is unwound.
   let promotionsExpired = 0;
-  const { data: stalePromotions } = await env.admin.from("promotion_drafts").select("id")
-    .eq("status", "awaiting_review").not("expires_at", "is", null).lt("expires_at", now.toISOString())
-    .limit(20);
-  for (const row of stalePromotions ?? []) {
-    try {
-      const draft = await loadPromotionDraft(env.admin, row.id as string);
-      if (draft && await transitionPromotionDraft(env.admin, draft, "expired")) promotionsExpired += 1;
-    } catch (e) {
-      console.error("automations: could not expire promotion", row.id, e instanceof Error ? e.message : e);
+  if (duty.expiry) {
+    const { data: stalePromotions } = await env.admin.from("promotion_drafts").select("id")
+      .eq("status", "awaiting_review").not("expires_at", "is", null).lt("expires_at", now.toISOString())
+      .limit(20);
+    for (const row of stalePromotions ?? []) {
+      try {
+        const draft = await loadPromotionDraft(env.admin, row.id as string);
+        if (draft && await transitionPromotionDraft(env.admin, draft, "expired")) promotionsExpired += 1;
+      } catch (e) {
+        console.error("automations: could not expire promotion", row.id, e instanceof Error ? e.message : e);
+      }
     }
   }
   // Definition tests (B14): a finished test run settles onto its
@@ -815,13 +831,15 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // collector is deterministic and derives everything from sealed
   // rows; it changes no behavior, and a quiet tick costs nothing.
   let outcomesInserted = 0, outcomesSignalled = 0, outcomeRollups = 0;
-  try {
-    const collected = await collectOutcomes(env.admin, now);
-    outcomesInserted = collected.inserted;
-    outcomesSignalled = collected.signalled;
-    outcomeRollups = collected.rollups;
-  } catch (e) {
-    console.error("automations: outcome collection failed", e instanceof Error ? e.message : e);
+  if (duty.outcomes) {
+    try {
+      const collected = await collectOutcomes(env.admin, now);
+      outcomesInserted = collected.inserted;
+      outcomesSignalled = collected.signalled;
+      outcomeRollups = collected.rollups;
+    } catch (e) {
+      console.error("automations: outcome collection failed", e instanceof Error ? e.message : e);
+    }
   }
   // Failure modes (P-29 Stage 0): aggregate the failure records the
   // system already seals — run_events failures, sealed failure_detail,
@@ -852,36 +870,40 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // integration-test with the owner's session, so a rotten connection
   // is found by the system before a person depends on it.
   let retestsStarted = 0, retestsFailed = 0;
-  try {
-    const retested = await runConnectionRetests(env.admin, now, {
-      sessionFor: (userId: string) => sessionFor(env.admin, env.url, env.anonKey, userId),
-      callTest: async (jwt: string, integrationId: string) => {
-        const res = await fetch(`${env.url}/functions/v1/integration-test`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${jwt}`, apikey: env.anonKey, "content-type": "application/json" },
-          body: JSON.stringify({ integrationId }),
-        });
-        if (!res.ok) throw new Error(`integration-test ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      },
-      spaceOwner: async (spaceId: string) => {
-        const { data } = await env.admin.from("activity_space_members")
-          .select("user_id").eq("activity_space_id", spaceId).eq("role", "owner").limit(1).maybeSingle();
-        return (data as { user_id?: string } | null)?.user_id ?? null;
-      },
-    });
-    retestsStarted = retested.started; retestsFailed = retested.failed;
-  } catch (e) {
-    console.error("automations: connection retest failed", e instanceof Error ? e.message : e);
+  if (duty.retests) {
+    try {
+      const retested = await runConnectionRetests(env.admin, now, {
+        sessionFor: (userId: string) => sessionFor(env.admin, env.url, env.anonKey, userId),
+        callTest: async (jwt: string, integrationId: string) => {
+          const res = await fetch(`${env.url}/functions/v1/integration-test`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${jwt}`, apikey: env.anonKey, "content-type": "application/json" },
+            body: JSON.stringify({ integrationId }),
+          });
+          if (!res.ok) throw new Error(`integration-test ${res.status}: ${(await res.text()).slice(0, 200)}`);
+        },
+        spaceOwner: async (spaceId: string) => {
+          const { data } = await env.admin.from("activity_space_members")
+            .select("user_id").eq("activity_space_id", spaceId).eq("role", "owner").limit(1).maybeSingle();
+          return (data as { user_id?: string } | null)?.user_id ?? null;
+        },
+      });
+      retestsStarted = retested.started; retestsFailed = retested.failed;
+    } catch (e) {
+      console.error("automations: connection retest failed", e instanceof Error ? e.message : e);
+    }
   }
   let failureOccurrences = 0, failureModesTouched = 0, failureModesOpened = 0, failureModesRegressed = 0;
-  try {
-    const aggregated = await aggregateFailureModes(env.admin, now);
-    failureOccurrences = aggregated.occurrences;
-    failureModesTouched = aggregated.modesTouched;
-    failureModesOpened = aggregated.opened;
-    failureModesRegressed = aggregated.regressed;
-  } catch (e) {
-    console.error("automations: failure mode aggregation failed", e instanceof Error ? e.message : e);
+  if (duty.failures) {
+    try {
+      const aggregated = await aggregateFailureModes(env.admin, now);
+      failureOccurrences = aggregated.occurrences;
+      failureModesTouched = aggregated.modesTouched;
+      failureModesOpened = aggregated.opened;
+      failureModesRegressed = aggregated.regressed;
+    } catch (e) {
+      console.error("automations: failure mode aggregation failed", e instanceof Error ? e.message : e);
+    }
   }
   // Verifier calibration (B5): over the outcomes the collector keeps,
   // pair each checked verdict with its human signal per definition;
@@ -890,13 +912,15 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // same sealed rows, and it changes no behavior either — the queue
   // is worked by people, surfaced by the heartbeat.
   let calibrationRows = 0, calibrationOpened = 0, calibrationRefreshed = 0;
-  try {
-    const evaluated = await evaluateCalibration(env.admin, now);
-    calibrationRows = evaluated.calibrationRows;
-    calibrationOpened = evaluated.opened;
-    calibrationRefreshed = evaluated.refreshed;
-  } catch (e) {
-    console.error("automations: calibration evaluation failed", e instanceof Error ? e.message : e);
+  if (duty.judgement) {
+    try {
+      const evaluated = await evaluateCalibration(env.admin, now);
+      calibrationRows = evaluated.calibrationRows;
+      calibrationOpened = evaluated.opened;
+      calibrationRefreshed = evaluated.refreshed;
+    } catch (e) {
+      console.error("automations: calibration evaluation failed", e instanceof Error ? e.message : e);
+    }
   }
   // Constraint drafts (B6): the learning edge. Code clusters the
   // outcomes the collector keeps (stage 1); a model may then phrase
@@ -908,17 +932,19 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // behavior: drafts wait for an owner, and the measurement flags,
   // never retires.
   let constraintsDrafted = 0, constraintEffectsEvaluated = 0;
-  try {
-    const derived = await deriveConstraintDrafts(env.admin, now, (clusters) => phraseInClaySpaces(env.admin, clusters));
-    constraintsDrafted = derived.drafted;
-  } catch (e) {
-    console.error("automations: constraint derivation failed", e instanceof Error ? e.message : e);
-  }
-  try {
-    const effects = await evaluateConstraintEffects(env.admin, now);
-    constraintEffectsEvaluated = effects.evaluated;
-  } catch (e) {
-    console.error("automations: constraint effect evaluation failed", e instanceof Error ? e.message : e);
+  if (duty.judgement) {
+    try {
+      const derived = await deriveConstraintDrafts(env.admin, now, (clusters) => phraseInClaySpaces(env.admin, clusters));
+      constraintsDrafted = derived.drafted;
+    } catch (e) {
+      console.error("automations: constraint derivation failed", e instanceof Error ? e.message : e);
+    }
+    try {
+      const effects = await evaluateConstraintEffects(env.admin, now);
+      constraintEffectsEvaluated = effects.evaluated;
+    } catch (e) {
+      console.error("automations: constraint effect evaluation failed", e instanceof Error ? e.message : e);
+    }
   }
   // Graduated autonomy (B7): over the same sealed records, each
   // command's track record is recomputed; grants whose standing the
@@ -930,13 +956,15 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // Grants are standing facts the approval gate reads; this evaluator
   // is their only system writer besides the owner's pin.
   let autonomyRecords = 0, autonomyPromoted = 0, autonomyDemoted = 0;
-  try {
-    const evaluated = await evaluateAutonomy(env.admin, now);
-    autonomyRecords = evaluated.records;
-    autonomyPromoted = evaluated.promoted;
-    autonomyDemoted = evaluated.demoted;
-  } catch (e) {
-    console.error("automations: autonomy evaluation failed", e instanceof Error ? e.message : e);
+  if (duty.judgement) {
+    try {
+      const evaluated = await evaluateAutonomy(env.admin, now);
+      autonomyRecords = evaluated.records;
+      autonomyPromoted = evaluated.promoted;
+      autonomyDemoted = evaluated.demoted;
+    } catch (e) {
+      console.error("automations: autonomy evaluation failed", e instanceof Error ? e.message : e);
+    }
   }
   // Governed workspaces (coding PR1): the reaper destroys sandboxes
   // whose wall clock ran out and closes the bindings of runs that
@@ -975,52 +1003,60 @@ async function tick(env: Env): Promise<Record<string, number>> {
   // the whole section quietly — the log's absence is the heartbeat
   // signal's story to tell, not the tick's failure.
   let logEventsSwept = 0, measurementRunsClosed = 0, logDegradedRuns = 0;
-  try {
-    // Retention: past a Space's own window, its events are deleted.
-    // A Space's setting is read from its row; Spaces are swept a
-    // page at a time so one tick never spends itself on the log.
-    const { data: logSpaces } = await env.admin.from("activity_spaces")
-      .select("id, log_retention_days").order("id").limit(50);
-    for (const s of (logSpaces ?? []) as { id: string; log_retention_days?: number }[]) {
-      const days = typeof s.log_retention_days === "number" ? s.log_retention_days : 90;
-      const cutoff = new Date(now.getTime() - days * 24 * 3600_000).toISOString();
-      const { count } = await env.admin.from("run_events")
-        .select("id", { count: "exact", head: true })
-        .eq("activity_space_id", s.id).lt("at", cutoff);
-      if (count) {
-        await env.admin.from("run_events").delete().eq("activity_space_id", s.id).lt("at", cutoff);
-        logEventsSwept += count;
+  if (duty.expiry) {
+    try {
+      // Measurement runs left open past thirty minutes close as
+      // timeouts — the close stands on the record as its evidence.
+      const measureCutoff = new Date(now.getTime() - 30 * 60_000).toISOString();
+      const { data: staleMeasures } = await env.admin.from("agent_runs")
+        .select("id, activity_space_id, element_id, started_at, cost_usd")
+        .eq("mode", "measure").eq("status", "running").lt("started_at", measureCutoff).limit(20);
+      for (const r of (staleMeasures ?? []) as { id: string; activity_space_id: string | null; element_id: string | null; started_at: string | null; cost_usd: number | null }[]) {
+        await closeMeasuredRun(env.admin, r, "timeout");
+        measurementRunsClosed += 1;
       }
+    } catch (e) {
+      console.error("automations: measurement close failed", e instanceof Error ? e.message : e);
     }
-    // Measurement runs left open past thirty minutes close as
-    // timeouts — the close stands on the record as its evidence.
-    const measureCutoff = new Date(now.getTime() - 30 * 60_000).toISOString();
-    const { data: staleMeasures } = await env.admin.from("agent_runs")
-      .select("id, activity_space_id, element_id, started_at, cost_usd")
-      .eq("mode", "measure").eq("status", "running").lt("started_at", measureCutoff).limit(20);
-    for (const r of (staleMeasures ?? []) as { id: string; activity_space_id: string | null; element_id: string | null; started_at: string | null; cost_usd: number | null }[]) {
-      await closeMeasuredRun(env.admin, r, "timeout");
-      measurementRunsClosed += 1;
+  }
+  if (duty.retention) {
+    try {
+      // Retention: past a Space's own window, its events are deleted.
+      // A Space's setting is read from its row; Spaces are swept a
+      // page at a time so one tick never spends itself on the log.
+      const { data: logSpaces } = await env.admin.from("activity_spaces")
+        .select("id, log_retention_days").order("id").limit(50);
+      for (const s of (logSpaces ?? []) as { id: string; log_retention_days?: number }[]) {
+        const days = typeof s.log_retention_days === "number" ? s.log_retention_days : 90;
+        const cutoff = new Date(now.getTime() - days * 24 * 3600_000).toISOString();
+        const { count } = await env.admin.from("run_events")
+          .select("id", { count: "exact", head: true })
+          .eq("activity_space_id", s.id).lt("at", cutoff);
+        if (count) {
+          await env.admin.from("run_events").delete().eq("activity_space_id", s.id).lt("at", cutoff);
+          logEventsSwept += count;
+        }
+      }
+      // The writer's health, cross-checked mechanically: runs that
+      // finished in the last hour but left no events at all. A nonzero
+      // count is the log_write_degraded condition — surfaced here in
+      // the tick's own return and in the console, and raised to the
+      // Space by the heartbeat signal of the same name.
+      const hourAgo = new Date(now.getTime() - 3600_000).toISOString();
+      const { data: finishedRuns } = await env.admin.from("agent_runs")
+        .select("id").not("finished_at", "is", null).gte("finished_at", hourAgo)
+        .in("status", ["completed", "failed", "awaiting_review"]).limit(100);
+      for (const r of (finishedRuns ?? []) as { id: string }[]) {
+        const { count } = await env.admin.from("run_events")
+          .select("id", { count: "exact", head: true }).eq("run_id", r.id);
+        if (!count) logDegradedRuns += 1;
+      }
+      if (logDegradedRuns) {
+        console.error(`automations: log_write_degraded — ${logDegradedRuns} finished run(s) with no events in the last hour`);
+      }
+    } catch (e) {
+      console.error("automations: run-event housekeeping failed", e instanceof Error ? e.message : e);
     }
-    // The writer's health, cross-checked mechanically: runs that
-    // finished in the last hour but left no events at all. A nonzero
-    // count is the log_write_degraded condition — surfaced here in
-    // the tick's own return and in the console, and raised to the
-    // Space by the heartbeat signal of the same name.
-    const hourAgo = new Date(now.getTime() - 3600_000).toISOString();
-    const { data: finishedRuns } = await env.admin.from("agent_runs")
-      .select("id").not("finished_at", "is", null).gte("finished_at", hourAgo)
-      .in("status", ["completed", "failed", "awaiting_review"]).limit(100);
-    for (const r of (finishedRuns ?? []) as { id: string }[]) {
-      const { count } = await env.admin.from("run_events")
-        .select("id", { count: "exact", head: true }).eq("run_id", r.id);
-      if (!count) logDegradedRuns += 1;
-    }
-    if (logDegradedRuns) {
-      console.error(`automations: log_write_degraded — ${logDegradedRuns} finished run(s) with no events in the last hour`);
-    }
-  } catch (e) {
-    console.error("automations: run-event housekeeping failed", e instanceof Error ? e.message : e);
   }
 
   // Heartbeats whose wake is due. The tick's arrival is stamped on
@@ -1077,10 +1113,10 @@ async function tick(env: Env): Promise<Record<string, number>> {
   }
 
   // chat-media-file-ids: sweep Anthropic Files API PDF uploads on terminal or
-  // aged-out chat runs (best-effort, up to 5 runs per tick).
+  // aged-out chat runs (best-effort, up to 5 runs per look).
   let chatFilesSwept = 0;
   const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (anthropicKey) {
+  if (duty.expiry && anthropicKey) {
     try {
       const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
       const { data: rows } = await env.admin
