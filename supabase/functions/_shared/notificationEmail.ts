@@ -36,6 +36,8 @@ export function notificationLink(appUrl: string, target?: NotificationEmailInput
  *  notification's own title. */
 export function renderNotificationEmail(n: NotificationEmailInput): RenderedEmail {
   const link = notificationLink(n.appUrl, n.target);
+  // PNG at a public address: mail apps do not draw SVG, WebP or inlined images reliably.
+  const logo = `${n.appUrl.replace(/\/+$/, "")}/clayware-logo.png`;
   const actor = n.actorName?.trim();
   const who = actor ? `${actor} さん` : "誰か";
   const t = n.target;
@@ -65,7 +67,7 @@ export function renderNotificationEmail(n: NotificationEmailInput): RenderedEmai
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f8f8;"><tr><td align="center" style="padding:32px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #e4e5e7;border-radius:8px;"><tr>
 <td style="padding:28px 32px;font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Hiragino Kaku Gothic ProN','Segoe UI','Noto Sans JP',sans-serif;color:#14161a;">
-<p style="margin:0 0 20px;font-size:15px;font-weight:600;">Clayware</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:24px;font-weight:600;"><img src="${escapeHtml(logo)}" alt="" width="28" height="24" style="border:0;vertical-align:middle;margin-right:8px;"><span style="vertical-align:middle;">Clayware</span></p>
 <p style="margin:0 0 ${detail ? "12" : "24"}px;font-size:15px;line-height:1.7;">${escapeHtml(lead)}</p>
 ${detail ? `<p style="margin:0 0 24px;font-size:13px;line-height:1.8;color:#3a3c40;white-space:pre-wrap;">${escapeHtml(detail)}</p>` : ""}
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:6px;background:#3d5fae;">

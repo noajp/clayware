@@ -15,7 +15,10 @@ export function AuthShell({ children }: { children: ReactNode }) {
     <div className="grid min-h-dvh bg-[var(--surface-raised)] lg:grid-cols-2">
       <div className="flex min-w-0 flex-col px-6 py-5 sm:px-10">
         <header className="flex items-center justify-between gap-4">
-          <a href="/homepage" className="rounded-md text-[18px] font-semibold tracking-[-0.01em] text-foreground">Clayware</a>
+          <a href="/homepage" className="flex items-center gap-2 rounded-md text-[18px] font-semibold tracking-[-0.01em] text-foreground">
+            <img src="/clayware-logo.png" alt="" width={28} height={24} />
+            Clayware
+          </a>
           <LanguageSelect />
         </header>
         <main className="flex flex-1 items-center justify-center py-12">
