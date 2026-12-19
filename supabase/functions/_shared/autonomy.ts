@@ -593,6 +593,7 @@ export async function evaluateAutonomy(
 
   const { data: outcomeRows } = await admin.from("run_outcomes")
     .select("run_id, activity_space_id, verdict_result, human_signal, signal_source, signal_at, finished_at")
+    .neq("driver", "heartbeat") // runs no command; its many rows would crowd out the work
     .gte("finished_at", windowStart)
     .order("finished_at", { ascending: true })
     .limit(AUTONOMY_POLICY.readLimit);

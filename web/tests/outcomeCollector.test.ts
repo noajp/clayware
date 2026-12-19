@@ -33,12 +33,14 @@ const emptyStore = (): Store => ({
   portfolios: [], definitions: [], element_activity: [], promotion_drafts: [], outcome_rollups: [],
 });
 
-type Filter = { col: string; op: 'eq' | 'in' | 'notnull' | 'gt' | 'gte' | 'lt'; val?: unknown };
+type Filter = { col: string; op: 'eq' | 'neq' | 'in' | 'notnull' | 'unrecorded' | 'gt' | 'gte' | 'lt'; val?: unknown };
 
 const matches = (row: Row, f: Filter): boolean => {
   const v = row[f.col];
   switch (f.op) {
     case 'eq': return v === f.val;
+    case 'neq': return v !== f.val;
+    case 'unrecorded': return !(f.val as Row[]).some((o) => o.run_id === row.id);
     case 'in': return (f.val as unknown[]).includes(v);
     case 'notnull': return v !== null && v !== undefined;
     case 'gt': return typeof v === 'string' && typeof f.val === 'string' && v > f.val;
@@ -47,7 +49,7 @@ const matches = (row: Row, f: Filter): boolean => {
   }
 };
 
-function fakeAdmin(store: Store) {
+function fakeAdmin(store: Store, refuse: (row: Row) => boolean = () => false) {
   let genCounter = 0;
   return {
     from(table: keyof Store) {
@@ -61,10 +63,14 @@ function fakeAdmin(store: Store) {
       let orderCol: string | null = null;
       let orderAsc = true;
       let limitN: number | null = null;
+      let range: [number, number] | null = null;
+      let counting = false;
 
-      const exec = (): { data: unknown; error: null } => {
+      const exec = (): { data: unknown; error: { message: string } | null; count?: number } => {
         if (op === 'insert' || op === 'upsert') {
           const incoming = (payload as Row[]).map((r) => ({ ...r }));
+          // Postgres refuses the whole statement for one bad row.
+          if (incoming.some(refuse)) return { data: null, error: { message: 'refused' } };
           const wrote: Row[] = [];
           for (const row of incoming) {
             const clash = op === 'upsert'
@@ -97,12 +103,15 @@ function fakeAdmin(store: Store) {
             return (x < y ? -1 : x > y ? 1 : 0) * (orderAsc ? 1 : -1);
           });
         }
+        if (counting) return { data: null, error: null, count: out.length };
+        if (range) out = out.slice(range[0], range[1] + 1);
         if (limitN !== null) out = out.slice(0, limitN);
+        out = out.slice(0, 1000); // the API's own ceiling on one read
         return { data: out.map((r) => ({ ...r })), error: null };
       };
 
       const qb: Record<string, unknown> = {
-        select: () => { selectAfter = true; return qb; },
+        select: (_cols?: string, o?: { head?: boolean }) => { selectAfter = true; counting = !!o?.head; return qb; },
         insert: (r: Row[]) => { op = 'insert'; payload = r; return qb; },
         upsert: (r: Row[], opts: { onConflict: string; ignoreDuplicates?: boolean }) => {
           op = 'upsert'; payload = r; upsertKeys = opts.onConflict.split(',').map((s) => s.trim());
@@ -111,12 +120,21 @@ function fakeAdmin(store: Store) {
         update: (p: Row) => { op = 'update'; payload = p; return qb; },
         delete: () => { op = 'delete'; return qb; },
         eq: (col: string, val: unknown) => { filters.push({ col, op: 'eq', val }); return qb; },
-        in: (col: string, val: unknown[]) => { filters.push({ col, op: 'in', val }); return qb; },
+        neq: (col: string, val: unknown) => { filters.push({ col, op: 'neq', val }); return qb; },
+        is: (col: string, val: unknown) => {
+          if (col !== 'run_outcomes' || val !== null) throw new Error(`unexpected is(${col})`);
+          filters.push({ col, op: 'unrecorded', val: store.run_outcomes }); return qb;
+        },
+        in: (col: string, val: unknown[]) => {
+          if (val.length > 200) throw new Error(`${val.length} ids in one URL`);
+          filters.push({ col, op: 'in', val }); return qb;
+        },
         not: (col: string, _o: string, val: unknown) => { if (val === null) filters.push({ col, op: 'notnull' }); return qb; },
         gt: (col: string, val: unknown) => { filters.push({ col, op: 'gt', val }); return qb; },
         gte: (col: string, val: unknown) => { filters.push({ col, op: 'gte', val }); return qb; },
         lt: (col: string, val: unknown) => { filters.push({ col, op: 'lt', val }); return qb; },
-        order: (col: string, o?: { ascending?: boolean }) => { orderCol = col; orderAsc = o?.ascending !== false; return qb; },
+        order: (col: string, o?: { ascending?: boolean }) => { if (!orderCol) { orderCol = col; orderAsc = o?.ascending !== false; } return qb; },
+        range: (a: number, b: number) => { range = [a, b]; return qb; },
         limit: (n: number) => { limitN = n; return qb; },
         maybeSingle: () => {
           const { data } = exec();
@@ -289,6 +307,66 @@ describe('collectOutcomes', () => {
     // deno-lint-ignore no-explicit-any
     await oc.collectOutcomes(fakeAdmin(s) as any, new Date(NOW.getTime() + 30 * 86_400_000));
     expect(outcomeOf(s, 'run-3')).toMatchObject({ human_signal: 'none', signal_source: null, signal_at: null });
+  });
+});
+
+// ── A world larger than one look ──────────────────────────────────────
+
+describe('collectOutcomes past its page sizes', () => {
+  const LOOK = 10 * 60_000;
+  const runRow = (i: number, over: Row = {}): Row => ({
+    id: `r-${String(i).padStart(4, '0')}`, element_id: null, portfolio_id: null, activity_space_id: 'space-1', mode: 'copilot',
+    status: 'completed', verdict: null, cost_usd: 0, rehearsal: false, integration_draft_id: null, promotion_draft_id: null,
+    ai_session_id: 'sess', proposed_readings: null, finished_at: new Date(NOW.getTime() - 86_400_000 + i * 1000).toISOString(), ...over,
+  });
+  const look = async (s: Store, n: number, refuse?: (row: Row) => boolean) =>
+    // deno-lint-ignore no-explicit-any
+    await oc.collectOutcomes(fakeAdmin(s, refuse) as any, new Date(NOW.getTime() + n * LOOK));
+
+  it('keeps recording once the oldest runs are all recorded', async () => {
+    const s = emptyStore();
+    for (let i = 0; i < 450; i++) s.agent_runs.push(runRow(i));
+    expect([(await look(s, 0)).inserted, (await look(s, 1)).inserted, (await look(s, 2)).inserted, (await look(s, 3)).inserted]).toEqual([200, 200, 50, 0]);
+    s.agent_runs.push(runRow(450));
+    expect((await look(s, 4)).inserted).toBe(1);
+  });
+
+  it('a row the table refuses holds back no other', async () => {
+    const s = emptyStore();
+    for (let i = 0; i < 5; i++) s.agent_runs.push(runRow(i));
+    const refuse = (row: Row) => row.run_id === 'r-0002';
+    expect((await look(s, 0, refuse)).inserted).toBe(4);
+    s.agent_runs.push(runRow(5));
+    expect((await look(s, 1, refuse)).inserted).toBe(1);
+  });
+
+  it('reaches an accepted run behind pages of runs nobody spoke about', async () => {
+    const s = emptyStore();
+    for (let i = 0; i < 250; i++) s.agent_runs.push(runRow(i));
+    s.elements.push({ id: 'el-9', definition_id: null, object_id: null });
+    s.agent_runs.push(runRow(250, { element_id: 'el-9', mode: 'execute', ai_session_id: null }));
+    s.element_activity.push({ element_id: 'el-9', kind: 'status', detail: 'review → done', actor_id: 'user-1', created_at: NOW.toISOString() });
+    let signalled = 0;
+    for (let n = 0; n < 5; n++) signalled += (await look(s, n)).signalled;
+    expect(signalled).toBe(1);
+    expect(outcomeOf(s, 'r-0250')).toMatchObject({ human_signal: 'accepted', signal_source: 'acceptance' });
+  });
+
+  it('heartbeats take no place among the outcomes waiting for a signal', async () => {
+    const s = emptyStore();
+    for (let i = 0; i < 150; i++) s.agent_runs.push(runRow(i, { mode: 'heartbeat', ai_session_id: null }));
+    s.elements.push({ id: 'el-9', definition_id: null, object_id: null });
+    s.agent_runs.push(runRow(150, { element_id: 'el-9', mode: 'execute', ai_session_id: null }));
+    s.element_activity.push({ element_id: 'el-9', kind: 'status', detail: 'review → done', actor_id: 'user-1', created_at: NOW.toISOString() });
+    expect(await look(s, 0)).toMatchObject({ inserted: 151, signalled: 1 });
+  });
+
+  it('counts every outcome of the window, past one read of the API', async () => {
+    const s = emptyStore();
+    for (let i = 0; i < 1300; i++) s.agent_runs.push(runRow(i, i % 4 ? {} : { status: 'failed' }));
+    for (let n = 0; n < 7; n++) await look(s, n);
+    const week = s.outcome_rollups.find((r) => r.scope_kind === 'space' && r.window_days === 7)!;
+    expect(week.counts).toMatchObject({ runs: 1300, completed: 975, failed: 325, no_finish: 0 });
   });
 });
 

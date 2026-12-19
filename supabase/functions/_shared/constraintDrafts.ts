@@ -743,6 +743,7 @@ export async function deriveConstraintDrafts(
 
   const { data: outcomeRows } = await admin.from("run_outcomes")
     .select("id, run_id, activity_space_id, definition_id, portfolio_id, human_signal, finished_at")
+    .neq("driver", "heartbeat") // works under no definition; its many rows would crowd out the work
     .gte("finished_at", windowStart)
     .order("finished_at", { ascending: false })
     .limit(CONSTRAINT_POLICY.readLimit);
@@ -986,6 +987,7 @@ export async function evaluateConstraintEffects(
   const earliest = constraints.reduce((m, c) => (c.activated_at < m ? c.activated_at : m), constraints[0].activated_at);
   const { data: outcomeRows } = await admin.from("run_outcomes")
     .select("id, run_id, definition_id, portfolio_id, evidence, finished_at")
+    .neq("driver", "heartbeat")
     .gte("finished_at", earliest)
     .order("finished_at", { ascending: true })
     .limit(CONSTRAINT_POLICY.readLimit);
