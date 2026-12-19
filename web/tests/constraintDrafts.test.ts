@@ -346,11 +346,12 @@ interface Store {
   definition_revision_candidates: Row[]; planning_constraints: Row[];
 }
 
-type Filter = { col: string; op: 'eq' | 'in' | 'gte' | 'lt' | 'like'; val?: unknown };
+type Filter = { col: string; op: 'eq' | 'neq' | 'in' | 'gte' | 'lt' | 'like'; val?: unknown };
 const matches = (row: Row, f: Filter): boolean => {
   const v = row[f.col];
   switch (f.op) {
     case 'eq': return v === f.val;
+    case 'neq': return v !== f.val;
     case 'in': return (f.val as unknown[]).includes(v as never);
     case 'gte': return typeof v === 'string' && typeof f.val === 'string' && v >= f.val;
     case 'lt': return typeof v === 'string' && typeof f.val === 'string' && v < f.val;
@@ -397,6 +398,7 @@ function fakeAdmin(store: Store) {
       lt: (col: string, val: unknown) => { filters.push({ col, op: 'lt', val }); return q; },
       like: (col: string, val: unknown) => { filters.push({ col, op: 'like', val }); return q; },
       eq: (col: string, val: unknown) => { filters.push({ col, op: 'eq', val }); return q; },
+      neq: (col: string, val: unknown) => { filters.push({ col, op: 'neq', val }); return q; },
       order: (col: string, o: { ascending: boolean }) => { orders.push({ col, ascending: o.ascending }); return q; },
       limit: (n: number) => { limitN = n; return q; },
       insert: (r: Row) => { op = 'insert'; payload = r; return q; },

@@ -26,7 +26,8 @@ export interface TickDuties {
   retention: boolean;
 }
 
-const SLOT_MINUTES = 10;
+/** How often each of the ten-minute duties comes round. */
+export const SLOT_MINUTES = 10;
 const RETENTION_MINUTE = 10;
 
 export function tickDuties(now: Date): TickDuties {

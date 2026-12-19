@@ -27,7 +27,11 @@
 //      has spoken fills the block ONCE; it is never rewritten after —
 //      later corrections live in the audit, not as edits here. Absence
 //      is a value: past the signal horizon the record stands as 'none'
-//      forever, never back-filled with an inference.
+//      forever, never back-filled with an inference. Outcomes nobody
+//      has spoken about stay open for weeks, so each look takes the next
+//      page of them: a fixed first page would be the same silent rows
+//      every time. A heartbeat's outcome is not looked at — it has no
+//      Element and asks for nothing, so no act can speak about it.
 //   3. Rollup pass — outcome_rollups are recomputed from run_outcomes
 //      over trailing day-bucketed windows (7d / 28d) for the scopes the
 //      consumers read: definition, connector command, Space. Refreshed,
@@ -41,6 +45,7 @@ import { parseRunVerdict } from "./runVerdict.ts";
 import { parseProposedReadings, type ProposedReading } from "./readingsGate.ts";
 import { resolveDefinition, type DefinitionCandidate } from "./definitionResolution.ts";
 import { activeConstraintIdsAt } from "./constraintDrafts.ts";
+import { SLOT_MINUTES } from "./tickDuties.ts";
 
 // ── Shapes, as fetched ────────────────────────────────────────────────
 
@@ -430,12 +435,17 @@ export function rollupRowsOf(args: {
 
 // ── The collector (database shell) ────────────────────────────────────
 
-const SETTLE_PER_TICK = 50;
-const SIGNALS_PER_TICK = 100;
+const SETTLE_PER_LOOK = 200;
+const SIGNALS_PER_LOOK = 100;
+/** Ids named in one read: they travel in the URL, which has a length limit. */
+const IDS_PER_READ = 200;
+/** Rows the API returns at most for one read, whatever limit is asked. */
+const ROWS_PER_READ = 1000;
+const ROLLUP_READ_LIMIT = 5000;
 /** Signals are chased for this long after a finish; the design's
  *  clusters read trailing 28d, and a week of slack covers a slow
  *  acceptance. Past it the record stands as 'none' — absence is a
- *  value, and leaving it open forever would rescan it every tick. */
+ *  value, and leaving it open forever would rescan it for good. */
 export const SIGNAL_HORIZON_DAYS = 35;
 const TERMINAL_STATUSES = ["completed", "awaiting_review", "failed"];
 
@@ -567,99 +577,115 @@ export async function collectOutcomes(
   let inserted = 0, signalled = 0, rollups = 0;
 
   // ── 1. Settle pass ──────────────────────────────────────────────────
-  const { data: settled } = await admin.from("agent_runs")
-    .select("id, element_id, portfolio_id, activity_space_id, mode, status, verdict, proposed_readings, cost_usd, finished_at, created_at, rehearsal, integration_draft_id, promotion_draft_id, ai_session_id")
+  // The database leaves out the runs already recorded. Reading the oldest
+  // runs and dropping the recorded ones here would return the same
+  // recorded page for good once it filled.
+  const { data: unrecorded, error: unrecordedError } = await admin.from("agent_runs")
+    .select("id, element_id, portfolio_id, activity_space_id, mode, status, verdict, proposed_readings, cost_usd, finished_at, created_at, rehearsal, integration_draft_id, promotion_draft_id, ai_session_id, run_outcomes!left(run_id)")
+    .is("run_outcomes", null)
     .not("finished_at", "is", null).in("status", TERMINAL_STATUSES)
-    .order("finished_at", { ascending: true }).limit(SETTLE_PER_TICK);
-  const settledRuns = (settled ?? []) as unknown as OutcomeRunRow[];
-  if (settledRuns.length) {
-    const runIds = settledRuns.map((r) => r.id);
-    const { data: existing } = await admin.from("run_outcomes").select("run_id").in("run_id", runIds);
-    const have = new Set(((existing ?? []) as { run_id: string }[]).map((r) => r.run_id));
-    const fresh = settledRuns.filter((r) => !have.has(r.id));
-    if (fresh.length) {
-      const freshIds = fresh.map((r) => r.id);
-      const { data: actionRows } = await admin.from("agent_actions")
-        .select("run_id, status, decision_source, decided_by, decided_at, integration_id, tool")
-        .in("run_id", freshIds);
-      const actionsByRun = new Map<string, OutcomeActionRow[]>();
-      for (const a of (actionRows ?? []) as OutcomeActionRow[]) {
-        const list = actionsByRun.get(a.run_id) ?? [];
-        list.push(a);
-        actionsByRun.set(a.run_id, list);
-      }
-      const definitions = await resolveRunDefinitions(admin, fresh);
-      // The Portfolio each Element serves, for portfolio_id attribution.
-      const linkedByElement = new Map<string, string[]>();
-      const freshElementIds = [...new Set(fresh.map((r) => r.element_id).filter((x): x is string => !!x))];
-      if (freshElementIds.length) {
-        const { data: els } = await admin.from("elements").select("id, object_id").in("id", freshElementIds);
-        const objectIds = [...new Set(((els ?? []) as { object_id: string | null }[]).map((e) => e.object_id).filter((x): x is string => !!x))];
-        if (objectIds.length) {
-          const { data: links } = await admin.from("portfolio_objects").select("portfolio_id, object_id").in("object_id", objectIds);
-          const byObject = new Map<string, string[]>();
-          for (const l of (links ?? []) as { portfolio_id: string; object_id: string }[]) {
-            const list = byObject.get(l.object_id) ?? [];
-            if (!list.includes(l.portfolio_id)) list.push(l.portfolio_id);
-            byObject.set(l.object_id, list);
-          }
-          for (const e of (els ?? []) as { id: string; object_id: string | null }[]) {
-            linkedByElement.set(e.id, e.object_id ? (byObject.get(e.object_id) ?? []) : []);
-          }
+    .order("finished_at", { ascending: true }).limit(SETTLE_PER_LOOK);
+  if (unrecordedError) console.error("outcomes: unrecorded runs read failed", unrecordedError.message);
+  const fresh = (unrecorded ?? []) as unknown as OutcomeRunRow[];
+  if (fresh.length) {
+    const freshIds = fresh.map((r) => r.id);
+    const { data: actionRows } = await admin.from("agent_actions")
+      .select("run_id, status, decision_source, decided_by, decided_at, integration_id, tool")
+      .in("run_id", freshIds);
+    const actionsByRun = new Map<string, OutcomeActionRow[]>();
+    for (const a of (actionRows ?? []) as OutcomeActionRow[]) {
+      const list = actionsByRun.get(a.run_id) ?? [];
+      list.push(a);
+      actionsByRun.set(a.run_id, list);
+    }
+    const definitions = await resolveRunDefinitions(admin, fresh);
+    // The Portfolio each Element serves, for portfolio_id attribution.
+    const linkedByElement = new Map<string, string[]>();
+    const freshElementIds = [...new Set(fresh.map((r) => r.element_id).filter((x): x is string => !!x))];
+    if (freshElementIds.length) {
+      const { data: els } = await admin.from("elements").select("id, object_id").in("id", freshElementIds);
+      const objectIds = [...new Set(((els ?? []) as { object_id: string | null }[]).map((e) => e.object_id).filter((x): x is string => !!x))];
+      if (objectIds.length) {
+        const { data: links } = await admin.from("portfolio_objects").select("portfolio_id, object_id").in("object_id", objectIds);
+        const byObject = new Map<string, string[]>();
+        for (const l of (links ?? []) as { portfolio_id: string; object_id: string }[]) {
+          const list = byObject.get(l.object_id) ?? [];
+          if (!list.includes(l.portfolio_id)) list.push(l.portfolio_id);
+          byObject.set(l.object_id, list);
+        }
+        for (const e of (els ?? []) as { id: string; object_id: string | null }[]) {
+          linkedByElement.set(e.id, e.object_id ? (byObject.get(e.object_id) ?? []) : []);
         }
       }
-      const rows = fresh.map((run) => machineHalfOf({
-        run,
-        actions: actionsByRun.get(run.id) ?? [],
-        definition: definitions.get(run.id) ?? null,
-        strategyId: strategyIdOf(run, linkedByElement),
-      }));
-      // B6's evidence stamp: the constraints this run ran under,
-      // judged at the run's own start (activated before it, not yet
-      // retired) — the record B6's effect evaluator attributes the
-      // outcome to. Read failure-tolerantly: a Space without the
-      // constraints tables yet (preview replay) stamps nothing and
-      // the collector's own work is never hostage to it.
-      let constraintRows: { id: string; scope: "definition" | "strategy"; target_definition_id: string | null; target_portfolio_id: string | null; activated_at: string; retired_at: string | null }[] = [];
-      try {
-        const spaces = [...new Set(fresh.map((r) => r.activity_space_id).filter((x): x is string => !!x))];
-        if (spaces.length) {
-          const { data, error } = await admin.from("planning_constraints")
-            .select("id, scope, target_definition_id, target_portfolio_id, activated_at, retired_at")
-            .in("activity_space_id", spaces);
-          if (!error) constraintRows = (data ?? []) as typeof constraintRows;
-        }
-      } catch { /* evidence is additive; its absence is honest */ }
-      const stamped = rows.map((row, i) => ({
-        ...row,
-        evidence: {
-          constraint_ids: activeConstraintIdsAt(
-            constraintRows.map((c) => ({
-              id: c.id, scope: c.scope,
-              targetDefinitionId: c.target_definition_id, targetStrategyId: c.target_portfolio_id,
-              activatedAt: c.activated_at, retiredAt: c.retired_at,
-            })),
-            {
-              definitionId: row.definition_id,
-              strategyId: row.portfolio_id,
-              createdAt: fresh[i].created_at ?? row.finished_at,
-            },
-          ),
-        },
-      }));
-      const { data: wrote, error } = await admin.from("run_outcomes")
-        .upsert(stamped, { onConflict: "run_id", ignoreDuplicates: true }).select("run_id");
-      if (error) console.error("outcomes: settle insert failed", error.message);
-      else inserted = (wrote ?? []).length;
+    }
+    const rows = fresh.map((run) => machineHalfOf({
+      run,
+      actions: actionsByRun.get(run.id) ?? [],
+      definition: definitions.get(run.id) ?? null,
+      strategyId: strategyIdOf(run, linkedByElement),
+    }));
+    // B6's evidence stamp: the constraints this run ran under,
+    // judged at the run's own start (activated before it, not yet
+    // retired) — the record B6's effect evaluator attributes the
+    // outcome to. Read failure-tolerantly: a Space without the
+    // constraints tables yet (preview replay) stamps nothing and
+    // the collector's own work is never hostage to it.
+    let constraintRows: { id: string; scope: "definition" | "strategy"; target_definition_id: string | null; target_portfolio_id: string | null; activated_at: string; retired_at: string | null }[] = [];
+    try {
+      const spaces = [...new Set(fresh.map((r) => r.activity_space_id).filter((x): x is string => !!x))];
+      if (spaces.length) {
+        const { data, error } = await admin.from("planning_constraints")
+          .select("id, scope, target_definition_id, target_portfolio_id, activated_at, retired_at")
+          .in("activity_space_id", spaces);
+        if (!error) constraintRows = (data ?? []) as typeof constraintRows;
+      }
+    } catch { /* evidence is additive; its absence is honest */ }
+    const stamped = rows.map((row, i) => ({
+      ...row,
+      evidence: {
+        constraint_ids: activeConstraintIdsAt(
+          constraintRows.map((c) => ({
+            id: c.id, scope: c.scope,
+            targetDefinitionId: c.target_definition_id, targetStrategyId: c.target_portfolio_id,
+            activatedAt: c.activated_at, retiredAt: c.retired_at,
+          })),
+          {
+            definitionId: row.definition_id,
+            strategyId: row.portfolio_id,
+            createdAt: fresh[i].created_at ?? row.finished_at,
+          },
+        ),
+      },
+    }));
+    const { data: wrote, error } = await admin.from("run_outcomes")
+      .upsert(stamped, { onConflict: "run_id", ignoreDuplicates: true }).select("run_id");
+    if (!error) inserted = (wrote ?? []).length;
+    else {
+      // One row the table refuses must not hold back the others, now or
+      // on every later look: write them one by one and name the refused.
+      for (const row of stamped) {
+        const { data: one, error: oneError } = await admin.from("run_outcomes")
+          .upsert([row], { onConflict: "run_id", ignoreDuplicates: true }).select("run_id");
+        if (oneError) console.error("outcomes: settle insert failed", row.run_id, oneError.message);
+        else inserted += (one ?? []).length;
+      }
     }
   }
 
   // ── 2. Signal pass ──────────────────────────────────────────────────
   const horizon = new Date(now.getTime() - SIGNAL_HORIZON_DAYS * 86_400_000).toISOString();
+  const { count: openCount } = await admin.from("run_outcomes")
+    .select("id", { count: "exact", head: true })
+    .eq("human_signal", "none").neq("driver", "heartbeat").gt("finished_at", horizon);
+  // The page follows the clock: each look is the next slot, so it takes
+  // the next page, and nothing has to be stored to remember the place.
+  const pages = Math.max(1, Math.ceil((openCount ?? 0) / SIGNALS_PER_LOOK));
+  const from = (Math.floor(now.getTime() / (SLOT_MINUTES * 60_000)) % pages) * SIGNALS_PER_LOOK;
   const { data: openRows } = await admin.from("run_outcomes")
     .select("id, run_id, element_id, finished_at")
-    .eq("human_signal", "none").gt("finished_at", horizon)
-    .order("finished_at", { ascending: true }).limit(SIGNALS_PER_TICK);
+    .eq("human_signal", "none").neq("driver", "heartbeat").gt("finished_at", horizon)
+    .order("finished_at", { ascending: true }).order("id", { ascending: true })
+    .range(from, from + SIGNALS_PER_LOOK - 1);
   const open = (openRows ?? []) as { id: string; run_id: string; element_id: string | null; finished_at: string }[];
   if (open.length) {
     const runIds = open.map((o) => o.run_id);
@@ -743,21 +769,30 @@ export async function collectOutcomes(
   const { data: stale } = await admin.from("outcome_rollups").select("id").lt("window_start", staleBefore).limit(1);
   if (inserted > 0 || signalled > 0 || (stale ?? []).length > 0) {
     const since = new Date(now.getTime() - 28 * 86_400_000).toISOString();
-    const { data: windowOutcomes } = await admin.from("run_outcomes")
-      .select("run_id, element_id, portfolio_id, activity_space_id, driver, definition_id, definition_version, outcome, verdict_result, verdict_reason, revisions, cost_usd, approvals_asked, approvals_approved, approvals_rejected, approvals_policy, readings_applied, readings_held, finished_at, human_signal")
-      .gte("finished_at", since).order("finished_at", { ascending: true }).limit(5000);
-    const outs = (windowOutcomes ?? []) as unknown as (OutcomeInsert & { human_signal: string })[];
-    const { data: runRows } = outs.length
-      ? await admin.from("agent_runs").select("id, status").in("id", outs.map((o) => o.run_id))
-      : { data: [] };
-    const runStatus = new Map(((runRows ?? []) as { id: string; status: string }[]).map((r) => [r.id, r.status]));
+    const outs: (OutcomeInsert & { human_signal: string })[] = [];
+    for (let at = 0; at < ROLLUP_READ_LIMIT; at += ROWS_PER_READ) {
+      const { data: page } = await admin.from("run_outcomes")
+        .select("run_id, element_id, portfolio_id, activity_space_id, driver, definition_id, definition_version, outcome, verdict_result, verdict_reason, revisions, cost_usd, approvals_asked, approvals_approved, approvals_rejected, approvals_policy, readings_applied, readings_held, finished_at, human_signal")
+        .gte("finished_at", since)
+        .order("finished_at", { ascending: true }).order("id", { ascending: true })
+        .range(at, at + ROWS_PER_READ - 1);
+      outs.push(...((page ?? []) as unknown as typeof outs));
+      if ((page ?? []).length < ROWS_PER_READ) break;
+    }
+    // Only an outcome with no finish needs its run's status (failed or not).
+    const runStatus = new Map<string, string>();
+    const noFinish = outs.filter((o) => !o.outcome).map((o) => o.run_id);
+    for (let i = 0; i < noFinish.length; i += IDS_PER_READ) {
+      const { data: runRows } = await admin.from("agent_runs").select("id, status").in("id", noFinish.slice(i, i + IDS_PER_READ));
+      for (const r of (runRows ?? []) as { id: string; status: string }[]) runStatus.set(r.id, r.status);
+    }
     let windowActions: OutcomeActionRow[] = [];
     if (outs.length) {
       const ids = outs.map((o) => o.run_id);
-      for (let i = 0; i < ids.length; i += 200) {
+      for (let i = 0; i < ids.length; i += IDS_PER_READ) {
         const { data: chunk } = await admin.from("agent_actions")
           .select("run_id, status, decision_source, decided_by, decided_at, integration_id, tool")
-          .in("run_id", ids.slice(i, i + 200));
+          .in("run_id", ids.slice(i, i + IDS_PER_READ));
         windowActions = windowActions.concat((chunk ?? []) as OutcomeActionRow[]);
       }
     }
