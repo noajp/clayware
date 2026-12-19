@@ -894,16 +894,17 @@ async function tick(env: Env): Promise<Record<string, number>> {
     }
   }
   let failureOccurrences = 0, failureModesTouched = 0, failureModesOpened = 0, failureModesRegressed = 0;
-  if (duty.failures) {
-    try {
-      const aggregated = await aggregateFailureModes(env.admin, now);
-      failureOccurrences = aggregated.occurrences;
-      failureModesTouched = aggregated.modesTouched;
-      failureModesOpened = aggregated.opened;
-      failureModesRegressed = aggregated.regressed;
-    } catch (e) {
-      console.error("automations: failure mode aggregation failed", e instanceof Error ? e.message : e);
-    }
+  try {
+    // A definition test keeps only its latest result, so its failure is
+    // read every minute, before a rerun can overwrite it. The other
+    // surfaces keep every failure and wait for their turn.
+    const aggregated = await aggregateFailureModes(env.admin, now, duty.failures ? undefined : ["definition_test"]);
+    failureOccurrences = aggregated.occurrences;
+    failureModesTouched = aggregated.modesTouched;
+    failureModesOpened = aggregated.opened;
+    failureModesRegressed = aggregated.regressed;
+  } catch (e) {
+    console.error("automations: failure mode aggregation failed", e instanceof Error ? e.message : e);
   }
   // Verifier calibration (B5): over the outcomes the collector keeps,
   // pair each checked verdict with its human signal per definition;

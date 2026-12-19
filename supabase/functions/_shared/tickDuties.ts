@@ -4,9 +4,9 @@
 // waiting on — a schedule, a stopped run, a wake, an email — must start
 // within one. The rest of what the tick does waits on nobody: it lapses
 // what ran out days ago and derives records from finished runs. Each of
-// those steps reads its own state or cursor, so a later look finds exactly
-// what an earlier one would have, and a slot that is missed is made up by
-// the next. They take turns instead, each in its own minute, so an idle
+// those steps reads rows that keep until it looks, so a slot that is missed
+// is made up by the next. A row that is overwritten in place does not keep:
+// what reads one stays on every tick (definition tests, in the failures step). They take turns instead, each in its own minute, so an idle
 // database is not asked the same questions 1,440 times a day and no minute
 // carries them all.
 
@@ -16,7 +16,7 @@ export interface TickDuties {
   expiry: boolean;
   /** Pair finished runs with their human signal (outcome records). */
   outcomes: boolean;
-  /** Aggregate sealed failures into failure modes. */
+  /** Aggregate sealed failures into failure modes (all surfaces). */
   failures: boolean;
   /** Judge the records: calibration, constraints, autonomy. */
   judgement: boolean;

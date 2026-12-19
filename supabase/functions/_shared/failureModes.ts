@@ -393,7 +393,7 @@ async function loadCursor(admin: SupabaseClient, surface: FailureSurface): Promi
 }
 
 /**
- * One aggregation pass over every surface. Idempotent: the cursor
+ * One aggregation pass, over every surface or only those named. Idempotent: the cursor
  * advances over every fetched row (mapped or not), so a second pass
  * over the same world counts nothing twice. Throws on DB failure —
  * the tick wraps sections in try/catch, like every other pass.
@@ -401,9 +401,11 @@ async function loadCursor(admin: SupabaseClient, surface: FailureSurface): Promi
 export async function aggregateFailureModes(
   admin: SupabaseClient,
   now: Date,
+  surfaces?: readonly FailureSurface[],
 ): Promise<FailureAggregationResult> {
   const result: FailureAggregationResult = { occurrences: 0, modesTouched: 0, opened: 0, regressed: 0 };
   for (const source of SOURCES) {
+    if (surfaces && !surfaces.includes(source.surface)) continue;
     const cursor = await loadCursor(admin, source.surface);
     const rows = await source.fetch(admin, cursor);
     const fresh = rows.filter((r) => isAfterCursor(
