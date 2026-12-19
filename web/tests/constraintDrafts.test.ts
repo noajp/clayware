@@ -586,6 +586,24 @@ describe('deriveConstraintDrafts — the tick derivation', () => {
     }
   });
 
+  it.each([
+    // [check items, the signature in force, a gap it governs, three it does not]
+    ['宛先と金額', ['宛先', '金額'], 'check:金額', '宛先と金額が依頼と一致しない', ['宛先の会社名が違う', '宛先の部署が抜けている', '宛先の敬称がない']],
+    ['後から足した短い項目', ['金額'], 'gap:金額の根拠がない', '金額の根拠がない', ['金額が税抜になっている', '金額の通貨がない', '金額の桁区切りがない']],
+  ])('a constraint in force leaves out its own failure, not the others grouped with it (%s)', async (_label, checks, signature, governed, others) => {
+    const store = seedDerivationWorld();
+    store.definitions[0].body = `# 目的\n請求書を送る\n\n# 点検\n${checks.map((c) => `- ${c}`).join('\n')}`;
+    store.planning_constraints.push({
+      id: 'c1', activity_space_id: 's1', scope: 'definition', target_definition_id: 'd1', target_portfolio_id: null,
+      signature, derived_from: 'verifier_gap', status: 'active', activated_at: daysAgo(20), retired_at: null,
+    });
+    [governed, ...others].forEach((gap, i) => { (store.agent_runs[i].verdict as Row).gaps = [gap]; });
+    const admin = fakeAdmin(store) as never;
+    expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(1);
+    expect(store.constraint_drafts[0].evidence_outcome_ids).toEqual(['o2', 'o3', 'o4']);
+    expect(store.constraint_drafts[0].cluster).toMatchObject({ withSignature: 3, windowOutcomes: 4 });
+  });
+
   it('drafts nothing when the answers cannot be read', async () => {
     const store = seedDerivationWorld();
     const real = fakeAdmin(store);

@@ -380,7 +380,9 @@ export function clustersOf(
 
   // Entries first, groups after: one group has one starting point — the
   // latest answer any of its failures has had — so its evidence, its floor
-  // and its baseline are counted over the same stretch of time.
+  // and its baseline are counted over the same stretch of time. A failure a
+  // constraint in force already governs is left out by itself: it has no
+  // moment to start from, and must not silence the others it was grouped with.
   const entries: {
     scope: ConstraintScope; targetId: string; spaceId: string;
     derivedFrom: ConstraintDerivedFrom; signature: string; fact: OutcomeEvidenceFact; sample: string;
@@ -393,9 +395,10 @@ export function clustersOf(
     derivedFrom: ConstraintDerivedFrom, signature: string,
     fact: OutcomeEvidenceFact, sample: string,
   ) => {
+    const at = answeredAt(scope, targetId, signature, derivedFrom === "rejection_cluster" ? null : sample);
+    if (at === Infinity) return;
     entries.push({ scope, targetId, spaceId, derivedFrom, signature, fact, sample });
     const key = groupKeyOf(scope, targetId, derivedFrom, signature);
-    const at = answeredAt(scope, targetId, signature, derivedFrom === "rejection_cluster" ? null : sample);
     sinceByKey.set(key, Math.max(sinceByKey.get(key) ?? -Infinity, at));
   };
 
