@@ -65,6 +65,8 @@ export const CONSTRAINT_POLICY = {
   evidenceLimit: 20,
   /** Outcome rows one derivation reads at most (the collector's scale). */
   readLimit: 5000,
+  /** Decided drafts, and landed constraints, one derivation reads at most. */
+  answerReadLimit: 1000,
   /** Active constraints one effect evaluation reads at most. */
   constraintReadLimit: 500,
 } as const;
@@ -159,6 +161,64 @@ export function rejectionSignatureOf(action: { integrationId: string | null; too
   return `reject:${action.integrationId ?? "none"}:${action.tool}:${action.noted ? "noted" : "silent"}`;
 }
 
+// ── What was already answered ─────────────────────────────────────────
+
+/** A lesson's identity: the target and the failure it names. How the
+ *  failure was noticed (derived_from) is left out, as it is in the
+ *  one-active index: a gap and its correction are the same lesson. */
+export const lessonKeyOf = (scope: ConstraintScope, targetId: string, signature: string): string =>
+  `${scope}:${targetId}:${signature}`;
+
+export interface AnsweredDraftRow {
+  scope: ConstraintScope;
+  target_definition_id: string | null;
+  target_portfolio_id: string | null;
+  signature: string;
+  status: string;
+  decided_at: string | null;
+  updated_at: string;
+}
+
+export interface LandedConstraintRow {
+  scope: ConstraintScope;
+  target_definition_id: string | null;
+  target_portfolio_id: string | null;
+  signature: string;
+  status: string;
+  retired_at: string | null;
+}
+
+/**
+ * Pure. When each lesson was last answered, as epoch ms. Activating,
+ * rejecting or retiring one is a person's answer to the evidence that
+ * stood at that moment, and a draft that lapsed unread left the queue on
+ * purpose; the same outcomes must not raise the same lesson again. Only
+ * failures that happen afterwards can. A lesson in force is answered for
+ * as long as it stands (Infinity): whether it works is the effect
+ * evaluator's question, and a second draft of it could not be activated.
+ */
+export function answeredLessonsOf(
+  drafts: readonly AnsweredDraftRow[],
+  constraints: readonly LandedConstraintRow[],
+): Map<string, number> {
+  const out = new Map<string, number>();
+  const answer = (r: AnsweredDraftRow | LandedConstraintRow, at: number) => {
+    const targetId = r.scope === "definition" ? r.target_definition_id : r.target_portfolio_id;
+    if (!targetId || Number.isNaN(at)) return;
+    const key = lessonKeyOf(r.scope, targetId, r.signature);
+    out.set(key, Math.max(out.get(key) ?? -Infinity, at));
+  };
+  for (const d of drafts) {
+    if (d.status === "draft" || d.status === "awaiting_review") continue;
+    answer(d, Date.parse(d.decided_at ?? d.updated_at));
+  }
+  for (const c of constraints) {
+    if (c.status === "active") answer(c, Infinity);
+    else if (c.retired_at) answer(c, Date.parse(c.retired_at));
+  }
+  return out;
+}
+
 // ── The cluster ───────────────────────────────────────────────────────
 
 /** One outcome, as the derivation reads it — the sealed records only:
@@ -248,18 +308,29 @@ interface GroupAcc {
  * `taintedDropped` so the tick's record says why the silence fell.
  * Portfolio groups stand only when the signature spans more than one
  * definition (or a definition-less run): one definition's cluster
- * belongs to that definition, never drafted twice.
+ * belongs to that definition, never drafted twice. An outcome that
+ * finished before its lesson was last answered (answeredLessonsOf)
+ * counts toward nothing: the floor, the evidence and the baseline are
+ * all taken from what happened since.
  */
 export function clustersOf(
   facts: readonly OutcomeEvidenceFact[],
   checksByDefinition: ReadonlyMap<string, readonly string[]>,
+  answered: ReadonlyMap<string, number> = new Map(),
 ): { clusters: ConstraintCluster[]; taintedDropped: number } {
   const sorted = [...facts].sort((a, b) => b.finishedAt.localeCompare(a.finishedAt) || a.id.localeCompare(b.id));
-  const windowByTarget = new Map<string, number>();
+  const finishedByTarget = new Map<string, number[]>();
+  const countFor = (target: string, f: OutcomeEvidenceFact) => {
+    const list = finishedByTarget.get(target) ?? [];
+    list.push(Date.parse(f.finishedAt));
+    finishedByTarget.set(target, list);
+  };
   for (const f of sorted) {
-    if (f.definitionId) windowByTarget.set(`definition:${f.definitionId}`, (windowByTarget.get(`definition:${f.definitionId}`) ?? 0) + 1);
-    if (f.strategyId) windowByTarget.set(`strategy:${f.strategyId}`, (windowByTarget.get(`strategy:${f.strategyId}`) ?? 0) + 1);
+    if (f.definitionId) countFor(`definition:${f.definitionId}`, f);
+    if (f.strategyId) countFor(`strategy:${f.strategyId}`, f);
   }
+  const answeredAt = (scope: ConstraintScope, targetId: string, signature: string) =>
+    answered.get(lessonKeyOf(scope, targetId, signature)) ?? -Infinity;
 
   const groups = new Map<string, GroupAcc>();
   const add = (
@@ -267,6 +338,7 @@ export function clustersOf(
     derivedFrom: ConstraintDerivedFrom, signature: string,
     fact: OutcomeEvidenceFact, sample: string,
   ) => {
+    if (Date.parse(fact.finishedAt) <= answeredAt(scope, targetId, signature)) return;
     const key = `${scope}:${targetId}:${derivedFrom}:${signature}`;
     const g = groups.get(key) ?? {
       key, spaceId, scope, targetId, derivedFrom, signature,
@@ -346,7 +418,8 @@ export function clustersOf(
       }
       if (defs.size < 2) continue; // one definition's cluster stays its own
     }
-    const windowOutcomes = windowByTarget.get(`${g.scope}:${g.targetId}`) ?? g.ids.length;
+    const since = answeredAt(g.scope, g.targetId, g.signature);
+    const windowOutcomes = (finishedByTarget.get(`${g.scope}:${g.targetId}`) ?? []).filter((at) => at > since).length;
     const withSignature = g.ids.length;
     clusters.push({
       clusterKey: g.key,
@@ -818,7 +891,27 @@ export async function deriveConstraintDrafts(
     }
   }
 
-  const { clusters, taintedDropped } = clustersOf(facts, checksByDefinition);
+  // An answer older than the window has no outcome left to hold back.
+  // Without the answers nothing is drafted: a lesson a person has just
+  // turned down must not come back because a read failed.
+  const [answeredDrafts, landed] = await Promise.all([
+    admin.from("constraint_drafts")
+      .select("scope, target_definition_id, target_portfolio_id, signature, status, decided_at, updated_at")
+      .in("status", ["activated", "rejected", "expired"]).gte("updated_at", windowStart)
+      .order("updated_at", { ascending: false }).limit(CONSTRAINT_POLICY.answerReadLimit),
+    admin.from("planning_constraints")
+      .select("scope, target_definition_id, target_portfolio_id, signature, status, retired_at")
+      .order("activated_at", { ascending: false }).limit(CONSTRAINT_POLICY.answerReadLimit),
+  ]);
+  const unread = answeredDrafts.error ?? landed.error;
+  if (unread) {
+    console.error("constraints: answered lessons read failed", unread.message);
+    return { expired, clusters: 0, planned: 0, drafted: 0, taintedDropped: 0 };
+  }
+  const answered = answeredLessonsOf(
+    (answeredDrafts.data ?? []) as AnsweredDraftRow[], (landed.data ?? []) as LandedConstraintRow[]);
+
+  const { clusters, taintedDropped } = clustersOf(facts, checksByDefinition, answered);
 
   const { data: openRows } = await admin.from("constraint_drafts")
     .select("id, activity_space_id, scope, target_definition_id, target_portfolio_id, status, expires_at")

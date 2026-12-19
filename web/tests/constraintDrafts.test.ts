@@ -486,6 +486,85 @@ describe('deriveConstraintDrafts — the tick derivation', () => {
     expect(store.constraint_drafts).toHaveLength(0);
   });
 
+  // The lesson the seeded world drafts, as a person (or the clock) left it.
+  const answerTheDraft = (store: Store, status: string, at: string) => {
+    Object.assign(store.constraint_drafts[0], {
+      status, expires_at: null, updated_at: at, decided_at: status === 'expired' ? null : at,
+    });
+  };
+  const failAgain = (store: Store, n: number, at: (i: number) => string) => {
+    for (let i = 1; i <= n; i++) {
+      store.run_outcomes.push({
+        id: `n${i}`, run_id: `rn${i}`, activity_space_id: 's1', definition_id: 'd1',
+        portfolio_id: null, human_signal: 'none', finished_at: at(i),
+      });
+      store.agent_runs.push({ id: `rn${i}`, verdict: verdictV2([GAP]), finish_detail: { claims: [], unconfirmed: [] }, created_at: at(i) });
+    }
+  };
+
+  it.each(['rejected', 'activated', 'expired'])('the evidence a person answered (%s) does not draft the lesson again, nor call the model', async (status) => {
+    const store = seedDerivationWorld();
+    const admin = fakeAdmin(store) as never;
+    await cd.deriveConstraintDrafts(admin, NOW, phraser);
+    answerTheDraft(store, status, NOW.toISOString());
+    let asked = 0;
+    const out = await cd.deriveConstraintDrafts(admin, new Date(NOW.getTime() + 600_000), async (cs: { clusterKey: string }[]) => { asked += 1; return phraser(cs); });
+    expect(out).toMatchObject({ clusters: 0, drafted: 0 });
+    expect(asked).toBe(0);
+    expect(store.constraint_drafts).toHaveLength(1);
+  });
+
+  it('the failure coming back after a rejection drafts again — from the new evidence only', async () => {
+    const store = seedDerivationWorld();
+    const admin = fakeAdmin(store) as never;
+    await cd.deriveConstraintDrafts(admin, NOW, phraser);
+    answerTheDraft(store, 'rejected', NOW.toISOString());
+    const later = (i: number) => new Date(NOW.getTime() + i * 3_600_000).toISOString();
+    failAgain(store, 2, later);
+    const tomorrow = new Date(NOW.getTime() + 86_400_000);
+    expect((await cd.deriveConstraintDrafts(admin, tomorrow, phraser)).drafted).toBe(0); // two are still a hiccup
+    store.run_outcomes.length = 4; store.agent_runs.length = 4;
+    failAgain(store, 3, later);
+    expect((await cd.deriveConstraintDrafts(admin, tomorrow, phraser)).drafted).toBe(1);
+    expect(store.constraint_drafts[1].evidence_outcome_ids).toEqual(['n3', 'n2', 'n1']);
+    expect(store.constraint_drafts[1].cluster).toMatchObject({ withSignature: 3, windowOutcomes: 3, baselineRate: 1 });
+  });
+
+  it('a lesson in force is not drafted however often it fails; once retired, only later failures count', async () => {
+    const store = seedDerivationWorld();
+    const landed: Row = {
+      id: 'c1', activity_space_id: 's1', scope: 'definition', target_definition_id: 'd1', target_portfolio_id: null,
+      signature: `gap:${cd.normalizeGapText(GAP)}`, derived_from: 'correction_pattern', status: 'active', activated_at: daysAgo(20), retired_at: null,
+    };
+    store.planning_constraints.push(landed);
+    const admin = fakeAdmin(store) as never;
+    expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(0);
+    Object.assign(landed, { status: 'retired', retired_at: NOW.toISOString() });
+    expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(0);
+    Object.assign(landed, { retired_at: daysAgo(4) });
+    expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(1);
+  });
+
+  it('answering one lesson leaves the target’s other lessons free to draft', async () => {
+    const store = seedDerivationWorld();
+    const admin = fakeAdmin(store) as never;
+    await cd.deriveConstraintDrafts(admin, NOW, phraser);
+    answerTheDraft(store, 'rejected', NOW.toISOString());
+    for (const r of store.agent_runs.slice(0, 3)) (r.verdict as Row).gaps = [GAP, '宛先の会社名が違う'];
+    expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(1);
+    expect(store.constraint_drafts[1].signature).not.toBe(store.constraint_drafts[0].signature);
+  });
+
+  it('drafts nothing when the answers cannot be read', async () => {
+    const store = seedDerivationWorld();
+    const real = fakeAdmin(store);
+    const failed: Record<string, unknown> = { then: (res: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { message: 'timeout' } }).then(res) };
+    for (const m of ['select', 'order', 'limit']) failed[m] = () => failed;
+    const admin = { from: (t: keyof Store) => (t === 'planning_constraints' ? failed : real.from(t)) } as never;
+    expect((await cd.deriveConstraintDrafts(admin, NOW, phraser)).drafted).toBe(0);
+    expect(store.constraint_drafts).toHaveLength(0);
+  });
+
   it('a draft whose review window lapsed expires on the next pass', async () => {
     const store = seedDerivationWorld();
     store.constraint_drafts.push({
