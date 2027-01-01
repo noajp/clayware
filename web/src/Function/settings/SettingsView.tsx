@@ -31,7 +31,6 @@ import {
   useActiveSettingsSection, useSettingsRevealNonce,
   type SettingsNavItem,
 } from './settingsNav';
-import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { useUserPreferences, type UserPreferences } from './useUserPreferences';
 import { LanguageSelect } from '@/Function/i18n/LanguageSelect';
 import { SettingsIsland, SettingRow, SelectRow, SegmentedRow, SegmentedControl, ToggleRow } from './SettingsControls';
@@ -133,9 +132,6 @@ function AreaShell({
     <section data-settings-area={item.id} aria-label={title} className="group/area">
       {/* A page opened inside this one (a connection) brings its own heading. */}
       <div className="mb-6 group-has-[[data-settings-subpage]]/area:hidden">
-        {/* Settings has no title bar: on a phone, or with the sidebar closed,
-            the way back to the sidebar sits above the page's name. */}
-        <div className="mb-3 empty:hidden"><SidebarReveal /></div>
         <div className="flex items-center gap-2.5">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)]/80 text-foreground/85">
             <Icon size={16} />

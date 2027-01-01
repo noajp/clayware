@@ -1,9 +1,11 @@
 import type { NavigationState } from '@/types/navigation';
+import type { ScreenSnapshot } from '@/Frame/historyState';
 import { retiredScreen } from '@/Frame/shownView';
 
 // The screen a browser tab has open — its view, where it is inside that view,
-// where Settings goes back to, and the Settings page — kept for this tab
-// (sessionStorage) and this Space, so a reload opens the same screen instead
+// where Settings goes back to, and the Settings page — and the app's own tabs
+// in the strip, kept for this tab
+// (sessionStorage) and this Space, so a reload opens the same screens instead
 // of the home view. Another browser tab keeps its own. Nothing here is
 // needed to render: a missing or unreadable entry opens the home view.
 
@@ -58,6 +60,41 @@ export function openScreenFrom(raw: unknown, isView: (view: string) => boolean):
     settingsReturn: settingsReturn && isView(settingsReturn) ? settingsReturn : null,
     settings: section ? { section } : null,
   };
+}
+
+/** The strip's tabs: what each shows, and which one is in front. */
+export interface OpenTabs { tabs: ScreenSnapshot[]; active: number }
+
+/** Pure. Stored tabs, without the ones that can no longer be read; null when
+ *  the one in front is among those. */
+export function openTabsFrom(raw: unknown, isView: (view: string) => boolean): OpenTabs | null {
+  const x = obj(raw);
+  const stored = Array.isArray(x?.tabs) ? x.tabs : [];
+  const read = stored.map((tab) => openScreenFrom(tab, isView));
+  const front = typeof x?.active === 'number' ? read[x.active] : null;
+  if (!front) return null;
+  const kept = read.filter((tab) => tab !== null);
+  return { tabs: kept.map(({ view, navigation }) => ({ view, navigation })), active: kept.indexOf(front) };
+}
+
+const TABS_KEY = 'clayware.open-tabs.v1';
+
+/** The tabs this browser tab last had open in the Space, or null. */
+export function readOpenTabs(spaceId: string, isView: (view: string) => boolean): OpenTabs | null {
+  try {
+    const raw = window.sessionStorage.getItem(`${TABS_KEY}:${spaceId}`);
+    return raw ? openTabsFrom(JSON.parse(raw), isView) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeOpenTabs(spaceId: string, open: OpenTabs): void {
+  try {
+    window.sessionStorage.setItem(`${TABS_KEY}:${spaceId}`, JSON.stringify(open));
+  } catch {
+    // As writeOpenScreen: the next load opens one tab.
+  }
 }
 
 /** The screen this browser tab last had open in the Space, or null. */

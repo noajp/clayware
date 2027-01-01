@@ -24,7 +24,6 @@ import type { SaveHow } from '@/Function/notebook/noteContentStore';
 import { BulletExtractDialog } from './BulletExtractDialog';
 import { useI18n, translate } from '@/Function/i18n/I18nProvider';
 import { PresenceStack } from '@/Function/shared/PresenceStack';
-import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { useNotePresence } from '@/hooks/usePresence';
 import { formatError } from '@/Function/shared/formatError';
 import { formatDateTime } from '@/Function/shared/dateUtils';
@@ -387,7 +386,6 @@ export function PageView({
       {/* Quiet 48px floating corner controls aligned with every page header. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-12 items-center justify-between px-3 [&>*]:pointer-events-auto">
         <div className="flex items-center gap-1">
-          <SidebarReveal />
           {onToggleFilesPane && (
             <button type="button" onClick={onToggleFilesPane} aria-pressed={filesPaneOpen}
               title={filesPaneOpen ? t('Hide page list') : t('Show page list')}

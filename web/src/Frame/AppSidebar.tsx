@@ -54,7 +54,7 @@ interface AppSidebarProps {
   onCreateNew?: (type: 'object') => void;
   onSearch?: () => void;
   /** Hides the sidebar — reached by dragging its edge left past its least
-   *  width (each page's title row and ⌘\\ bring it back). */
+   *  width (the tab strip's button and ⌘\\ bring it back). */
   onToggleSidebar?: () => void;
 }
 
@@ -243,7 +243,7 @@ export function AppSidebar({
         }}
         className={`app-sidebar island-sidebar flex flex-col flex-shrink-0 overflow-hidden ${
           collapsed
-            ? 'absolute inset-y-0 left-0 z-50 h-full bg-white dark:bg-card shadow-xl'
+            ? 'pointer-events-auto absolute inset-y-0 left-0 z-50 h-full border-l border-sidebar-border bg-white dark:bg-card shadow-xl'
             : 'relative'
         } ${resizing ? '' : 'transition-transform duration-200 ease-out'}`}
       >

@@ -7,31 +7,36 @@ import { ClayChat } from '@/ui/icons';
 // The ModeRail's places, left of the sidebar. A Space holds three things:
 // Action (Clay's face; opens the Agent's chat), Work (the Visions, each
 // with its Portfolios and their Objects) and its Sustainments, one button
-// each, drawn by the rail itself. Beside them, Inbox (the notifications)
-// and the Notebook (the person's Notes, its folders in the sidebar).
-// Until the person drags them, the top of the rail reads Inbox, Action,
-// Work, Notebook, a line, then the Sustainments; the person orders the places
-// and the Sustainments by dragging, each on its own side of the line. At the foot, Team (the organisation's
-// units and who is in them). Action and Inbox are whole screens with no
+// each, drawn by the rail itself. Inbox (the notifications), the
+// Notebook (the person's Notes, its folders in the sidebar) and Team (the
+// organisation's units and who is in them) are the Shelf: they open from
+// the buttons at the right end of the tab strip (Shelf.tsx), and the person may keep
+// any of them on the rail too (railPins).
+// The top of the rail reads the Shelf's items kept there, a line, Action,
+// Work, a line, then the Sustainments; the person orders each group by
+// dragging, on its own side of the lines. Action and Inbox are whole screens with no
 // sidebar; Work and Team pick what the sidebar lists. My profile,
 // opened from the avatar, lists the person's Notes and Elements too.
 
 export type RailSection = 'action' | 'work' | 'note' | 'inbox' | 'team';
 
+/** The places opened from the Shelf. */
+export type ShelfItem = Extract<RailSection, 'inbox' | 'note' | 'team'>;
+
 export interface RailSectionMeta {
   id: RailSection;
   label: string;
   icon: React.ComponentType<{ size?: number }>;
-  /** Drawn at the foot of the rail, above Settings, instead of at the top. */
-  foot?: true;
+  /** Opened from the Shelf; on the rail only when the person keeps it there. */
+  shelf?: true;
 }
 
 export const RAIL_SECTIONS: readonly RailSectionMeta[] = [
-  { id: 'inbox', label: 'Inbox', icon: NavInboxIcon },
+  { id: 'inbox', label: 'Inbox', icon: NavInboxIcon, shelf: true },
   { id: 'action', label: 'Action', icon: ClayChat },
   { id: 'work', label: 'Work', icon: NavActivityIcon },
-  { id: 'note', label: 'Notebook', icon: NavNoteIcon },
-  { id: 'team', label: 'Team', icon: NavTeamsIcon, foot: true },
+  { id: 'note', label: 'Notebook', icon: NavNoteIcon, shelf: true },
+  { id: 'team', label: 'Team', icon: NavTeamsIcon, shelf: true },
 ];
 
 const SECTION_OF_VIEW: Partial<Record<string, RailSection>> = {
@@ -48,9 +53,25 @@ export function railSectionOf(view: string): RailSection | null {
   return SECTION_OF_VIEW[view] ?? null;
 }
 
+/** Pure. The Shelf's items kept on the rail, from what this browser saved: known
+ *  ones, once each. Nothing saved, or nothing readable, keeps none. */
+export function pinnedShelf(raw: string | null): ShelfItem[] {
+  let saved: unknown;
+  try { saved = JSON.parse(raw ?? '[]'); } catch { return []; }
+  if (!Array.isArray(saved)) return [];
+  const items = RAIL_SECTIONS.filter((s) => s.shelf).map((s) => s.id as ShelfItem);
+  return items.filter((id) => saved.includes(id));
+}
+
 /** The key a top-of-rail button is ordered by: a place or a Sustainment. */
 export const placeKey = (id: RailSection) => `place:${id}`;
 export const sustainmentKey = (id: string) => `sustainment:${id}`;
+
+/** Pure. The part of the rail a key stands in; a button moves only within it. */
+export function railGroupOf(key: string): 'shelf' | 'place' | 'sustainment' {
+  if (key.startsWith('sustainment:')) return 'sustainment';
+  return RAIL_SECTIONS.some((s) => s.shelf && placeKey(s.id) === key) ? 'shelf' : 'place';
+}
 
 /** Keys a browser may have saved under the places' former ids. */
 const SAVED_AS: Record<string, string> = { 'place:assistant': placeKey('action'), 'place:activity': placeKey('work') };

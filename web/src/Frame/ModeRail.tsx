@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type Modifier } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { RAIL_SECTIONS, orderRailKeys, placeKey, sustainmentKey, type RailSection } from '@/Frame/railSections';
+import { RAIL_SECTIONS, orderRailKeys, placeKey, railGroupOf, sustainmentKey, type RailSection, type ShelfItem } from '@/Frame/railSections';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { RAIL_ICON, RailAccount } from '@/Frame/RailAccount';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
@@ -13,23 +13,27 @@ import { useNotifications } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useClayWork } from '@/AIP/ai/CopilotProvider';
 import { ClayMark, RailPlus } from '@/ui/icons';
+import { useRailPins } from '@/Frame/railPins';
+import { ShelfPinMenu } from '@/Frame/ShelfPinMenu';
 import { RailTip } from '@/Frame/RailTip';
 import { RailAis } from '@/Frame/RailAis';
 import type { Sustainment } from '@/types/database';
 
-// The thin column at the far left. At the top, the places — Inbox, Action,
-// Work, Notebook — and the Space's Sustainments, one button each, in the
-// order the person drags them into (kept in this browser), with "+" under
-// them to open the Sustainment console.
+// The thin column at the far left. At the top, what the person keeps here
+// from the Shelf (Inbox, Notebook, Team; nothing until they pin one), the places — Action and
+// Work — and the Space's Sustainments, one button each, in the order the
+// person drags them into (kept in this browser), with "+" under them to open
+// the Sustainment console.
 // It is sunk into the window's ground, with no frame of its own, beside the
 // one island that holds the sidebar and the screen; picking a place swaps
 // what the sidebar lists. Icons only; each is named for the screen reader
 // and by the label that shows beside it on hover or focus (RailTip). A line
-// parts the places from the Sustainments; each half keeps the order the
-// person drags it into. At its foot, Team, Settings and, last, you.
+// parts each group from the next; each keeps the order the person drags it
+// into. At its foot, Settings and, last, you.
 
 const ICON = RAIL_ICON;
 const CELL = 'flex size-10 shrink-0 items-center justify-center rounded-md transition-colors';
+const LINE = 'my-1.5 h-px w-6 shrink-0 bg-[var(--border-default)]';
 const cellTone = (on: boolean) => (on
   ? 'bg-sidebar-accent text-foreground'
   : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground');
@@ -88,20 +92,23 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
 
   const savedRaw = useSyncExternalStore(subscribeOrder, readOrderRaw, () => null);
   const saved = useMemo(() => parseOrder(savedRaw), [savedRaw]);
-  const places = RAIL_SECTIONS.filter((s) => !s.foot);
+  const { pinned } = useRailPins();
+  const places = RAIL_SECTIONS.filter((s) => !s.shelf || pinned.includes(s.id as ShelfItem));
   const keys = [...places.map((s) => placeKey(s.id)), ...sustainments.map((s) => sustainmentKey(s.id))];
   const order = orderRailKeys(keys, saved);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     // Enter opens the button; Space picks it up to move with the arrows.
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates,
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] } }));
-  const placeOrder = order.filter((k) => k.startsWith('place:'));
-  const sustainmentOrder = order.filter((k) => k.startsWith('sustainment:'));
+  const shelfOrder = order.filter((k) => railGroupOf(k) === 'shelf');
+  const placeOrder = order.filter((k) => railGroupOf(k) === 'place');
+  const sustainmentOrder = order.filter((k) => railGroupOf(k) === 'sustainment');
   const move = (from: string, to: string) => {
-    // A button moves within its own half of the rail.
-    if (from.split(':')[0] !== to.split(':')[0]) return;
+    // A button moves within its own group.
+    if (railGroupOf(from) !== railGroupOf(to)) return;
     const next = arrayMove(order, order.indexOf(from), order.indexOf(to));
-    // Keys of another Space's Sustainments stay saved for when it is open.
+    // Keys of another Space's Sustainments, and of a Shelf item not pinned now,
+    // stay saved for when they are back.
     const onRail = new Set(order);
     writeOrder([...next, ...(saved ?? []).filter((k) => !onRail.has(k))]);
   };
@@ -109,16 +116,17 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   const renderItem = (key: string): ReactNode => {
     const place = places.find((s) => placeKey(s.id) === key);
     if (place) {
-      const { id, label, icon: Icon } = place;
+      const { id, label, icon: Icon, shelf } = place;
       const on = active === id;
       const unread = id === 'inbox' && unreadCount > 0;
       const name = unread ? `${t(label)} (${unreadCount})` : t(label);
-      return (
+      const item = (
         <RailItem key={key} id={key} name={name} on={on} onClick={() => onSelect(id)}>
           {id === 'action' ? <ClayMark size={ICON} alive working={clay.working} cells={clay.cells} /> : <Icon size={ICON} />}
           {unread && <span aria-hidden className="absolute right-2 top-2 size-2 rounded-full bg-primary" />}
         </RailItem>
       );
+      return shelf ? <ShelfPinMenu key={key} item={id as ShelfItem}>{item}</ShelfPinMenu> : item;
     }
     const s = sustainments.find((x) => sustainmentKey(x.id) === key);
     if (!s) return null;
@@ -129,14 +137,21 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
 
   return (
     <nav aria-label={t('Places')}
-      className={`app-sidebar relative z-20 flex w-[48px] shrink-0 flex-col items-center gap-1 overflow-y-clip bg-none py-3 ${className}`}>
+      // The first icon stands level with the tab strip's.
+      className={`app-sidebar relative z-20 flex w-[48px] shrink-0 flex-col items-center gap-1 overflow-y-clip bg-none pb-3 pt-0.5 ${className}`}>
       <div className="flex min-h-0 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden">
         <DndContext sensors={sensors} modifiers={[alongRail]} collisionDetection={closestCenter}
           onDragEnd={({ active: a, over }) => { if (over && a.id !== over.id) move(String(a.id), String(over.id)); }}>
+          {shelfOrder.length > 0 && <>
+            <SortableContext items={shelfOrder} strategy={verticalListSortingStrategy}>
+              {shelfOrder.map(renderItem)}
+            </SortableContext>
+            <div aria-hidden className={LINE} />
+          </>}
           <SortableContext items={placeOrder} strategy={verticalListSortingStrategy}>
             {placeOrder.map(renderItem)}
           </SortableContext>
-          <div aria-hidden className="my-1.5 h-px w-6 shrink-0 bg-[var(--border-default)]" />
+          <div aria-hidden className={LINE} />
           <SortableContext items={sustainmentOrder} strategy={verticalListSortingStrategy}>
             {sustainmentOrder.map(renderItem)}
           </SortableContext>
@@ -152,21 +167,7 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
         <RailAis onEnterChat={() => onSelect('action')} cell={CELL} cellTone={cellTone} icon={ICON} />
       </div>
       <RailAccount profileOpen={activeView === 'profile'} settingsOpen={activeView === 'settings'}
-        onOpenProfile={() => onOpenView('profile')} onSettings={onSettings}>
-        {RAIL_SECTIONS.filter((s) => s.foot).map(({ id, label, icon: Icon }) => {
-          const on = active === id;
-          const name = t(label);
-          return (
-            <RailTip key={id} label={name}>
-              <button type="button" onClick={() => onSelect(id)}
-                aria-label={name} aria-current={on ? 'page' : undefined}
-                className={`relative ${CELL} ${cellTone(on)}`}>
-                <Icon size={ICON} />
-              </button>
-            </RailTip>
-          );
-        })}
-      </RailAccount>
+        onOpenProfile={() => onOpenView('profile')} onSettings={onSettings} />
     </nav>
   );
 }

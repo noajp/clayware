@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -13,8 +13,7 @@ import { ProfileMenu } from '@/Frame/sidebar/ProfileMenu';
 // the size of a Status mark and of the sidebar's icons, one set across the app.
 export const RAIL_ICON = 18;
 
-// The foot of the ModeRail: what the rail hands in (Inbox), the gear to
-// Settings, and under it, last, who
+// The foot of the ModeRail: the gear to Settings, and under it, last, who
 // you are — your face, with a dot for whether this window is connected. The
 // face opens the account card (ProfileMenu): its header opens My profile —
 // the page whose tabs hold the person's Notes and Elements — and
@@ -28,15 +27,13 @@ const subscribe = (fn: () => void) => {
   return () => { window.removeEventListener('online', fn); window.removeEventListener('offline', fn); };
 };
 
-export function RailAccount({ profileOpen, settingsOpen, onOpenProfile, onSettings, children }: {
+export function RailAccount({ profileOpen, settingsOpen, onOpenProfile, onSettings }: {
   /** The Profile is the open screen. */
   profileOpen: boolean;
   /** Settings is the open screen. */
   settingsOpen: boolean;
   onOpenProfile: () => void;
   onSettings: () => void;
-  /** Buttons drawn above the gear. */
-  children?: ReactNode;
 }) {
   const { t } = useI18n();
   const { user, profile, signOut } = useAuthContext();
@@ -49,7 +46,6 @@ export function RailAccount({ profileOpen, settingsOpen, onOpenProfile, onSettin
   const label = `${name ?? t('Profile')} — ${online ? t('Online') : t('Offline')}`;
   return (
     <div className="mt-auto flex flex-col items-center gap-1">
-      {children}
       <RailTip label={t('Settings')}>
         <button type="button" onClick={onSettings} aria-label={t('Settings')}
           aria-current={settingsOpen ? 'page' : undefined}
