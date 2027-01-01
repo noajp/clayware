@@ -64,7 +64,8 @@ export async function proxyToMcp(request: Request): Promise<Response> {
       ? undefined
       : await request.arrayBuffer();
 
-  const upstream = await fetch(UPSTREAM_BASE, {
+  // The query carries ?client=, the name the caller is recorded under.
+  const upstream = await fetch(`${UPSTREAM_BASE}${new URL(request.url).search}`, {
     method,
     headers,
     body,
