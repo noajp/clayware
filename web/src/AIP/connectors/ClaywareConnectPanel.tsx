@@ -5,7 +5,7 @@ import { FONT, SETTINGS_ISLAND } from '@/shared/designTokens';
 import { CopyField } from './CopyField';
 import { ConnectedApps } from './ConnectedApps';
 import { PersonalAccessTokens } from './PersonalAccessTokens';
-import { CLAYWARE_MCP_URL } from './patData';
+import { claywareMcpUrl } from './patData';
 
 // Settings › API: point an MCP client or a script at Clayware. The client acts
 // as the signed-in person — through a personal access token (ADR 0032) or an
@@ -25,7 +25,7 @@ export function ClaywareConnectPanel() {
           </p>
         </div>
         <div className={`${SETTINGS_ISLAND} p-2`}>
-          <CopyField value={CLAYWARE_MCP_URL} label={t('Server address')} />
+          <CopyField value={claywareMcpUrl()} label={t('Server address')} />
         </div>
       </section>
 

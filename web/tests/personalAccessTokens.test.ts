@@ -159,6 +159,13 @@ describe('agents never reach Clayware through an integration', () => {
     expect(client.pointsAtClayware('not a url', base)).toBe(false);
   });
 
+  it('recognises the public address that relays to the project', () => {
+    const base = 'https://rkugtcqztkkacvoylupw.supabase.co';
+    expect(client.pointsAtClayware('https://clayware.app/mcp', base)).toBe(true);
+    expect(client.pointsAtClayware('https://www.Clayware.app./mcp', base)).toBe(true);
+    expect(client.pointsAtClayware('https://clayware.app.evil.example/mcp', base)).toBe(false);
+  });
+
   it('also recognises the legacy functions host, in any case, with a trailing dot or a port', () => {
     const base = 'https://rkugtcqztkkacvoylupw.supabase.co';
     expect(client.pointsAtClayware('https://rkugtcqztkkacvoylupw.functions.supabase.co/clayware-mcp', base)).toBe(true);

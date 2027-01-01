@@ -12,7 +12,14 @@ export { sanitizeName };
 // initialize / ping, tools, resources (clayware:// records, resources.ts)
 // and prompts (ways of working, prompts.ts). Pure: the HTTP entry (index.ts) supplies the tools and the caller.
 
-export const SERVER_INFO = { name: "clayware", version: "0.4.0" } as const;
+/** The name, site and mark a client may show for this server (MCP Implementation). */
+export const SERVER_INFO = {
+  name: "clayware",
+  title: "Clayware",
+  version: "0.4.0",
+  websiteUrl: "https://clayware.app",
+  icons: [{ src: "https://clayware.app/apple-touch-icon.png", mimeType: "image/png", sizes: ["180x180"] }],
+} as const;
 
 /** Newest first. An unknown requested version is answered with the newest. */
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;

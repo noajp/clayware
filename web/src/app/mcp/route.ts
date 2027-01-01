@@ -1,10 +1,12 @@
 // Public MCP endpoint: clayware.app/mcp — a streaming proxy in front of
 // the clayware-mcp Edge Function. See ./proxy.ts for why this exists and
-// what it rewrites. Edge runtime so SSE responses stream without the
-// serverless duration limits that would cut long tool calls short.
+// what it rewrites. Node.js runtime: the Edge runtime must start answering
+// within 25 seconds, and a tool that calls a model (ingestSustainmentFile,
+// repairSustainmentApp) answers only once it is done.
 import { proxyToMcp } from "./proxy";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
