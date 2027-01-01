@@ -101,6 +101,8 @@ Supabase のセッションの JWT（1 時間で切れる）も受け付ける�
 claude mcp add --transport http clayware "https://clayware.app/mcp?client=Claude%20Code" --header "Authorization: Bearer clw_pat_…"
 ```
 
+1 回の要求の本文は 4.5 MB まで（超えると 413）。base64 は元の 4/3 倍になるので、3 MB を超えるファイルは Artifacts に置いて `fileId` で渡す。
+
 `?client=` に書いた名前が記録に使われる。省略した場合は、User-Agent から判別する。Authorization ヘッダーを送れる MCP クライアントやスクリプトなら、同じ方法で接続できる。
 
 ## デプロイ
