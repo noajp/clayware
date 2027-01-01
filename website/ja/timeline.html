@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>タイムライン | Clayware</title>
-<meta name="description" content="Claywareは、バラバラなチャネルをひとつに集め、届いた依頼をタスクにして、いつ・何を・なぜ・誰がやるのかを決めます。">
+<meta name="description" content="Claywareは、バラバラなチャネルをひとつに集め、届いた依頼を仕事にして、いつ・何を・なぜ・誰がやるのかを決めます。">
 <meta property="og:title" content="タイムライン | Clayware">
-<meta property="og:description" content="Claywareは、バラバラなチャネルをひとつに集め、届いた依頼をタスクにして、いつ・何を・なぜ・誰がやるのかを決めます。">
+<meta property="og:description" content="Claywareは、バラバラなチャネルをひとつに集め、届いた依頼を仕事にして、いつ・何を・なぜ・誰がやるのかを決めます。">
 <script>
 document.documentElement.classList.add('js');
 try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}
@@ -25,11 +25,12 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
     <nav class="menu" id="menu" aria-label="メイン">
       <div class="dd">
         <a class="menu__link dd__link" href="product.html" aria-haspopup="true" aria-current="page">プロダクト</a>
-        <div class="mega">
-          <div class="mega__panel">
-            <div class="mega__grid"><a class="mega__item" href="channels.html"><b>マルチチャネル連携</b><span>メールから業務アプリ・社内システムまで、APIでつないで一か所に</span></a><a class="mega__item" href="clay.html"><b>Clay</b><span>チームで使うAIエージェント。仕事を進め、判断だけを人に回す</span></a><a class="mega__item" href="timeline.html" aria-current="page"><b>タイムライン</b><span>期限と依存関係を1本の日程に並べ、ぶつかりを赤で示す</span></a></div>
-          </div>
-        </div>
+        <div class="mega"><div class="mega__panel">
+          <div class="mega__col"><a class="mega__h" href="product.html#action">Action</a><a class="mega__item" href="clay.html"><b>Clayに頼む</b><span>計画を立て、調べ、下書きする</span></a><a class="mega__item" href="clay.html#safety"><b>承認</b><span>承認した内容だけを実行する</span></a><a class="mega__item" href="clay.html#harness"><b>仕事のやり方</b><span>手順と止める条件を決めておく</span></a></div>
+          <div class="mega__col"><a class="mega__h" href="product.html#work">Work</a><a class="mega__item" href="product.html#goals"><b>目標と計画</b><span>目的と成功条件から、仕事の計画を作る</span></a><a class="mega__item" href="timeline.html" aria-current="page"><b>タイムライン</b><span>日程と前後関係。ぶつかりは赤で示す</span></a><a class="mega__item" href="product.html#board"><b>ボードと一覧</b><span>仕事ごとの状態・担当・期日</span></a></div>
+          <div class="mega__col"><a class="mega__h" href="product.html#sustainments">Sustainments</a><a class="mega__item" href="product.html#build"><b>業務アプリを作る</b><span>文章で頼むと、Clayがアプリを作る</span></a><a class="mega__item" href="product.html#change"><b>頼んで直す</b><span>データを残したまま作り直す</span></a><a class="mega__item" href="product.html#shared"><b>共有データと履歴</b><span>誰が何を変えたかが残る</span></a></div>
+          <div class="mega__col"><p class="mega__h">その他</p><a class="mega__item" href="channels.html"><b>連携</b></a><a class="mega__item" href="product.html#product-safety"><b>安全の仕組み</b></a><a class="mega__item" href="product.html"><b>製品の全体</b></a></div>
+        </div></div>
       </div>
       <a class="menu__link" href="pricing.html">料金</a>
       <a class="menu__link" href="#contact">お問い合わせ</a>
@@ -103,7 +104,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
   <div class="container footer__grid">
     <a href="index.html" class="wordmark" aria-label="Clayware ホーム">Clayware</a>
-    <nav aria-label="サービス"><h2>サービス</h2><a href="channels.html">マルチチャネル連携</a><a href="clay.html">Clay</a><a href="timeline.html">タイムライン</a></nav>
+    <nav aria-label="サービス"><h2>サービス</h2><a href="product.html#action">Action</a><a href="product.html#work">Work</a><a href="product.html#sustainments">Sustainments</a></nav>
     <nav aria-label="会社"><h2>会社</h2><a href="pricing.html#case">事例</a><a href="pricing.html">料金</a></nav>
     <nav aria-label="お問い合わせ"><h2>お問い合わせ</h2><a href="mailto:hello@clayware.app">hello@clayware.app</a><a href="/login">ログイン</a></nav>
   </div>
@@ -120,7 +121,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   });
   var menu=document.getElementById('menu'),burger=document.getElementById('burger');
   burger.addEventListener('click',function(e){e.stopPropagation();var o=menu.classList.toggle('show');burger.setAttribute('aria-expanded',String(o))});
-  menu.querySelectorAll(':scope > a').forEach(function(a){a.addEventListener('click',function(){menu.classList.remove('show')})});
+  menu.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){menu.classList.remove('show');a.blur()})});
   document.querySelectorAll('[data-switch]').forEach(function(sw){
     var tabs=[].slice.call(sw.querySelectorAll('[role=tab]'));
     function pick(t){tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',String(on));x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on})}

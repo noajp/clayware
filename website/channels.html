@@ -24,12 +24,13 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
     <a href="index.html" class="wordmark" aria-label="Clayware home"><img class="wordmark__icon" src="assets/clayware-logo.webp" alt="" width="28" height="24" aria-hidden="true"><span>Clayware</span></a>
     <nav class="menu" id="menu" aria-label="Main">
       <div class="dd">
-        <a class="menu__link dd__link" href="product.html" aria-haspopup="true" aria-current="page">Product</a>
-        <div class="mega">
-          <div class="mega__panel">
-            <div class="mega__grid"><a class="mega__item" href="channels.html" aria-current="page"><b>Multichannel integration</b><span>Mail, chat, apps and your own systems, joined by API in one place</span></a><a class="mega__item" href="clay.html"><b>Clay</b><span>The AI agent your team shares. Does the work, and asks people only to decide</span></a><a class="mega__item" href="timeline.html"><b>Timeline</b><span>Deadlines and dependencies on one schedule, with collisions in red</span></a></div>
-          </div>
-        </div>
+        <a class="menu__link dd__link" href="product.html" aria-haspopup="true" aria-current="page">Products</a>
+        <div class="mega"><div class="mega__panel">
+          <div class="mega__col"><a class="mega__h" href="product.html#action">Action</a><a class="mega__item" href="clay.html"><b>Ask Clay</b><span>Plans, research and drafts</span></a><a class="mega__item" href="clay.html#safety"><b>Approvals</b><span>Only what you approved is run</span></a><a class="mega__item" href="clay.html#harness"><b>Ways of working</b><span>Steps and when to stop</span></a></div>
+          <div class="mega__col"><a class="mega__h" href="product.html#work">Work</a><a class="mega__item" href="product.html#goals"><b>Goals and plans</b><span>From purpose to plan</span></a><a class="mega__item" href="timeline.html"><b>Timeline</b><span>Dates and dependencies</span></a><a class="mega__item" href="product.html#board"><b>Board and lists</b><span>Status, owner and date</span></a></div>
+          <div class="mega__col"><a class="mega__h" href="product.html#sustainments">Sustainments</a><a class="mega__item" href="product.html#build"><b>Build a business app</b><span>Describe it, and Clay builds it</span></a><a class="mega__item" href="product.html#change"><b>Change it by asking</b><span>Rebuilt with your data kept</span></a><a class="mega__item" href="product.html#shared"><b>Shared data and history</b><span>See who changed what</span></a></div>
+          <div class="mega__col"><p class="mega__h">Other</p><a class="mega__item" href="channels.html" aria-current="page"><b>Integrations</b></a><a class="mega__item" href="product.html#product-safety"><b>Security</b></a><a class="mega__item" href="product.html"><b>Product overview</b></a></div>
+        </div></div>
       </div>
       <a class="menu__link" href="pricing.html">Pricing</a>
       <a class="menu__link" href="#contact">Contact</a>
@@ -114,7 +115,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
   <div class="container footer__grid">
     <a href="index.html" class="wordmark" aria-label="Clayware home">Clayware</a>
-    <nav aria-label="Service"><h2>Service</h2><a href="product.html">Product</a><a href="timeline.html">Timeline</a></nav>
+    <nav aria-label="Service"><h2>Service</h2><a href="product.html#action">Action</a><a href="product.html#work">Work</a><a href="product.html#sustainments">Sustainments</a></nav>
     <nav aria-label="Company"><h2>Company</h2><a href="pricing.html#case">Case</a><a href="pricing.html">Pricing</a></nav>
     <nav aria-label="Contact"><h2>Contact</h2><a href="mailto:hello@clayware.app">hello@clayware.app</a><a href="/login">Log in</a></nav>
   </div>
@@ -131,7 +132,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   });
   var menu=document.getElementById('menu'),burger=document.getElementById('burger');
   burger.addEventListener('click',function(e){e.stopPropagation();var o=menu.classList.toggle('show');burger.setAttribute('aria-expanded',String(o))});
-  menu.querySelectorAll(':scope > a').forEach(function(a){a.addEventListener('click',function(){menu.classList.remove('show')})});
+  menu.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){menu.classList.remove('show');a.blur()})});
   document.querySelectorAll('[data-switch]').forEach(function(sw){
     var tabs=[].slice.call(sw.querySelectorAll('[role=tab]'));
     function pick(t){tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',String(on));x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on})}
