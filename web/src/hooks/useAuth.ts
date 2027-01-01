@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ensureAppGuideNotes } from './useNotesDb';
-import { readSessionWithin } from './authSession';
+import { isAccountGone, readSessionWithin } from './authSession';
 import { clearQueryCache, setQueryCacheUser } from '@/lib/queryCachePersistence';
 import { dropOtherUnsavedDrafts } from '@/Function/shared/element/unsavedDraft';
 import type { User, Session } from '@supabase/supabase-js';
@@ -15,6 +15,8 @@ interface AuthState {
   /** The first session read timed out or failed: unknown, not signed out. */
   unavailable: boolean;
 }
+
+type SignedOutTo = '/homepage' | '/login';
 
 interface Profile {
   id: string;
@@ -32,6 +34,8 @@ export function useAuth() {
     unavailable: false,
   });
   const [profile, setProfile] = useState<Profile | null>(null);
+  // Where the app sends someone once they are signed out.
+  const [signedOutTo, setSignedOutTo] = useState<SignedOutTo>('/homepage');
 
   // Make sure the user has a 'human' Worker row linked to their auth uid,
   // so assignee pickers / TeamSettings always include them. Idempotent —
@@ -55,6 +59,20 @@ export function useAuth() {
     });
   }, []);
 
+  // Sign out. `to` is the page shown next: the homepage, or the sign-in page
+  // for someone who is about to use another account.
+  const signOut = useCallback(async (to: SignedOutTo = '/homepage') => {
+    setSignedOutTo(to);
+    // Wipe the in-memory + IndexedDB-persisted query cache BEFORE Supabase
+    // tears down the session, so the next user (or anonymous viewer) on
+    // this browser can never see the previous user's Objects, members,
+    // assignee photos, etc. — even for a frame. Unsaved Element drafts go too.
+    await clearQueryCache();
+    dropOtherUnsavedDrafts(null);
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+  }, []);
+
   // Fetch profile. getSession() and the INITIAL_SESSION / SIGNED_IN auth
   // events all land here for the same user — and SIGNED_IN re-fires whenever
   // the tab regains focus — so guard by user id: one profile read, one
@@ -73,6 +91,15 @@ export function useAuth() {
     // A signed-in person without a profile row (it was lost, or predates the
     // sign-up trigger) gets one, named as they already appear in the Space.
     const repaired = !data && !force;
+    // A deleted account has no profile either, while this browser still holds
+    // its session: that person signs in again instead.
+    if (repaired) {
+      const { error } = await supabase.auth.getUser();
+      if (isAccountGone(error)) {
+        await signOut('/login');
+        return;
+      }
+    }
     if (repaired) data = await createOwnProfile(userId);
     if (data) {
       setProfile(data);
@@ -82,7 +109,7 @@ export function useAuth() {
       // for someone whose profile was only repaired: they are not new.
       if (!repaired) void ensureAppGuideNotes();
     }
-  }, [ensureSelfWorker]);
+  }, [ensureSelfWorker, signOut]);
 
   useEffect(() => {
     // Get initial session, bounded: a hanging or failing Auth must not
@@ -144,18 +171,6 @@ export function useAuth() {
     return data;
   };
 
-  // Sign out
-  const signOut = async () => {
-    // Wipe the in-memory + IndexedDB-persisted query cache BEFORE Supabase
-    // tears down the session, so the next user (or anonymous viewer) on
-    // this browser can never see the previous user's Objects, members,
-    // assignee photos, etc. — even for a frame. Unsaved Element drafts go too.
-    await clearQueryCache();
-    dropOtherUnsavedDrafts(null);
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
-  };
-
   // Update profile
   const updateProfile = async (updates: Partial<Pick<Profile, 'display_name' | 'avatar_url' | 'bio'>>) => {
     if (!state.user) throw new Error('Not authenticated');
@@ -199,6 +214,7 @@ export function useAuth() {
     signUp,
     signIn,
     signOut,
+    signedOutTo,
     updateProfile,
   };
 }

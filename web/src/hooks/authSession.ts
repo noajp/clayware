@@ -8,6 +8,15 @@
 
 const AUTH_SESSION_TIMEOUT_MS = 8_000;
 
+/** Whether Auth says the signed-in account (or its session) no longer exists.
+ *  The browser keeps a session until its token expires, so a deleted account
+ *  still looks signed in. Any other failure — offline, Auth down — says
+ *  nothing about the account and must not sign anyone out. */
+export function isAccountGone(error: unknown): boolean {
+  const { code, name } = (error ?? {}) as { code?: string; name?: string };
+  return code === 'user_not_found' || code === 'session_not_found' || name === 'AuthSessionMissingError';
+}
+
 export type SessionRead<T> = { ok: true; value: T } | { ok: false };
 
 /** `read`'s value if it settles inside `ms`, else not-ok. A rejection is

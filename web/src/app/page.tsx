@@ -32,7 +32,7 @@ import { placeNewNotebook, seedNotebook, setNextNotebookFolder } from '@/Activit
 import { useNotes } from '@/hooks/useNotesDb';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useActiveSpaceId, setActiveSpaceId } from '@/Function/space/activeSpaceStore';
-import { OnboardingCreate } from '@/Function/space/OnboardingCreate';
+import { SpaceOnboarding } from '@/Function/space/SpaceOnboarding';
 import { MyInvitations } from '@/Function/membership/MyInvitations';
 import { getCachedHomeViewId } from '@/Function/settings/preferencesStore';
 import { setActiveSettingsSection, useActiveSettingsSection } from '@/Function/settings/settingsNav';
@@ -57,14 +57,14 @@ import { useSpaceExplorer } from '@/hooks/useSpaceExplorer';
 import { useSpaceTypes } from '@/hooks/useSpaceTypes';
 
 export default function Home() {
-  const { isAuthenticated, loading: authLoading, unavailable: authUnavailable } = useAuthContext();
+  const { isAuthenticated, loading: authLoading, unavailable: authUnavailable, signedOutTo } = useAuthContext();
   const { t } = useI18n();
 
   // Signed out: / is the homepage, like linear.app. Sign-in is at /login.
   // An unreachable Auth is not signed out: say so, with a reload.
   useEffect(() => {
-    if (!authLoading && !isAuthenticated && !authUnavailable) window.location.replace('/homepage');
-  }, [authLoading, isAuthenticated, authUnavailable]);
+    if (!authLoading && !isAuthenticated && !authUnavailable) window.location.replace(signedOutTo);
+  }, [authLoading, isAuthenticated, authUnavailable, signedOutTo]);
 
   if (authUnavailable) {
     return (
@@ -183,7 +183,7 @@ function AppContent() {
   // is what keeps that cache in step with the account across devices.
   useUserPreferences();
   const { t, locale } = useI18n();
-  const { user } = useAuthContext();
+  const { user, signOut } = useAuthContext();
   // Every server-confirmed change reaches the caches through this one channel.
   useUserStream(user?.id ?? null);
 
@@ -263,17 +263,10 @@ function AppContent() {
   // dead-end on the loading skeleton).
   if (spaces.length === 0) {
     return (
-      <OnboardingCreate
-        title={t('Create your Space')}
-        subtitle={t('A shared place for your team. Bring in one existing project to get started.')}
-        label={t('Name')}
-        placeholder="Acme Inc."
-        cta={t('Create Space')}
-        onCreate={handleCreateSpace}
-      >
+      <SpaceOnboarding onCreate={handleCreateSpace} account={user?.email ?? ''} onSignOut={() => signOut('/login')}>
         {/* Invited to someone else's Space? Accepting is how you join it. */}
-        <MyInvitations className="mt-8 divide-y divide-border/40 rounded-lg border border-border bg-card" onAccepted={() => void refetchSpaces()} />
-      </OnboardingCreate>
+        <MyInvitations className="mt-5 divide-y divide-border/40 rounded-lg border border-border bg-card" onAccepted={() => void refetchSpaces()} />
+      </SpaceOnboarding>
     );
   }
 
