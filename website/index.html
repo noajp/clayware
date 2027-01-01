@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clayware | Clay does the work. You make the decisions.</title>
-<meta name="description" content="Tell Clay the goal. It plans the work and carries it through, and brings people only the decisions and approvals. For teams running long projects.">
-<meta property="og:title" content="Clayware | Clay does the work. You make the decisions.">
-<meta property="og:description" content="Tell Clay the goal. It plans the work and carries it through, and brings people only the decisions and approvals. For teams running long projects.">
+<title>Clayware | Lead projects to success. You and your agent.</title>
+<meta name="description" content="Clay, the agent your team shares, plans the work and carries it through. People decide and approve. For teams running long projects.">
+<meta property="og:title" content="Clayware | Lead projects to success. You and your agent.">
+<meta property="og:description" content="Clay, the agent your team shares, plans the work and carries it through. People decide and approve. For teams running long projects.">
 <script>
 document.documentElement.classList.add('js');
 try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}
@@ -24,12 +24,13 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
     <a href="index.html" class="wordmark" aria-label="Clayware home"><img class="wordmark__icon" src="assets/clayware-logo.webp" alt="" width="28" height="24" aria-hidden="true"><span>Clayware</span></a>
     <nav class="menu" id="menu" aria-label="Main">
       <div class="dd">
-        <a class="menu__link dd__link" href="product.html" aria-haspopup="true">Product</a>
-        <div class="mega">
-          <div class="mega__panel">
-            <div class="mega__grid"><a class="mega__item" href="channels.html"><b>Multichannel integration</b><span>Mail, chat, apps and your own systems, joined by API in one place</span></a><a class="mega__item" href="clay.html"><b>Clay</b><span>The AI agent your team shares. Does the work, and asks people only to decide</span></a><a class="mega__item" href="timeline.html"><b>Timeline</b><span>Deadlines and dependencies on one schedule, with collisions in red</span></a></div>
-          </div>
-        </div>
+        <a class="menu__link dd__link" href="product.html" aria-haspopup="true">Products</a>
+        <div class="mega"><div class="mega__panel">
+          <div class="mega__col"><a class="mega__h" href="product.html#action">Action</a><a class="mega__item" href="clay.html"><b>Ask Clay</b><span>Plans, research and drafts</span></a><a class="mega__item" href="clay.html#safety"><b>Approvals</b><span>Only what you approved is run</span></a><a class="mega__item" href="clay.html#harness"><b>Ways of working</b><span>Steps and when to stop</span></a></div>
+          <div class="mega__col"><a class="mega__h" href="product.html#work">Work</a><a class="mega__item" href="product.html#goals"><b>Goals and plans</b><span>From purpose to plan</span></a><a class="mega__item" href="timeline.html"><b>Timeline</b><span>Dates and dependencies</span></a><a class="mega__item" href="product.html#board"><b>Board and lists</b><span>Status, owner and date</span></a></div>
+          <div class="mega__col"><a class="mega__h" href="product.html#sustainments">Sustainments</a><a class="mega__item" href="product.html#build"><b>Build a business app</b><span>Describe it, and Clay builds it</span></a><a class="mega__item" href="product.html#change"><b>Change it by asking</b><span>Rebuilt with your data kept</span></a><a class="mega__item" href="product.html#shared"><b>Shared data and history</b><span>See who changed what</span></a></div>
+          <div class="mega__col"><p class="mega__h">Other</p><a class="mega__item" href="channels.html"><b>Integrations</b></a><a class="mega__item" href="product.html#product-safety"><b>Security</b></a><a class="mega__item" href="product.html"><b>Product overview</b></a></div>
+        </div></div>
       </div>
       <a class="menu__link" href="pricing.html">Pricing</a>
       <a class="menu__link" href="#contact">Contact</a>
@@ -54,9 +55,9 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
 <section class="hero hero--stage" aria-labelledby="hero-title">
   <div class="container">
     <div class="hero__top">
-      <h1 id="hero-title">Clay does the work.<br>You make the decisions.</h1>
+      <h1 id="hero-title">Lead projects to success.<br>You and your agent.</h1>
       <div class="hero__row">
-        <p class="lead">Tell Clay the goal. It plans the work and carries it through, and brings you the approvals.</p>
+        <p class="lead">Clay, your team’s agent, plans and does the work. You decide and approve.</p>
         <form class="signup" data-signup data-locale="en" data-url="__SUPABASE_URL__" data-key="__SUPABASE_ANON_KEY__" data-msg-invalid="Check the email address." data-msg-error="We couldn’t send that. Try again." data-msg-done="Thanks. We’ll email you an invite." novalidate>
           <p class="signup__tag" id="signup-tag"><b>Early access</b> demo</p>
           <label class="visually-hidden" for="signup-email">Email address</label>
@@ -78,14 +79,14 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
 </section>
 
 
-<section class="section" id="less" aria-labelledby="less-title">
+<section class="section" id="parts" aria-labelledby="parts-title">
   <div class="container">
-    <div class="head"><h2 id="less-title">Less of this.</h2></div>
-    <dl class="facts">
-      <div><dt>Asking around for status</dt><dd>Owners, dates and progress sit in one list the whole team reads.</dd></div>
-      <div><dt>Finding out about a delay at the last minute</dt><dd>When one date collides with the next, the line between them turns red.</dd></div>
-      <div><dt>Copying answers out of an AI chat</dt><dd>Clay writes its plans, tables and documents straight into the team’s records.</dd></div>
-    </dl>
+    <div class="head"><h2 id="parts-title">Three places to get work done.</h2></div>
+    <ul class="parts">
+      <li class="part"><div class="shot__frame"><img class="ol" src="assets/en-light-inbox-close.webp" alt="The Inbox, with Clay’s requests for review, decision and approval" width="1100" height="688" loading="lazy"><img class="od" src="assets/en-dark-inbox-close.webp" alt="The Inbox, with Clay’s requests for review, decision and approval" width="1100" height="688" loading="lazy"></div><h3>Action</h3><p class="part__what">Ask Clay, and answer what it asks</p><p>Clay plans the work you ask for and carries it through. What needs your judgment arrives in the Inbox.</p><a href="#action" class="textlink" aria-label="Action: What it does">What it does</a></li>
+      <li class="part"><div class="shot__frame"><img class="ol" src="assets/en-light-board-close.webp" alt="A board with a project’s work in columns by status" width="1100" height="688" loading="lazy"><img class="od" src="assets/en-dark-board-close.webp" alt="A board with a project’s work in columns by status" width="1100" height="688" loading="lazy"></div><h3>Work</h3><p class="part__what">From goals to plans to results</p><p>See a project as a list, a board or a timeline. Every piece of work has an owner and a date.</p><a href="#work" class="textlink" aria-label="Work: What it does">What it does</a></li>
+      <li class="part"><div class="shot__frame"><img class="ol" src="assets/en-light-app-close.webp" alt="A business app that tracks deals with retailers in columns by stage" width="1100" height="688" loading="lazy"><img class="od" src="assets/en-dark-app-close.webp" alt="A business app that tracks deals with retailers in columns by stage" width="1100" height="688" loading="lazy"></div><h3>Sustainments</h3><p class="part__what">Each company’s business apps</p><p>Describe an app for the work that repeats every day, such as customers or stock, and have it built.</p><a href="#sustainments" class="textlink" aria-label="Sustainments: What it does">What it does</a></li>
+    </ul>
   </div>
 </section>
 
@@ -100,6 +101,10 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
       <div class="feat__text"><h3>Nothing goes out before you approve it.</h3><p>An email waits for your approval, with its address and its text in front of you. If either changes after that, the approval no longer counts.</p><ul><li>Choose, for each operation, whether Clay asks every time</li><li>Say why when you decline, and Clay proposes again</li><li>Approvals and questions gather in the Inbox</li></ul><a href="clay.html#safety" class="textlink">How approval works</a></div>
       <div class="shot__frame"><img class="ol" src="assets/en-light-approval.webp" alt="An email Clay drafted to a supplier, with buttons to deny it or approve and run it" width="1680" height="1514" loading="lazy"><img class="od" src="assets/en-dark-approval.webp" alt="An email Clay drafted to a supplier, with buttons to deny it or approve and run it" width="1680" height="1514" loading="lazy"></div>
     </article>
+    <div class="also">
+      <h3>What else Clay does.</h3>
+      <dl class="facts facts--4"><div><dt>Researches the web</dt><dd>Findings go into a table, and the summary into a document.</dd></div><div><dt>Starts on its own</dt><dd>Work begins at a set time, or when a webhook arrives.</dd></div><div><dt>Picks up where it stopped</dt><dd>Work that was interrupted resumes after the last finished step.</dd></div><div><dt>Follows your steps</dt><dd>Write down the steps and when to stop, and Clay keeps to them.</dd></div></dl>
+    </div>
   </div>
 </section>
 
@@ -107,7 +112,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   <div class="container">
     <h2 class="chapter" id="work-title">Work. <span>See the whole project in one place.</span></h2>
     <article class="feat">
-      <div class="feat__text"><h3>From company goals to today’s work.</h3><p>Divisions, product lines, the new product and its phases form one tree. The purpose and the success criteria stay with it, so the people and Clay can both read what the work is for.</p><ul><li>Nest it as deep as your organization goes</li><li>Progress adds up from the work below</li><li>Decisions stay on record with their reasons</li></ul><a href="product.html" class="textlink">About the product</a></div>
+      <div class="feat__text"><h3>From company goals to today’s work.</h3><p>Divisions, product lines, the new product and its phases form one tree. The purpose and the success criteria stay with it, so the people and Clay can both read what the work is for.</p><ul><li>Nest it as deep as your organization goes</li><li>Progress adds up from the work below</li><li>Decisions stay on record with their reasons</li></ul><a href="product.html#work" class="textlink">About the product</a></div>
       <div class="shot__frame"><img class="ol" src="assets/en-light-tree.webp" alt="A tree from the Home Appliances division down to the phases of the Aoba Air launch" width="1680" height="1314" loading="lazy"><img class="od" src="assets/en-dark-tree.webp" alt="A tree from the Home Appliances division down to the phases of the Aoba Air launch" width="1680" height="1314" loading="lazy"></div>
     </article>
     <article class="feat">
@@ -121,11 +126,26 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
 </section>
 
+<section class="section section--l" id="sustainments" aria-labelledby="sustainments-title">
+  <div class="container">
+    <h2 class="chapter" id="sustainments-title">Sustainments. <span>Ask for the business apps your company needs.</span></h2>
+    <article class="feat">
+      <div class="feat__text"><h3>Just write what you need.</h3><p>Say what the work is and what you want to see. Clay builds the screens and the place to keep the data for that work.</p><ul><li>No code to write</li><li>Ask for changes after it is built</li><li>A rebuild keeps the data you entered</li></ul><a href="product.html#sustainments" class="textlink">About Sustainments</a></div>
+      <div class="shot__frame"><img class="ol" src="assets/en-light-make.webp" alt="The “What would you like to make?” screen, with a request for an app that tracks retailers and deals" width="1680" height="948" loading="lazy"><img class="od" src="assets/en-dark-make.webp" alt="The “What would you like to make?” screen, with a request for an app that tracks retailers and deals" width="1680" height="948" loading="lazy"></div>
+    </article>
+    <article class="feat feat--wide">
+      <div class="feat__text"><h3>The work you described becomes your team’s app.</h3><p>An example of an app for the request above, which moves deals with retailers forward. The team shares the data, and you choose who can write.</p></div>
+      <div class="shot__frame"><img class="ol" src="assets/en-light-app.webp" alt="The Retail accounts app: totals at the top, then four columns from first talk to ordered" width="2400" height="1034" loading="lazy"><img class="od" src="assets/en-dark-app.webp" alt="The Retail accounts app: totals at the top, then four columns from first talk to ordered" width="2400" height="1034" loading="lazy"></div>
+    </article>
+  </div>
+</section>
+
 <section class="section section--l" id="hub" aria-labelledby="hub-title">
   <div class="container">
     <div class="head">
       <h2 id="hub-title">Clay works inside the services you already use.</h2>
       <p class="lead">Clayware connects to the services your organization uses. Each request becomes work with a deadline, scope, purpose and owner, taken by Clay or by a person.</p>
+      <a href="channels.html" class="textlink">About integrations</a>
     </div>
     <div class="hub">
       <h3 class="hub__h hub__h--in">Where requests come from</h3>
@@ -176,7 +196,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   </div>
   <div class="container footer__grid">
     <a href="index.html" class="wordmark" aria-label="Clayware home">Clayware</a>
-    <nav aria-label="Service"><h2>Service</h2><a href="product.html">Product</a><a href="timeline.html">Timeline</a></nav>
+    <nav aria-label="Service"><h2>Service</h2><a href="product.html#action">Action</a><a href="product.html#work">Work</a><a href="product.html#sustainments">Sustainments</a></nav>
     <nav aria-label="Company"><h2>Company</h2><a href="pricing.html#case">Case</a><a href="pricing.html">Pricing</a></nav>
     <nav aria-label="Contact"><h2>Contact</h2><a href="mailto:hello@clayware.app">hello@clayware.app</a><a href="/login">Log in</a></nav>
   </div>
@@ -193,7 +213,7 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
   });
   var menu=document.getElementById('menu'),burger=document.getElementById('burger');
   burger.addEventListener('click',function(e){e.stopPropagation();var o=menu.classList.toggle('show');burger.setAttribute('aria-expanded',String(o))});
-  menu.querySelectorAll(':scope > a').forEach(function(a){a.addEventListener('click',function(){menu.classList.remove('show')})});
+  menu.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){menu.classList.remove('show');a.blur()})});
   document.querySelectorAll('[data-switch]').forEach(function(sw){
     var tabs=[].slice.call(sw.querySelectorAll('[role=tab]'));
     function pick(t){tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',String(on));x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on})}
