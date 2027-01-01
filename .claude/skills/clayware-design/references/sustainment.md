@@ -1,6 +1,6 @@
 # Sustainment の業務アプリ
 
-Sustainment の画面は、会社ごとにコードを書かず、機能の定義書から器の部品で描く。ここは「どの会社のどの業務でも、同じ形で、毎日使える業務アプリになる」ための決まり。部品はコード（`web/src/ActivitySpace/sustainment/app/`）、導き方は `web/src/Function/sustainment/screens.ts` が正本。Clay と FDE が組むときに読むのは、道具 `getSustainmentDesignGuide`（`supabase/functions/_shared/sustainmentDesign.ts`）。組み方を変えたら両方を直す。
+Sustainment の画面は、会社ごとにコードを書かず、機能の定義書から器の部品で描く。ここは「どの会社のどの業務でも、同じ形で、毎日使える業務アプリになる」ための決まり。部品はコード（`web/src/ActivitySpace/sustainment/app/`）、導き方は `web/src/Function/sustainment/screens.ts` が正本。Agent と FDE が組むときに読むのは、道具 `getSustainmentDesignGuide`（`supabase/functions/_shared/sustainmentDesign.ts`）。組み方を変えたら両方を直す。
 
 ## 原則
 

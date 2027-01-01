@@ -241,7 +241,7 @@ describe('getSustainmentProjection with format=csv', () => {
     };
     return { from, rpc: async () => ({ data: null, error: null }) };
   }
-  const actor = { agent: 'Clay', userId: 'u1' };
+  const actor = { agent: 'Agent', userId: 'u1' };
   const db = fakeDb(raw, ledgerOfTheQuarter());
 
   it('returns the CSV of the view', async () => {

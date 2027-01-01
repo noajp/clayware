@@ -11,7 +11,7 @@ const engineFeatures = await import(new URL('../../supabase/functions/_shared/en
 const requestPrefix = await import(new URL('../../supabase/functions/_shared/requestPrefix.ts', import.meta.url).pathname);
 const runMeasurement = await import(new URL('../../supabase/functions/_shared/runMeasurement.ts', import.meta.url).pathname);
 
-describe('EVO-05: Clay eval suite', () => {
+describe('EVO-05: The Agent eval suite', () => {
   it('parses valid ```clay-eval blocks and rejects malformed ones', () => {
     const valid = `Case notes\n\`\`\`clay-eval\n${JSON.stringify({
       seed: [{ tool: 'createElement', input: { title: 'Seed' } }],

@@ -1,7 +1,7 @@
 // The Space an AI entry works in (the Agent panel's open Space, an
 // Element's run, a Portfolio conversation) bounds what the AI finds there.
 // RLS answers "may this person see it"; a person in two companies' Spaces
-// may see both, but Clay working in one must not list, search or carry the
+// may see both, but the Agent working in one must not list, search or carry the
 // other's records into it. So every listing and search, run inside a Space,
 // keeps to rows that belong to that Space. A record named by its id (one the
 // person pasted, or one a bounded listing returned) is still read as RLS

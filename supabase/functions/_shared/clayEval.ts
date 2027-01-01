@@ -1,4 +1,4 @@
-// Clay eval suite parser, deterministic grader, isolation policy & LLM judge
+// The Agent eval suite parser, deterministic grader, isolation policy & LLM judge
 // calibration (EVO-05 + EVO-10).
 //
 // Pure functions for parsing ```clay-eval blocks from TC Elements, grading

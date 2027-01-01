@@ -2,20 +2,21 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { Check, CheckCheck, Code, Copy, FileText, GitBranch, Globe, Pencil, Plus, RotateCcw, Search, Square, Trash2, Wrench, X } from '@/ui/icons';
+import { Check, CheckCheck, Code, Copy, FileText, Globe, Pencil, Plus, RotateCcw, Search, Square, Trash2, Wrench, X } from '@/ui/icons';
 import { formatAge } from '@/Function/shared/dateUtils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MarkdownLite } from '@/Function/shared/MarkdownLite';
 import { ApprovalDecisionCard } from '@/Function/shared/ApprovalDecisionCard';
 import type { AgentAction } from '@/types/database';
 import type { ChatPlanStep, CopilotApproval, CopilotAttachment, CopilotConnectionProposal, CopilotCredentialAsk, CopilotMessage, ToolEvent } from './useClaywareCopilot';
-import { standingFailures, toolCardOf, type ToolCardKind } from './copilotToolCards';
+import { standingFailures, workSummary, toolCardOf, type ToolCardKind } from './copilotToolCards';
 import { ToolCallCard } from '@/Function/shared/ToolCallCard';
 import { ThinkingTrace } from '@/Function/shared/ThinkingTrace';
 import { splitAnswer } from './chartSpec';
-import { joinCitedLines, withoutSourceList } from './answerText';
+import { joinCitedLines, leadOf, withoutSourceList } from './answerText';
 import { ChatChoices } from './ChatChoices';
 import { ChatElementList } from './ChatElementList';
+import { ChatSchedule } from './ChatSchedule';
 import { CHART_CARD_CLASS } from './chartColors';
 import { CreatedEntities } from './CreatedEntityCard';
 import { DeletedUndoCard } from './DeletedUndoCard';
@@ -30,7 +31,9 @@ import { ConnectRequestCard } from '@/AIP/connectors/ConnectRequestCard';
 import { CredentialRequestCard } from '@/AIP/connectors/CredentialRequestCard';
 import { missingConnectors } from '@/AIP/harness/installFlow';
 import { useIntegrations } from '@/AIP/connectors/data';
-import { AiFace } from './AiCreator';
+import { AiFace, faceOf } from './AiFace';
+import { useAiDefinitions } from './aiCreatorData';
+import { standingAiById } from './aiCreatorModel';
 
 const ChatChart = dynamic(() => import('./ChatChart'), { ssr: false, loading: () => <div className={`h-52 ${CHART_CARD_CLASS}`} /> });
 
@@ -39,17 +42,17 @@ const ChatChart = dynamic(() => import('./ChatChart'), { ssr: false, loading: ()
  *  Claude's chat: copy, and on the latest exchange retry (an answer) or edit
  *  (a question); the time shows beside them. */
 export function CopilotMessageView({
-  message, streaming, compact = false, onRetry, onEdit, onFork, onDecideApproval, canRememberApproval, spaceId, runId,
+  message, streaming, compact = false, named = true, onRetry, onEdit, onDecideApproval, canRememberApproval, spaceId, runId,
   onContinueConnection, onContinueCredential, onChartColors, onQuestionAnswered, onSavePlanAsElements, onPickChoice,
 }: {
   message: CopilotMessage;
   streaming: boolean;
   /** The pop-up: a step smaller text and tighter bubbles than the Agent screen. */
   compact?: boolean;
+  /** Whether the answer says which Agent wrote it: where the chat's header does not already. */
+  named?: boolean;
   /** Present on the latest answer once it is in. */
   onRetry?: () => void;
-  /** CUX-09: Present on settled assistant messages so the person can fork from this point. */
-  onFork?: () => void;
   /** Records the person's chart colors on this answer (chart ordinal
    *  → the chart's whole next override record). Offered to the charts
    *  only once the message is settled. */
@@ -77,6 +80,8 @@ export function CopilotMessageView({
 }) {
   const { t } = useI18n();
   const quick = useQuickTurn(streaming, !!message.content, (message.toolEvents?.length ?? 0) > 0);
+  const { ais } = useAiDefinitions();
+  const answeredBy = standingAiById(message.ai?.definitionId, ais);
   const [startedFromProposal, setStartedFromProposal] = useState<ChatRunCardItem[]>([]);
   if (message.role === 'user') {
     return (
@@ -109,14 +114,14 @@ export function CopilotMessageView({
   }
   const events = message.toolEvents ?? [];
   const settled = message.done && !streaming;
-  // While Clay works, its words and its calls show in the order they came;
+  // While the Agent works, its words and its calls show in the order they came;
   // the work itself shows only once the turn has run past a few seconds.
   const timeline = streaming ? message.timeline : undefined;
   return (
     <div className="group space-y-2.5">
-      {message.ai && (
+      {message.ai && named && (
         <div className="flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-          <AiFace name={message.ai.name} avatarUrl={message.ai.avatarUrl} avatarColor={message.ai.avatarColor} size={18} />
+          <AiFace {...(answeredBy ? faceOf(answeredBy) : message.ai)} name={message.ai.name} size={18} />
           {message.ai.name}
         </div>
       )}
@@ -200,7 +205,6 @@ export function CopilotMessageView({
         <div className={`flex items-center gap-0.5 transition-opacity ${onRetry ? '' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}>
           <CopyButton text={message.content} />
           {onRetry && <ActionButton label={t('Retry')} onClick={onRetry}><RotateCcw size={12} /></ActionButton>}
-          {onFork && <ActionButton label={t('Fork')} onClick={onFork}><GitBranch size={12} /></ActionButton>}
           {message.at != null && <span className="pl-1 text-[11px] text-muted-foreground/70">{formatAge(new Date(message.at), true)}</span>}
         </div>
       )}
@@ -392,15 +396,26 @@ function Answer({ content, chartColors, settled, writing, compact, onChartColors
     let n = 0;
     return parts.map((p) => (p.kind === 'chart' ? n++ : -1));
   }, [parts]);
+  // The answer opens with what it comes to, in one line, set above the rest.
+  const first = parts[0]?.kind === 'text' ? leadOf(parts[0].text) : null;
+  const prose = (key: string | number, text: string, last: boolean) => (
+    <MarkdownLite key={key} text={text} size={compact ? 'ui' : 'reading'} className={`break-words ${last ? 'writing-caret' : ''}`} />
+  );
   return (
-    <div className="space-y-2">
+    <div className={compact ? 'space-y-2' : 'space-y-3'}>
+      {first && (
+        <MarkdownLite text={first.lead} size={compact ? 'ui' : 'reading'}
+          className={`break-words font-medium leading-[1.5] text-foreground ${compact ? 'text-[15px]' : 'text-[18px]'} ${writing && !first.rest && parts.length === 1 ? 'writing-caret' : ''}`} />
+      )}
       {parts.map((p, i) => p.kind === 'text'
-        ? <MarkdownLite key={i} text={p.text} size={compact ? 'ui' : 'reading'} className={`break-words ${compact ? 'text-[12.5px]' : ''} ${writing && i === parts.length - 1 ? 'writing-caret' : ''}`} />
+        ? (i > 0 || !first ? prose(i, p.text, !!writing && i === parts.length - 1) : first.rest ? prose(i, first.rest, !!writing && parts.length === 1) : null)
         : p.kind === 'chart'
           ? <ChatChart key={i} spec={p.spec} colors={chartColors?.[ordinals[i]]} interactive={settled}
               onColorsChange={onChartColors ? (next) => onChartColors(ordinals[i], next) : undefined} />
           : p.kind === 'elements'
             ? <ChatElementList key={i} items={p.items} />
+            : p.kind === 'schedule'
+              ? <ChatSchedule key={i} spec={p.spec} />
             : p.kind === 'choices'
               ? <ChatChoices key={i} spec={p.spec} onPick={onPickChoice} />
               : <div key={i} className={`h-52 ${CHART_CARD_CLASS} animate-pulse`} />)}
@@ -455,7 +470,7 @@ function useQuickTurn(live: boolean, answered: boolean, called: boolean): { show
 }
 
 /**
- * A turn while Clay works, in the order it happened: what Clay says, then
+ * A turn while the Agent works, in the order it happened: what the Agent says, then
  * the calls it makes, then what it says next. A batch of calls already done
  * folds to its title ("Used 2 tools ›"); the latest batch, while nothing has
  * been said after it, shows its steps and the working time. Words after a
@@ -494,8 +509,12 @@ function ToolSteps({ events, live, answered, progress, stopped, footer }: {
 }) {
   const { t } = useI18n();
   const cards = events.map(toolCardOf);
+  const { read, changed } = workSummary(events);
+  const checked = read.map((r) => t(r.key, { n: r.n })).reduce((a, b) => (a ? t('{a} and {b}', { a, b }) : b), '');
+  const title = [checked && t('Checked {list}', { list: checked }), changed > 0 && t('Made {n} changes', { n: changed })].filter(Boolean).join(' · ');
   return (
     <ThinkingTrace
+      title={title || null}
       working={live && !answered}
       progress={progress}
       failures={live ? undefined : stopped ? 0 : standingFailures(events)}

@@ -17,12 +17,12 @@ const { conversationSystemPrompt } = await import(
 );
 
 describe('B3 deep research', () => {
-  it('gives Clay itself the same method the external guide promises', () => {
+  it('gives the Agent itself the same method the external guide promises', () => {
     const surfaces = [
       GUIDE_PRINCIPLES,
       COPILOT_SYSTEM_PROMPT,
-      systemPrompt({ name: 'Clay', instructions: null }),
-      conversationSystemPrompt('Clay'),
+      systemPrompt({ name: 'Agent', instructions: null }),
+      conversationSystemPrompt('Agent'),
     ];
 
     for (const surface of surfaces) {
@@ -41,8 +41,8 @@ describe('B3 deep research', () => {
   });
 
   it('tells each working surface where the sourced result belongs', () => {
-    expect(systemPrompt({ name: 'Clay', instructions: null })).toContain('save_artifact');
-    expect(systemPrompt({ name: 'Clay', instructions: null })).toContain('unconfirmed');
+    expect(systemPrompt({ name: 'Agent', instructions: null })).toContain('save_artifact');
+    expect(systemPrompt({ name: 'Agent', instructions: null })).toContain('unconfirmed');
     expect(COPILOT_SYSTEM_PROMPT).toContain('startElementRuns');
     expect(COPILOT_SYSTEM_PROMPT).toContain('ファイルの中では重要な事実に出典 URL');
     expect(GUIDE_PRINCIPLES).toContain('調査報告としてファイルに残す');

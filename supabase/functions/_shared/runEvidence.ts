@@ -67,7 +67,7 @@ export const RUN_EVIDENCE_TOOLS: ToolDef[] = [
   },
   {
     name: "getCaseEvidence",
-    description: "テストケース（例: TC-001）に紐づく全 run の証拠材料を返す: 各 run の見出しと verdict、Clay 側コストの合計、verdict の一覧。合否の判定は返さない — 材料だけを返す（コストは Clay 側台帳分のみで、MCP 入口のクライアント側モデル消費は含まない）。",
+    description: "テストケース（例: TC-001）に紐づく全 run の証拠材料を返す: 各 run の見出しと verdict、Agent 側コストの合計、verdict の一覧。合否の判定は返さない — 材料だけを返す（コストは Agent 側台帳分のみで、MCP 入口のクライアント側モデル消費は含まない）。",
     input_schema: {
       type: "object",
       properties: { case_id: { type: "string", description: "テストケース ID（例: TC-001）" } },

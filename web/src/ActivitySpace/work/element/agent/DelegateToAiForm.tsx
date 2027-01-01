@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Loader2 } from '@/ui/icons';
+import { ChevronDown, ClayMark, Loader2 } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { TextComposer } from '@/ui/text-composer';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import type { AgentStartOutcome, Worker } from '@/hooks/useSupabase';
+import { InfoHint } from '@/Function/shared/InfoHint';
 import { Checkbox } from '@/ui/checkbox';
 
 // Handing an Element to the in-app agent (Claude): an optional note and,
@@ -64,14 +65,11 @@ export function DelegateToAiForm({
 
   return (
     <>
-      <div className="mb-2 text-[12px] text-muted-foreground">
-        {t('The agent works with your permissions. External writes wait for your approval.')}
-      </div>
       {/* Busy is explained where the person lands, not discovered from a
           dead button: a run is already going, and here is the way to it. */}
       {busy && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <p className="min-w-0 flex-1 text-[12px] text-muted-foreground">{t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')}</p>
+          <span role="status" title={t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')} aria-label={t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')} className="inline-flex text-muted-foreground"><ClayMark size={16} working /></span>
           {onViewRun && (
             <Button variant="secondary" size="sm" onClick={onViewRun}>{t('View the run')}</Button>
           )}
@@ -114,11 +112,11 @@ export function DelegateToAiForm({
         />
         <span>
           {t('Plan first')}
-          <span className="block">{t('The agent first works through the task without writing anything, and shows the whole plan as one approval. Nothing is written until you approve it.')}</span>
+          <span className="ml-1.5 inline-flex align-middle"><InfoHint>{t('The agent first works through the task without writing anything, and shows the whole plan as one approval. Nothing is written until you approve it.')}</InfoHint></span>
         </span>
       </label>
       {outcome === 'busy' && (
-        <p className="mt-2 text-[12px] text-muted-foreground">{t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')}</p>
+        <div className="mt-2"><span role="status" title={t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')} aria-label={t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')} className="inline-flex text-muted-foreground"><ClayMark size={16} working /></span></div>
       )}
       {outcome === 'failed' && error && <p className="mt-2 text-[12px] text-[var(--status-danger)]">{error}</p>}
     </>

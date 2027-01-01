@@ -1,4 +1,4 @@
-// CUX-21: Live-sync scheduling helpers for Clay's chat run follower.
+// CUX-21: Live-sync scheduling helpers for the Agent's chat run follower.
 // When Supabase Realtime is subscribed to `agent_runs` / `agent_run_steps` for
 // the active run, polling relaxes to a 5s fallback safety net; step reads only
 // need rows from the latest `message` step onward.

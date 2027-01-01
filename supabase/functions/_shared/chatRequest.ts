@@ -297,7 +297,7 @@ export function buildTurnReminderMessage(text: string, useClearAt: boolean): Msg
   return { role: "system", clear_at: "next_user_message", content: trimmed };
 }
 
-/** Pure. Builds the Anthropic beta.messages.stream request for Clay's chat driver. */
+/** Pure. Builds the Anthropic beta.messages.stream request for the Agent's chat driver. */
 export function buildChatRequest(opts: ChatRequestOptions): BuiltChatRequest {
   const call = opts.callState ?? {};
   const disabled = new Set(call.disabled ?? []);

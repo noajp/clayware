@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nextShownLength, STEP_MS } from './steadyPace';
 
-// Clay's answer reaches the screen in pieces, as the engine saves it. Drawn
+// The Agent's answer reaches the screen in pieces, as the engine saves it. Drawn
 // as they land, a whole paragraph would appear at once and then nothing for
 // a while. Instead the screen lets the text out at a steady pace behind what
 // has arrived: never slower than a reading pace, and fast enough to catch up

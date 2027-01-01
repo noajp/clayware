@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { shouldAttachOpenRun } from '@/AIP/ai/useClaywareCopilot';
 
 // The Copilot session's shared pieces: the kept conversation's shapes
-// (copilotSession.ts, pure) and the decision path Clay's chat driver
+// (copilotSession.ts, pure) and the decision path the Agent's chat driver
 // shares with the Element paths (clay/decision.ts, exercised
 // against a fake service-role client).
 const session = await import(new URL('../../supabase/functions/_shared/copilotSession.ts', import.meta.url).pathname);
@@ -10,7 +10,7 @@ const decision = await import(new URL('../../supabase/functions/clay/decision.ts
 const anchorMod = await import(new URL('../../supabase/functions/_shared/copilotAnchor.ts', import.meta.url).pathname);
 const turnMod = await import(new URL('../../supabase/functions/_shared/copilotTurn.ts', import.meta.url).pathname);
 
-describe("copilot turn assembly (Clay's chat driver)", () => {
+describe("copilot turn assembly (the Agent's chat driver)", () => {
   it('builds the prompt with the context hint and no toolset outside a Space', async () => {
     const turn = await turnMod.buildCopilotTurn({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,15 +33,15 @@ describe("copilot turn assembly (Clay's chat driver)", () => {
     expect(turn.kindOf('anything')).toBe('board');
   });
 
-  it('tells Clay that this conversation is the panel entry', () => {
+  it('tells the Agent that this conversation is the panel entry', () => {
     // A test case or spec naming the panel as its entry is this chat:
-    // Clay once called itself unable to act as the panel it was in.
-    expect(turnMod.COPILOT_SYSTEM_PROMPT).toContain('この会話そのものが、Clay の画面（Copilot パネル）です');
+    // The Agent once called itself unable to act as the panel it was in.
+    expect(turnMod.COPILOT_SYSTEM_PROMPT).toContain('この会話そのものが、Agent の画面（Copilot パネル）です');
     expect(turnMod.COPILOT_SYSTEM_PROMPT).toContain('「panel」');
   });
 
   it('names the Copilot as its steps and notifications sign', () => {
-    expect(anchorMod.COPILOT_AGENT_NAME).toBe('Clayware Copilot');
+    expect(anchorMod.COPILOT_AGENT_NAME).toBe('Agent');
   });
 
   it('carries the approval mode it was built under, defaulting to auto', async () => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
-import { Bot, Pin } from '@/ui/icons';
+import { Bot, ClayMark, Pin } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { agentMention, foldAgentRuns, plainFirstLine } from './agent/commentAgent';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
@@ -425,7 +425,7 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
       )}
 
       {askOutcome === 'busy' && (
-        <p className="text-[12px] text-muted-foreground">{t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')}</p>
+        <span role="status" title={t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')} aria-label={t('The agent is already working on this Element. Stop it or wait for it to finish, then ask again.')} className="inline-flex text-muted-foreground"><ClayMark size={16} working /></span>
       )}
       {askOutcome === 'failed' && <p className="text-[12px] text-[var(--status-danger)]">{t('The agent could not start. See the agent panel above.')}</p>}
       {askOutcome === 'handed' && <p className="text-[12px] text-muted-foreground">{t('Handed to Claude Code. Where it stands shows above.')}</p>}

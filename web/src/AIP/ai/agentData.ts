@@ -371,7 +371,7 @@ export async function decideAgentActionById(opts: {
 }
 
 // ── Copilot chat runs ─────────────────────────────────────────────────────
-// A Copilot conversation runs on its session's one open run (Clay's
+// A Copilot conversation runs on its session's one open run (the Agent's
 // chat driver): the panel ensures the run, posts the message to it, and
 // follows it. A chat run rests at 'awaiting_input' between messages, and
 // at 'awaiting_runs' while it waits on the runs it delegated — its own

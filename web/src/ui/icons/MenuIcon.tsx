@@ -25,7 +25,7 @@ const ICONS = {
   try: Play, type: Atom, unassign: UserMinus, unlink: Unlink, unpin: PinOff, unstar: StarOff, up: ArrowUp, update: RefreshCw, upload: Upload,
 } satisfies Record<string, LucideIcon>;
 
-/** 'clay': what hands something to Clay, drawn as Clay is everywhere. */
+/** 'clay': what hands something to the Agent, drawn as the Agent is everywhere. */
 export type MenuIconName = keyof typeof ICONS | 'clay';
 
 export function MenuIcon({ name }: { name: MenuIconName }) {

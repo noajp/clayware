@@ -142,7 +142,7 @@ export function useSustainments() {
   });
 
   // A new app from a request: the very route conversation takes
-  // (createSustainment), so the screen and Clay build the same way.
+  // (createSustainment), so the screen and the Agent build the same way.
   const createApp = useMutation({
     meta: { silent: true },
     mutationFn: async (request: string): Promise<string> => {

@@ -181,7 +181,7 @@ async function boardsInSpace(db: SupabaseClient, spaceId: string, rows: BoardRow
  * One Table or widget-board call as the person. `spaceId`, when the entry
  * works inside a Space (spaceScope.ts), bounds the listing of Tables and
  * boards to that Space and makes a new Table that Space's — a person in two
- * companies' Spaces may see both, but Clay working in one keeps to it. A
+ * companies' Spaces may see both, but the Agent working in one keeps to it. A
  * Table named by its id is read as RLS allows.
  */
 export async function runWidgetTool(db: SupabaseClient, name: string, input: Record<string,unknown>, spaceId: string | null = null): Promise<{ok:true;data:unknown;meta?:{rows?:number;nextOffset:number|null;total:number|null}}> {

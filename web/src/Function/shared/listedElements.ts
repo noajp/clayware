@@ -1,6 +1,6 @@
 import type { ElementStatus } from '@/types/database';
 
-// The Elements an answer of Clay's lists, made editable in the chat: one click
+// The Elements an answer of the Agent's lists, made editable in the chat: one click
 // on the Status mark moves it a step along the flow, and an older answer that
 // names a row only by its title is matched to the one Element it means.
 

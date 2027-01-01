@@ -2,7 +2,7 @@ import type { ToolDef, ToolResult } from "../boardTools.ts";
 
 // How a Sustainment's function is put together so that the screens the
 // vessel draws from it are an application people can use every day. Read by
-// whoever writes a definition (Clay, an FDE's AI) before writing one; the
+// whoever writes a definition (the Agent, an FDE's AI) before writing one; the
 // same decisions for whoever builds the parts are in the clayware-design
 // skill (references/sustainment.md). It says how to compose, never what a
 // company's business is.

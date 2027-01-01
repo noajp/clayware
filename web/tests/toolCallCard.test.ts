@@ -92,4 +92,9 @@ describe('standingFailures', () => {
       { name: 'listObjects' },
     ])).toBe(2);
   });
+
+  it('names a table read, and reads a saved file as made', () => {
+    expect(toolCardOf({ name: 'tableData', input: { action: 'rows' }, result: { ok: true, rows: 48 } } as never)).toMatchObject({ target: 'Table', kind: 'read' });
+    expect(toolCardOf({ name: 'saveGeneratedFile', input: { name: 'plan.pptx' }, result: { ok: true, rows: 1 } } as never)).toMatchObject({ target: 'File', subject: 'plan.pptx', kind: 'create' });
+  });
 });

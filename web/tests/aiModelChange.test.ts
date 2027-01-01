@@ -70,7 +70,7 @@ const ownedTables = (): Record<string, Row[]> => ({
 const presetTables = (): Record<string, Row[]> => ({
   ai_sessions: [{ id: 's1', current_ai_definition_id: null }],
   ai_definitions: [{ id: 'p1', owner_user_id: null, preset_key: 'clay', based_on_preset_key: null, current_revision_id: 'pr1', archived_at: null }],
-  ai_definition_revisions: [revision({ id: 'pr1', definition_id: 'p1', revision: 1, name: 'Clay' })],
+  ai_definition_revisions: [revision({ id: 'pr1', definition_id: 'p1', revision: 1, name: 'Agent' })],
 });
 
 describe('the explicit ask', () => {

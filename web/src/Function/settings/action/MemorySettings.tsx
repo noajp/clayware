@@ -19,13 +19,13 @@ import { PromotionDraftDialog } from '@/AIP/harness/PromotionDrafts';
 import { useDefinitions } from '@/hooks/definitionData';
 import { Select } from '@/ui/select';
 import { Checkbox } from '@/ui/checkbox';
-import { AiFace } from '@/AIP/ai/AiCreator';
+import { AiFace, faceOf } from '@/AIP/ai/AiFace';
 import { useAiDefinitions } from '@/AIP/ai/aiCreatorData';
 import { standingAiById, type AiDefinition } from '@/AIP/ai/aiCreatorModel';
 
 // Memory, where a person controls it (Memory PR4): the auto-capture
 // toggle, the kept memories themselves — read, corrected, pinned,
-// promoted, shared, deleted — and the procedures Clay reaches for
+// promoted, shared, deleted — and the procedures the Agent reaches for
 // most, which is where the promotion path to a standing harness
 // starts (condition 5: "Make it standing" opens the drafting here;
 // the draft itself lives in the Harnesses screen). One view serves
@@ -60,7 +60,7 @@ function AiOwner({ memory, ais }: { memory: Memory; ais: readonly AiDefinition[]
   const owner = standingAiById(memory.ai_definition_id, ais);
   return (
     <span className="flex shrink-0 items-center gap-1 rounded bg-muted/60 py-0.5 pl-0.5 pr-1.5 text-[11px] text-muted-foreground">
-      {owner && <AiFace name={owner.name} avatarUrl={owner.avatarUrl} avatarColor={owner.avatarColor} size={14} />}
+      {owner && <AiFace {...faceOf(owner)} size={14} />}
       {owner ? t('{name} only', { name: owner.name }) : t('This AI only')}
     </span>
   );
@@ -126,7 +126,7 @@ function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapt
     <>
       <ToggleRow
         label={t('Auto-capture')}
-        desc={t('When work finishes, Clay distils what it taught into a memory. Turning this off stops new memories; the ones already kept stay.')}
+        desc={t('When work finishes, the Agent distils what it taught into a memory. Turning this off stops new memories; the ones already kept stay.')}
         caption={!captureEditable ? t('Only the owner can change auto-capture here.') : undefined}
         value={state.autoCapture ?? true}
         disabled={!captureEditable || busy}
@@ -164,7 +164,7 @@ function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapt
       {candidates.length > 0 && layer !== 'episode' && (
         <div className="px-5 py-3.5">
           <p className="text-[12px] font-medium text-foreground">{t('Promotion candidates')}</p>
-          <p className="text-[12px] text-muted-foreground">{t('The procedures Clay reaches for most — where turning know-how into a harness would start.')}</p>
+          <p className="text-[12px] text-muted-foreground">{t('The procedures the Agent reaches for most — where turning know-how into a harness would start.')}</p>
           <ul className="mt-1.5 space-y-1">
             {candidates.map((m) => (
               <li key={m.id} className="flex items-baseline justify-between gap-3 text-[12px]">
@@ -310,7 +310,7 @@ function MemoryView({ state, userId, isSpaceOwner, captureEditable, onToggleCapt
   );
 }
 
-const DESCRIPTION = 'What Clay keeps from finished work, and what it brings back when similar work comes. A memory is a record of what was learned — never an instruction, and always traceable to the work it came from.';
+const DESCRIPTION = 'What the Agent keeps from finished work, and what it brings back when similar work comes. A memory is a record of what was learned — never an instruction, and always traceable to the work it came from.';
 
 export function SpaceMemorySettings({ spaceId, isOwner, userId }: { spaceId: string; isOwner: boolean; userId: string | null }) {
   const { t } = useI18n();
@@ -341,7 +341,7 @@ export function PersonalMemorySettings({ userId }: { userId: string }) {
     return () => { live = false; };
   }, [userId]);
   return (
-    <SettingsIsland title={t('Memory')} description={t('Your own memories: what Clay kept from your work outside a Space, and from your conversations. Only you can read them; sharing one into a Space is always your explicit act, from the opened memory.')}>
+    <SettingsIsland title={t('Memory')} description={t('Your own memories: what the Agent kept from your work outside a Space, and from your conversations. Only you can read them; sharing one into a Space is always your explicit act, from the opened memory.')}>
       <MemoryView
         state={state}
         userId={userId}

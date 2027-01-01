@@ -16,8 +16,8 @@ const PANEL = 'rounded-xl border border-[var(--border-subtle)] bg-[var(--surface
  *  of the onboarding, after these, creates the Space. */
 const INTRO = [
   {
-    title: 'Ask Clay to do the work',
-    body: 'Tell Clay what you need. Clay plans the work and does it: it searches the web, records what it finds and writes documents.',
+    title: 'Ask the Agent to do the work',
+    body: 'Tell the Agent what you need. The Agent plans the work and does it: it searches the web, records what it finds and writes documents.',
     Sample: ClayConversationSample,
   },
   {
@@ -27,12 +27,12 @@ const INTRO = [
   },
   {
     title: 'People judge and approve',
-    body: 'Clay does the research, drafts and totals. What a person has to decide or approve waits in the Inbox.',
+    body: 'The Agent does the research, drafts and totals. What a person has to decide or approve waits in the Inbox.',
     Sample: WaitingSample,
   },
   {
     title: 'Build the apps your company runs on',
-    body: 'Tell Clay about work such as accounting or a CRM, and it builds an app for it. Your team uses it on the same shared data.',
+    body: 'Tell the Agent about work such as accounting or a CRM, and it builds an app for it. Your team uses it on the same shared data.',
     Sample: AppSample,
   },
 ] as const;
@@ -206,7 +206,7 @@ function WaitingSample() {
       { status: 'review' as const, name: t('Approve the kitchen quote') },
       { status: 'todo' as const, name: t('Decide the opening date') },
     ] },
-    { title: t('Done by Clay'), rows: [
+    { title: t('Done by the Agent'), rows: [
       { status: 'done' as const, name: t('Compare kitchen quotes') },
       { status: 'done' as const, name: t('Look up the permits needed') },
     ] },

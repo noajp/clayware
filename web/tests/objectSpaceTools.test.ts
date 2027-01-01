@@ -14,7 +14,7 @@ const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PORTFOLIO = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const OBJECT = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
-const actor = { agent: 'Clay（AI）', userId: 'user-1' };
+const actor = { agent: 'The Agent（AI）', userId: 'user-1' };
 
 type Row = Record<string, unknown>;
 /** A client whose tables answer the row named for them; it records inserts and RPCs. */
@@ -168,5 +168,34 @@ describe('an argument the tool does not offer', () => {
     expect(call('GET', '/objects', `domainId=${OBJECT}`, '').ok).toBe(false);
     expect(call('POST', '/objects', '', JSON.stringify({ spaceId: A, domainId: OBJECT, name: 'x' })).ok).toBe(false);
     expect(call('POST', '/objects', '', JSON.stringify({ spaceId: A, name: 'x' }))).toMatchObject({ ok: true });
+  });
+});
+
+describe('createElement with approvers', () => {
+  const make = (db: unknown, input: Row) => runCatalogTool(db, 'createElement', { objectId: OBJECT, title: '日程変更を承認する', ...input }, actor, { entry: 'external' });
+  /** The fake, with worker_assignable answering yes. */
+  const withPeople = (workers: Row | null) => {
+    const f = fakeDb({ workers });
+    const db = { ...f.db, rpc: (fn: string, args: Row) => { f.rpcs.push({ fn, args }); return Promise.resolve({ data: true, error: null }); } };
+    return { ...f, db };
+  };
+  it('turns the approval step on and names them as reviewers, not assignees', async () => {
+    const { db, inserts } = withPeople({ id: A });
+    expect((await make(db, { approverWorkerIds: [A], assigneeWorkerIds: [B] })).ok).toBe(true);
+    expect(inserts.find((i) => i.table === 'elements')!.row.is_approval).toBe(true);
+    expect(inserts.filter((i) => i.table === 'element_assignees').map((i) => i.row))
+      .toEqual([[{ element_id: 'new', worker_id: B }], { element_id: 'new', worker_id: A, role: 'reviewer' }]);
+  });
+  it('writes nothing when an approver is an AI, or also does the work', async () => {
+    const ai = withPeople(null);
+    expect((await make(ai.db, { approverWorkerIds: [A] })).ok).toBe(false);
+    const same = withPeople({ id: A });
+    expect((await make(same.db, { approverWorkerIds: [A], assigneeWorkerIds: [A] })).ok).toBe(false);
+    expect([...ai.inserts, ...same.inserts]).toEqual([]);
+  });
+  it('leaves an Element without approvers as it was', async () => {
+    const { db, inserts } = withPeople(null);
+    await make(db, {});
+    expect(inserts.find((i) => i.table === 'elements')!.row).not.toHaveProperty('is_approval');
   });
 });

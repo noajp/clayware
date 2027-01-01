@@ -33,7 +33,9 @@ export type DeckItem =
     spId?: string } & Box)
   | ({ kind: 'chart'; chart: ChartData } & Box)
   | ({ kind: 'image'; src: string; crop: { l: number; t: number; r: number; b: number } } & Box)
-  | ({ kind: 'table'; cols: number[]; rows: { h: number; cells: { text: TextBody; fill: string | null; span: number; skip: boolean }[] }[] } & Box);
+  | ({ kind: 'table'; cols: number[]; rows: { h: number; cells: DeckCell[] }[] } & Box);
+/** `edges` are the cell's own rules: top, right, bottom, left. */
+export interface DeckCell { text: TextBody; fill: string | null; span: number; skip: boolean; edges: (Stroke | null)[] }
 export interface Stroke { color: string | null; width: number; dash: boolean; head: boolean; tail: boolean }
 export interface DeckSlide { background: string | null; items: DeckItem[] }
 export interface Deck { width: number; height: number; slides: DeckSlide[] }
@@ -333,13 +335,26 @@ async function itemsOf(tree: Element, ctx: ReadCtx): Promise<DeckItem[]> {
         cols: kids(kid(tbl, 'a:tblGrid'), 'a:gridCol').map((c) => px(c.getAttribute('w'))),
         rows: kids(tbl, 'a:tr').map((tr) => ({
           h: px(tr.getAttribute('h')),
-          cells: kids(tr, 'a:tc').map((tc) => ({
-            text: textOf(kid(tc, 'a:txBody'), theme, ctx.inherit?.defaultText ? [ctx.inherit.defaultText] : [], [])
-              ?? { paras: [], anchor: 'top' as const, inset: [3.6, 7.2, 3.6, 7.2] as [number, number, number, number], vertical: false, wrap: true },
-            fill: fillOf(kid(tc, 'a:tcPr'), theme) ?? null,
-            span: Number(tc.getAttribute('gridSpan') ?? 1),
-            skip: tc.getAttribute('hMerge') === '1' || tc.getAttribute('vMerge') === '1',
-          })),
+          cells: kids(tr, 'a:tc').map((tc) => {
+            // A cell's anchor, margins and rules are its own (tcPr), not its
+            // text body's.
+            const tcPr = kid(tc, 'a:tcPr');
+            const text = textOf(kid(tc, 'a:txBody'), theme, ctx.inherit?.defaultText ? [ctx.inherit.defaultText] : [], [])
+              ?? { paras: [], anchor: 'top' as const, inset: [3.6, 7.2, 3.6, 7.2] as [number, number, number, number], vertical: false, wrap: true };
+            const at = tcPr?.getAttribute('anchor');
+            const inset = ['marT', 'marR', 'marB', 'marL'].map((m, i) => { const v = tcPr?.getAttribute(m); return v ? px(v) : text.inset[i]; }) as TextBody['inset'];
+            return {
+              text: { ...text, inset, anchor: at === 'ctr' ? 'middle' as const : at === 'b' ? 'bottom' as const : 'top' as const },
+              fill: fillOf(tcPr, theme) ?? null,
+              span: Number(tc.getAttribute('gridSpan') ?? 1),
+              skip: tc.getAttribute('hMerge') === '1' || tc.getAttribute('vMerge') === '1',
+              edges: ['a:lnT', 'a:lnR', 'a:lnB', 'a:lnL'].map((n) => {
+                const ln = kid(tcPr, n);
+                const color = ln && !kid(ln, 'a:noFill') ? colorOf(kid(ln, 'a:solidFill'), theme) : null;
+                return color ? { color, width: Math.max(0.75, px(ln!.getAttribute('w') ?? '9525')), dash: false, head: false, tail: false } : null;
+              }),
+            };
+          }),
         })),
       });
     }

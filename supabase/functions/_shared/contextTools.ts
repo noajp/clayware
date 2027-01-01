@@ -13,7 +13,7 @@ import { inSpace, spaceSelect } from "./spaceScope.ts";
 // the Note listings keep to it (spaceScope.ts). A Space's Notes are the
 // notebooks placed in its Artifacts folders, with their sections and pages,
 // and the Notes linked to its Objects. A notebook placed nowhere is its
-// creator's own, so Clay working in a Space does not find it — it reads it
+// creator's own, so the Agent working in a Space does not find it — it reads it
 // when the person hands it over by id.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

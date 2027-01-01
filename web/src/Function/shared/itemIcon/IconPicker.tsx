@@ -8,6 +8,7 @@ import { Search, Upload } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { generateIconDrafts } from '@/hooks/iconGeneration';
 import { readSvgIcon, MAX_SVG_SOURCE } from './svgIcon';
+import { formatError } from '@/Function/shared/formatError';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { CLAYWARE_GLYPHS, ItemIcon } from './ItemIcon';
 import {
@@ -17,7 +18,7 @@ import {
 
 export interface ItemLook { icon: string | null; color: string | null }
 
-type Tab = 'icons' | 'emoji' | 'custom';
+type Tab = 'icons' | 'emoji' | 'custom' | 'character';
 
 interface EmojiRow { unicode: string; label: string; tags?: string[]; group?: number; order?: number }
 
@@ -43,68 +44,109 @@ const PAGE = 400;
 /** The custom-colour swatch before a colour is chosen: every swatch colour in a ring. */
 const RAINBOW = `conic-gradient(${[...ITEM_COLORS.slice(2), ITEM_COLORS[2]].map((c) => c.hex).join(', ')})`;
 
+/** How a picker is laid out for what it picks for. */
+interface PickerStyle {
+  /** The tab it opens on and shows first, until an icon of another kind is set. */
+  first?: Tab;
+  /** Larger cells, for a picker with room of its own. */
+  roomy?: boolean;
+  /** Standard icons shown before the rest, by name. */
+  suggested?: readonly string[];
+  /** Takes a picture as well as a drawing. */
+  onPicture?: (file: File) => Promise<void>;
+  /** A tab of whole characters, before the others. */
+  characters?: readonly { icon: string; draw: (color: string | null, size: number) => ReactNode }[];
+}
+
 /**
- * Picks an icon and a colour for a Portfolio, Object, Element or status:
- * Clayware's own drawings and the standard set (tinted by the colour above
- * them), an emoji, or a drawing of one's own — an SVG file, or one Clay
- * draws from words. Nothing is saved here — `onChange` gets the new look.
+ * Picks an icon and a colour for a Portfolio, Object, Element, status or
+ * Agent: Clayware's own drawings and the standard set (tinted by the colour
+ * above them), an emoji, or a drawing of one's own — an SVG file, or one the
+ * Agent draws from words. Nothing is saved here — `onChange` gets the new look.
  */
-export function IconPicker({ value, onChange, children, defaultIcon, align = 'start' }: {
+export function IconPicker({ value, onChange, children, defaultIcon, align = 'start', inDialog = false, ...style }: PickerStyle & {
   value: ItemLook;
   onChange: (next: ItemLook) => void;
   children: ReactNode;
   /** The concept's own icon, shown on the "default" choice. */
   defaultIcon: ReactNode;
   align?: 'start' | 'center' | 'end';
+  /** Opened from a dialog, which holds the wheel to itself unless this takes it. */
+  inDialog?: boolean;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>(() => {
-    const kind = parseItemIcon(value.icon)?.kind;
-    return kind === 'emoji' ? 'emoji' : kind === 'svg' ? 'custom' : 'icons';
-  });
-  const [query, setQuery] = useState('');
-  const searchRef = useRef<HTMLInputElement | null>(null);
-
-  const pick = (next: Partial<ItemLook>) => onChange({ ...value, ...next });
-
   return (
-    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) setQuery(''); }}>
+    <Popover modal={inDialog} open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent align={align} aria-label={t('Change icon')} className="w-[372px] p-0" onOpenAutoFocus={(e) => { e.preventDefault(); searchRef.current?.focus(); }}>
-        <div className="flex items-center gap-4 border-b border-border px-3 pt-2" role="tablist">
-          {(['icons', 'emoji', 'custom'] as const).map((key) => (
-            <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setQuery(''); }}
-              className={`-mb-px border-b-2 px-0.5 pb-2 text-[13px] transition-colors ${tab === key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
-              {key === 'icons' ? t('Icons') : key === 'emoji' ? t('Emojis') : t('Custom')}
-            </button>
-          ))}
-          <button type="button" onClick={() => { onChange({ icon: null, color: null }); setOpen(false); }}
-            className="ml-auto pb-2 text-[12px] text-muted-foreground hover:text-foreground">
-            {t('Reset')}
-          </button>
-        </div>
-
-        {tab !== 'emoji' && <ColorRow value={value.color} onPick={(color) => pick({ color })} defaultIcon={defaultIcon} />}
-
-        {tab !== 'custom' && (
-          <label className="flex items-center gap-2 border-b border-border px-3 py-2">
-            <Search size={14} className="text-muted-foreground" />
-            <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)}
-              placeholder={tab === 'icons' ? t('Search icons…') : t('Search emoji…')}
-              className="w-full bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground" />
-          </label>
-        )}
-
-        <div className="h-[300px] overflow-y-auto px-2 pb-2">
-          {tab === 'icons'
-            ? <IconGrid query={query} value={value} onPick={(icon) => { pick({ icon }); setOpen(false); }} />
-            : tab === 'emoji'
-              ? <EmojiGrid query={query} onPick={(icon) => { rememberEmoji(icon); pick({ icon }); setOpen(false); }} />
-              : <CustomIcon value={value} onPick={(icon) => { pick({ icon }); setOpen(false); }} />}
-        </div>
+      <PopoverContent align={align} aria-label={t('Change icon')} className="w-[372px] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <IconPanel {...style} value={value} onChange={onChange} defaultIcon={defaultIcon} onPicked={() => setOpen(false)} bodyClassName="h-[300px]" autoFocus />
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** The picker itself: its tabs, colours and choices. In a popover above, or
+ *  standing open inside a sheet of its own (AiLookDialog). */
+export function IconPanel({ value, onChange, defaultIcon, onPicked, bodyClassName = '', tabsClassName = '', autoFocus = false, first = 'icons', roomy = false, suggested, onPicture, characters }: PickerStyle & {
+  value: ItemLook;
+  onChange: (next: ItemLook) => void;
+  defaultIcon: ReactNode;
+  onPicked?: () => void;
+  bodyClassName?: string;
+  tabsClassName?: string;
+  autoFocus?: boolean;
+}) {
+  const { t } = useI18n();
+  const [tab, setTab] = useState<Tab>(() => {
+    if (characters && (!value.icon || characters.some((c) => c.icon === value.icon))) return 'character';
+    const kind = parseItemIcon(value.icon)?.kind;
+    return !kind ? first : kind === 'emoji' ? 'emoji' : kind === 'svg' ? 'custom' : 'icons';
+  });
+  const [query, setQuery] = useState('');
+  const tabs: Tab[] = [...new Set<Tab>([...(characters ? ['character' as const] : []), first, ...(['icons', 'emoji', 'custom'] as const)])];
+  const pick = (next: Partial<ItemLook>) => onChange({ ...value, ...next });
+  const choose = (icon: string) => { pick({ icon }); onPicked?.(); };
+
+  return (
+    <>
+      <div className={`flex shrink-0 items-center gap-3 whitespace-nowrap border-b border-border px-3 pt-2 ${tabsClassName}`} role="tablist">
+        {tabs.map((key) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setQuery(''); }}
+            className={`-mb-px border-b-2 px-0.5 pb-2 text-[13px] transition-colors ${tab === key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+            {key === 'icons' ? t('Icons') : key === 'emoji' ? t('Emojis') : key === 'character' ? t('Character') : t('Custom')}
+          </button>
+        ))}
+        <button type="button" onClick={() => { onChange({ icon: null, color: null }); onPicked?.(); }}
+          className="ml-auto pb-2 text-[12px] text-muted-foreground hover:text-foreground">
+          {t('Reset')}
+        </button>
+      </div>
+
+      {(roomy || tab !== 'emoji') && <ColorRow value={value.color} onPick={(color) => pick({ color })} defaultIcon={defaultIcon} />}
+
+      {(tab === 'icons' || tab === 'emoji') && (
+        <label className="flex items-center gap-2 border-b border-border px-3 py-2">
+          <Search size={14} className="text-muted-foreground" />
+          <input autoFocus={autoFocus} value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder={tab === 'icons' ? t('Search icons…') : t('Search emoji…')}
+            className="w-full bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground" />
+        </label>
+      )}
+
+      <div className={`overflow-y-auto px-2 pb-2 ${bodyClassName}`}>
+        {tab === 'character' ? <CharacterGrid characters={characters ?? []} value={value} onPick={choose} /> : tab === 'icons'
+          ? <IconGrid query={query} value={value} onPick={choose} roomy={roomy} suggested={suggested} />
+          : tab === 'emoji'
+            ? <EmojiGrid query={query} roomy={roomy} onPick={(icon) => { rememberEmoji(icon); choose(icon); }} />
+            : (
+              <>
+                <CustomIcon value={value} onPick={choose} onPicture={onPicture} />
+                {!!suggested?.length && <IconGrid query="" value={value} onPick={choose} roomy={roomy} suggested={suggested} only />}
+              </>
+            )}
+      </div>
+    </>
   );
 }
 
@@ -132,7 +174,28 @@ function ColorRow({ value, onPick, defaultIcon }: { value: string | null; onPick
   );
 }
 
-function IconGrid({ query, value, onPick }: { query: string; value: ItemLook; onPick: (icon: string) => void }) {
+function CharacterGrid({ characters, value, onPick }: {
+  characters: NonNullable<PickerStyle['characters']>; value: ItemLook; onPick: (icon: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="grid grid-cols-4 gap-1.5 pt-2.5">
+      {characters.map((c, i) => (
+        <button key={c.icon} type="button" aria-label={`${t('Character')} ${i + 1}`} aria-pressed={value.icon === c.icon} onClick={() => onPick(c.icon)}
+          className={`flex h-[84px] items-center justify-center rounded-xl outline-none transition-colors hover:bg-[var(--surface-strong)] focus-visible:bg-[var(--surface-strong)] ${value.icon === c.icon ? 'bg-foreground/10' : ''}`}>
+          {c.draw(itemColor(value.color), 56)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function IconGrid({ query, value, onPick, roomy, suggested, only = false }: {
+  query: string; value: ItemLook; onPick: (icon: string) => void; roomy: boolean; suggested?: readonly string[];
+  /** The suggested ones alone. */
+  only?: boolean;
+}) {
+  const size = roomy ? 20 : 16;
   const { t } = useI18n();
   const tone = itemColor(value.color);
   const clayware = useMemo(() => CLAYWARE_GLYPHS.filter(([name]) => matchesSearch(query, name)), [query]);
@@ -155,7 +218,7 @@ function IconGrid({ query, value, onPick }: { query: string; value: ItemLook; on
 
   const cell = (key: string, icon: string, title: string, glyph: ReactNode) => (
     <button key={key} type="button" title={title} aria-label={title} onClick={() => onPick(icon)}
-      className={`flex size-8 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground ${value.icon === icon ? 'bg-[var(--surface-strong)] text-foreground' : ''}`}
+      className={`flex ${roomy ? 'size-10 rounded-lg' : 'size-8 rounded-[6px]'} items-center justify-center text-muted-foreground hover:bg-[var(--surface-strong)] hover:text-foreground ${value.icon === icon ? 'bg-[var(--surface-strong)] text-foreground' : ''}`}
       style={tone ? { color: tone } : undefined}>
       {glyph}
     </button>
@@ -163,22 +226,28 @@ function IconGrid({ query, value, onPick }: { query: string; value: ItemLook; on
 
   return (
     <>
-      {clayware.length > 0 && <Section title="Clayware">
-        {clayware.map(([name, Glyph]) => cell(`g-${name}`, glyphIcon(name), name, <Glyph size={16} />))}
-      </Section>}
-      {standard.length > 0 && <Section title={t('Standard')}>
-        {icons && standard.slice(0, shown).map((name) => {
+      {icons && !query.trim() && !!suggested?.length && <Section roomy={roomy} title={t('Suggested')}>
+        {suggested.flatMap((name) => {
           const Icon = icons[standardIconKey(name)];
-          return cell(`l-${name}`, lucideIcon(name), name, <Icon size={16} strokeWidth={STANDARD_ICON_STROKE} />);
+          return Icon ? [cell(`s-${name}`, lucideIcon(name), name, <Icon size={size} strokeWidth={STANDARD_ICON_STROKE} />)] : [];
         })}
       </Section>}
-      {shown < standard.length && <div ref={sentinel} className="h-6" />}
+      {!only && clayware.length > 0 && <Section roomy={roomy} title="Clayware">
+        {clayware.map(([name, Glyph]) => cell(`g-${name}`, glyphIcon(name), name, <Glyph size={size} />))}
+      </Section>}
+      {!only && standard.length > 0 && <Section roomy={roomy} title={t('Standard')}>
+        {icons && standard.slice(0, shown).map((name) => {
+          const Icon = icons[standardIconKey(name)];
+          return cell(`l-${name}`, lucideIcon(name), name, <Icon size={size} strokeWidth={STANDARD_ICON_STROKE} />);
+        })}
+      </Section>}
+      {!only && shown < standard.length && <div ref={sentinel} className="h-6" />}
       {clayware.length === 0 && standard.length === 0 && <Empty>{t('No icons match.')}</Empty>}
     </>
   );
 }
 
-function EmojiGrid({ query, onPick }: { query: string; onPick: (emoji: string) => void }) {
+function EmojiGrid({ query, onPick, roomy }: { query: string; roomy: boolean; onPick: (emoji: string) => void }) {
   const { t } = useI18n();
   const [rows, setRows] = useState<EmojiRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -191,19 +260,19 @@ function EmojiGrid({ query, onPick }: { query: string; onPick: (emoji: string) =
 
   const cell = (emoji: string, label: string, key: string) => (
     <button key={key} type="button" title={label} aria-label={label} onClick={() => onPick(emoji)}
-      className="flex size-8 items-center justify-center rounded-md text-[20px] leading-none hover:bg-[var(--surface-strong)]">
+      className={`flex ${roomy ? 'size-10 text-[24px]' : 'size-8 text-[20px]'} items-center justify-center rounded-md leading-none hover:bg-[var(--surface-strong)]`}>
       {emoji}
     </button>
   );
 
   if (query.trim()) {
-    return matches.length ? <Section title={t('Results')}>{matches.map((e) => cell(e.unicode, e.label, e.unicode))}</Section> : <Empty>{t('No emoji match.')}</Empty>;
+    return matches.length ? <Section roomy={roomy} title={t('Results')}>{matches.map((e) => cell(e.unicode, e.label, e.unicode))}</Section> : <Empty>{t('No emoji match.')}</Empty>;
   }
   return (
     <>
-      {recent.length > 0 && <Section title={t('Frequently used')}>{recent.map((e) => cell(e, e, `r-${e}`))}</Section>}
+      {recent.length > 0 && <Section roomy={roomy} title={t('Frequently used')}>{recent.map((e) => cell(e, e, `r-${e}`))}</Section>}
       {EMOJI_GROUPS.map(([group, label]) => (
-        <Section key={group} title={t(label)}>
+        <Section key={group} roomy={roomy} title={t(label)}>
           {rows.filter((e) => e.group === group).map((e) => cell(e.unicode, e.label, e.unicode))}
         </Section>
       ))}
@@ -218,8 +287,8 @@ function svgProblem(reason: 'empty' | 'invalid' | 'too-large', t: (k: string) =>
   return t('Nothing in this file can be kept as an icon: only shapes are kept.');
 }
 
-/** A drawing of one's own: an SVG file, or drafts Clay draws from words. */
-function CustomIcon({ value, onPick }: { value: ItemLook; onPick: (icon: string) => void }) {
+/** A drawing of one's own: an SVG file, or drafts the Agent draws from words. */
+function CustomIcon({ value, onPick, onPicture }: { value: ItemLook; onPick: (icon: string) => void; onPicture?: (file: File) => Promise<void> }) {
   const { t } = useI18n();
   const tone = itemColor(value.color);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -240,6 +309,10 @@ function CustomIcon({ value, onPick }: { value: ItemLook; onPick: (icon: string)
   const upload = async (file: File | undefined) => {
     setProblem(null);
     if (!file) return;
+    if (onPicture && file.type !== 'image/svg+xml') {
+      try { await onPicture(file); } catch (e) { setProblem(formatError(e)); }
+      return;
+    }
     if (file.size > MAX_SVG_SOURCE) { setProblem(t('This drawing is too detailed for an icon.')); return; }
     const check = readSvgIcon(await file.text());
     if (!check.ok) { setProblem(svgProblem(check.reason, t)); return; }
@@ -280,7 +353,7 @@ function CustomIcon({ value, onPick }: { value: ItemLook; onPick: (icon: string)
   return (
     <div className="space-y-4 pt-3">
       <section className="px-1">
-        <h3 className="pb-1.5 text-[12px] font-medium text-muted-foreground">{t('Ask Clay')}</h3>
+        <h3 className="pb-1.5 text-[12px] font-medium text-muted-foreground">{t('Ask the Agent')}</h3>
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void draw(); }}>
           <input value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={300}
             placeholder={t('e.g. a stamp of approval')} aria-label={t('Describe the icon')}
@@ -295,17 +368,17 @@ function CustomIcon({ value, onPick }: { value: ItemLook; onPick: (icon: string)
           </p>
         )}
         {drafts.length > 0 && (
-          <div className="grid grid-cols-4 gap-1 pt-2" aria-label={t('Drafts from Clay')}>{drafts.map((d, i) => cell(d.icon, d.name, `d-${i}`))}</div>
+          <div className="grid grid-cols-4 gap-1 pt-2" aria-label={t('Drafts from the Agent')}>{drafts.map((d, i) => cell(d.icon, d.name, `d-${i}`))}</div>
         )}
       </section>
       <section className="px-1">
-        <h3 className="pb-1.5 text-[12px] font-medium text-muted-foreground">{t('Upload SVG')}</h3>
-        <input ref={fileRef} type="file" accept=".svg,image/svg+xml" className="hidden"
+        <h3 className="pb-1.5 text-[12px] font-medium text-muted-foreground">{onPicture ? t('Picture or SVG') : t('Upload SVG')}</h3>
+        <input ref={fileRef} type="file" accept={`.svg,image/svg+xml${onPicture ? ',image/png,image/jpeg,image/webp,image/gif' : ''}`} className="hidden"
           onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
         <Button type="button" size="sm" variant="secondary" onClick={() => fileRef.current?.click()}>
           <Upload size={14} />{t('Choose a file')}
         </Button>
-        <p className="pt-1.5 text-[12px] text-muted-foreground">{t('Only the shapes are kept. The icon takes the colour chosen above.')}</p>
+        {!onPicture && <p className="pt-1.5 text-[12px] text-muted-foreground">{t('Only the shapes are kept. The icon takes the colour chosen above.')}</p>}
       </section>
       {problem && <p role="alert" className="px-1 text-[12px] text-[var(--status-danger-text)]">{problem}</p>}
       {current && (
@@ -318,11 +391,11 @@ function CustomIcon({ value, onPick }: { value: ItemLook; onPick: (icon: string)
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, roomy = false, children }: { title: string; roomy?: boolean; children: ReactNode }) {
   return (
     <section className="pt-2.5">
       <h3 className="px-1 pb-1.5 text-[12px] font-medium text-muted-foreground">{title}</h3>
-      <div className="grid grid-cols-10 gap-0.5">{children}</div>
+      <div className={`grid ${roomy ? 'grid-cols-[repeat(auto-fill,minmax(40px,1fr))] justify-items-center gap-1' : 'grid-cols-10 gap-0.5'}`}>{children}</div>
     </section>
   );
 }

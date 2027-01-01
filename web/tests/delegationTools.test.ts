@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-// Clay handing work to Element runs (supabase/functions/_shared/delegationTools.ts)
+// The Agent handing work to Element runs (supabase/functions/_shared/delegationTools.ts)
 // and reading the report back (runEvidence.ts runReportOf). In production the
 // engine ran one Element in total while AI-assigned Elements waited for a person
-// to press Start; these tests pin that Clay starts a run the way a person's
+// to press Start; these tests pin that the Agent starts a run the way a person's
 // click does, never a second one beside an open run, and closes a run the
 // engine did not take.
 

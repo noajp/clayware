@@ -1,7 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import {
   Blocks, Brain, Calendar, CodeXml, FileText, Globe, ListChecks, Pencil, Plug, Plus, TriangleAlert, Users,
 } from '@/ui/icons';
@@ -20,22 +19,22 @@ import { IntegrationIcon } from '@/AIP/connectors/IntegrationDetailDialog';
 import type { Integration } from '@/types/database';
 import { CHAT_EFFORT_OPTIONS } from './claySettings';
 import {
-  AI_CAPABILITIES, AI_MEMORY_SCOPES, chatAiId, effectiveCapabilities, modelCapabilityState,
+  AI_CAPABILITIES, AI_MEMORY_SCOPES, effectiveCapabilities, modelCapabilityState,
   type AiCapabilityId, type AiDefinition, type AiModelId, type AvailableAiModel,
   type CapabilityLevel,
 } from './aiCreatorModel';
 import {
-  setSessionAi, uploadAiAvatar, useAiDefinitions, useAvailableAiModels, useSaveAi,
-  useSessionAiId, type AiDraft,
+  draftOf, useAiDefinitions, useAvailableAiModels, useSaveAi,
+  type AiDraft,
 } from './aiCreatorData';
-import { useCopilotConversation } from './CopilotProvider';
+import { randomCharacter } from './character';
+import { AiFace, faceOf } from './AiFace';
+import { AiLookFields } from './AiLook';
 
-// The AIs, standing on the Chat screen itself: square tiles in a row,
-// each one a name badge on a strap — the face large, the name, the
-// role, and the marks of what this one can really do here. A tap
-// switches the conversation to that AI. Settings holds the same
-// tiles larger, to edit and to add; the editor is one sheet either
-// way (docs/research/2026-12-action-ai-creator.md).
+// Settings holds the AIs as square tiles: the face large, the name, the
+// role, and the marks of what this one can really do here. The editor is
+// one sheet, opened from there, from the chat list's "+" and from a chat's
+// own menu (docs/research/2026-12-action-ai-creator.md).
 //
 // A mark is never decoration. A capability shows only when the
 // definition asked for it and this place and this configured model
@@ -87,23 +86,6 @@ function connectedServices(integrations: Integration[]): Integration[] {
     (i.kind === 'mcp' || i.kind === 'http')
     && integrationStatus(i) === 'connected'
     && (i.manifest != null || i.preset === 'google-drive'));
-}
-
-/** An AI's face: the picture its person uploaded, or its colour and
- *  the first letter of its name. Nothing is generated. */
-export function AiFace({ name, avatarUrl, avatarColor, size }: {
-  name: string; avatarUrl?: string | null; avatarColor?: string | null; size: number;
-}) {
-  const style = { width: size, height: size, ...(avatarColor ? { backgroundColor: avatarColor } : {}) };
-  return (
-    <span aria-hidden="true" style={style}
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--surface-strong)] font-semibold text-white">
-      {avatarUrl
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={avatarUrl} alt="" className="size-full object-cover" />
-        : <span style={{ fontSize: Math.round(size * 0.44) }}>{name.trim().charAt(0) || '?'}</span>}
-    </span>
-  );
 }
 
 /** The marks under a name: the capabilities that are really in
@@ -173,7 +155,7 @@ function AiTile({ ai, spaceId, services, selected, large = false, modelList }: {
         </span>
         <span className="h-[5px] w-4 rounded-full border border-[var(--border-default)] bg-[var(--surface-raised)]" />
       </span>
-      <AiFace name={ai.name} avatarUrl={ai.avatarUrl} avatarColor={ai.avatarColor} size={large ? 56 : 38} />
+      <AiFace {...faceOf(ai)} size={large ? 56 : 38} />
       <span className={`w-full truncate font-medium leading-tight text-foreground ${large ? 'text-[14px]' : 'text-[12px]'}`}>{ai.name}</span>
       <span className={`w-full truncate leading-tight text-muted-foreground ${large ? 'text-[12px]' : 'text-[10px]'}`} title={ai.role}>{ai.role}</span>
       <AiMarks ai={ai} spaceId={spaceId} services={services} cap={large ? 9 : 6} modelList={modelList} />
@@ -181,104 +163,17 @@ function AiTile({ ai, spaceId, services, selected, large = false, modelList }: {
   );
 }
 
-/**
- * The row of AIs on the Chat screen — the six presets from the start,
- * the person's own after them, a tap to switch. Switching retires
- * the conversation's open run first (a run pins its model, its
- * frozen prefix and its permissions), so the next send is the new
- * AI's whole; a turn in flight or waiting on a person is never cut.
- */
-export function AiTileRow({ onPicked }: { onPicked?: () => void }) {
-  const { t } = useI18n();
+/** The editor on its own, for a screen that only opens it: what the
+ *  services and the models here are, it reads itself. */
+export function AiEditorDialog({ editing, start, onClose, onSaved }: {
+  editing: AiDefinition | null;
+  /** What was already changed in the small sheet before this one opened. */
+  start?: AiDraft; onClose: () => void; onSaved: (id: string) => void;
+}) {
   const spaceId = useActiveSpaceId();
-  const { ais } = useAiDefinitions();
   const modelList = useAvailableAiModels();
   const { data: integrations } = useIntegrations(spaceId);
-  const {
-    library, sessionId, draftAiId, setDraftAiId, streaming, stopping, pendingApproval, retireActiveRun,
-  } = useCopilotConversation();
-  const sessionAiId = useSessionAiId(sessionId);
-  const qc = useQueryClient();
-  const [picked, setPicked] = useState<{ sessionId: string | null; id: string } | null>(null);
-  const [note, setNote] = useState<string | null>(null);
-  const [editor, setEditor] = useState<{ editing: AiDefinition | null } | null>(null);
-  if (!ais.length) return null;
-  const services = connectedServices(integrations);
-  const currentId = (picked && picked.sessionId === sessionId ? picked.id : null)
-    ?? chatAiId({
-      sessionId,
-      listedAiId: library.sessions.find((s) => s.id === sessionId)?.current_ai_definition_id,
-      storedAiId: sessionAiId,
-      draftAiId,
-    }, ais)
-    ?? ais[0].id;
-  const current = ais.find((a) => a.id === currentId) ?? ais[0];
-  const busy = streaming || stopping || !!pendingApproval;
-
-  const pick = async (id: string) => {
-    if (busy || id === currentId) return;
-    setNote(null);
-    try {
-      if (sessionId) {
-        if (!await retireActiveRun()) {
-          setNote(t('This turn is still running or waiting. Switch AI when it ends.'));
-          return;
-        }
-        await setSessionAi(sessionId, id);
-        // The list too, or the sidebar keeps filing this conversation
-        // under whoever held it before the switch.
-        library.noteSessionAi(sessionId, id);
-        void qc.invalidateQueries({ queryKey: ['ai-session-current', sessionId] });
-      } else {
-        setDraftAiId(id);
-      }
-      setPicked({ sessionId, id });
-      onPicked?.();
-    } catch (e) {
-      setNote(formatError(e));
-    }
-  };
-
-  return (
-    <div className="flex-none px-8 pt-2">
-      <div className="mx-auto flex w-fit max-w-full items-start gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label={t('Who you are talking to')}>
-        {ais.map((ai) => (
-          <button key={ai.id} type="button" role="radio" aria-checked={ai.id === current.id}
-            disabled={busy} onClick={() => { void pick(ai.id); }}
-            title={ai.role ? `${ai.name} — ${ai.role}` : ai.name}
-            className="w-[98px] shrink-0 rounded-[14px] outline-none transition-opacity disabled:opacity-60">
-            <AiTile ai={ai} spaceId={spaceId} services={services} selected={ai.id === current.id} modelList={modelList} />
-          </button>
-        ))}
-        <div className="flex shrink-0 flex-col gap-1.5 pt-1">
-          <Button type="button" variant="ghost" size="icon-sm" disabled={busy}
-            title={t('Make an AI')} aria-label={t('Make an AI')} className="text-muted-foreground"
-            onClick={() => setEditor({ editing: null })}>
-            <Plus size={15} />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" disabled={busy}
-            title={t('Edit this AI')}
-            aria-label={t('Edit this AI')}
-            className="text-muted-foreground"
-            onClick={() => setEditor({ editing: current })}>
-            <Pencil size={14} />
-          </Button>
-        </div>
-      </div>
-      {note && <p role="alert" className="pb-1 text-center text-[12px] text-[var(--status-danger)]">{note}</p>}
-      {editor && (
-        <AiEditor
-          key={editor.editing?.id ?? 'new'}
-          editing={editor.editing}
-          spaceId={spaceId}
-          services={services}
-          modelList={modelList}
-          onClose={() => setEditor(null)}
-          onSaved={(id) => { setEditor(null); void pick(id); }}
-        />
-      )}
-    </div>
-  );
+  return <AiEditor editing={editing} start={start} spaceId={spaceId} services={connectedServices(integrations)} modelList={modelList} onClose={onClose} onSaved={onSaved} />;
 }
 
 /** Settings › AIs: the same badges, larger — add one, edit your own,
@@ -309,7 +204,7 @@ export function AiSettings() {
         <button type="button" onClick={() => setEditor({ editing: null })}
           className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-[var(--border-default)] text-muted-foreground transition-colors hover:bg-[var(--surface-muted)] hover:text-foreground">
           <Plus size={20} />
-          <span className="text-[13px] font-medium">{t('Make an AI')}</span>
+          <span className="text-[13px] font-medium">{t('New Agent')}</span>
         </button>
       </div>
       {editor && (
@@ -338,6 +233,13 @@ const BLANK: AiDraft = {
   caution: 'standard',
   avatarUrl: null,
   avatarColor: LABEL_PALETTE[6].hex,
+  avatarIcon: null,
+};
+
+/** A new Agent starts with a character of its own. */
+export const newDraft = (): AiDraft => {
+  const { icon, color } = randomCharacter();
+  return { ...BLANK, avatarIcon: icon, avatarColor: color };
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -379,8 +281,9 @@ function Choices<T extends string>({ value, options, onChange, label }: {
  * evidence, approval, secret isolation and the mechanical log are
  * not the character's to switch off. Caution only ever adds.
  */
-function AiEditor({ editing, spaceId, services, modelList, onClose, onSaved }: {
+function AiEditor({ editing, start, spaceId, services, modelList, onClose, onSaved }: {
   editing: AiDefinition | null;
+  start?: AiDraft;
   spaceId: string | null;
   services: Integration[];
   modelList: ModelList;
@@ -389,16 +292,8 @@ function AiEditor({ editing, spaceId, services, modelList, onClose, onSaved }: {
 }) {
   const { t } = useI18n();
   const save = useSaveAi();
-  const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<AiDraft>(() => editing
-    ? {
-      name: editing.name, role: editing.role, behavior: editing.behavior,
-      model: editing.model, effort: editing.effort, capabilities: { ...editing.capabilities },
-      memoryScope: editing.memoryScope,
-      caution: editing.caution, avatarUrl: editing.avatarUrl, avatarColor: editing.avatarColor,
-    }
-    : BLANK);
+  const [draft, setDraft] = useState<AiDraft>(() => start ?? (editing ? draftOf(editing) : newDraft()));
   const set = (patch: Partial<AiDraft>) => setDraft((d) => ({ ...d, ...patch }));
   // A new AI starts on a configured model (Sonnet when it is one);
   // an existing AI whose model is no longer configured is never
@@ -434,7 +329,7 @@ function AiEditor({ editing, spaceId, services, modelList, onClose, onSaved }: {
       <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
-            {!editing ? t('Make an AI') : t('Edit this AI')}
+            {!editing ? t('New Agent') : t('Edit this AI')}
           </DialogTitle>
           <DialogDescription>
             {t('Clayware provides what an AI can do. Who it is, what it cares about, and how far it may reach are yours.')}
@@ -443,33 +338,7 @@ function AiEditor({ editing, spaceId, services, modelList, onClose, onSaved }: {
 
         <div className="flex flex-col gap-6">
           <Section title={t('Face and name')}>
-            <div className="flex items-center gap-3">
-              <button type="button" onClick={() => fileRef.current?.click()}
-                title={t('Upload a picture')} aria-label={t('Upload a picture')} className="shrink-0 rounded-full">
-                <AiFace name={draft.name || '?'} avatarUrl={draft.avatarUrl} avatarColor={draft.avatarColor} size={52} />
-              </button>
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file) return;
-                  if (file.size > 5 * 1024 * 1024) { setError(t('Image must be smaller than 5MB')); return; }
-                  void uploadAiAvatar(file).then((url) => set({ avatarUrl: url })).catch((err) => setError(formatError(err)));
-                }} />
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <Input value={draft.name} maxLength={80} placeholder={t('Name')} aria-label={t('Name')}
-                  onChange={(e) => set({ name: e.target.value })} />
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {LABEL_PALETTE.map((c) => (
-                    <button key={c.key} type="button" title={t(c.label)} aria-label={t(c.label)}
-                      aria-pressed={draft.avatarColor === c.hex && !draft.avatarUrl}
-                      onClick={() => set({ avatarColor: c.hex, avatarUrl: null })}
-                      style={{ backgroundColor: c.hex }}
-                      className={`size-5 rounded-full transition-transform ${draft.avatarColor === c.hex && !draft.avatarUrl ? 'ring-2 ring-[var(--accent-default)] ring-offset-2 ring-offset-card' : ''}`} />
-                  ))}
-                </div>
-              </div>
-            </div>
+            <AiLookFields editing={editing} look={draft} onChange={set} />
           </Section>
 
           <Section title={t('Role')}>
@@ -597,13 +466,4 @@ function AiEditor({ editing, spaceId, services, modelList, onClose, onSaved }: {
       </DialogContent>
     </Dialog>
   );
-}
-
-/** Making an AI from outside the Chat screen (the rail's +): the same
- *  one sheet, with this place's real connections on it. */
-export function AiMakeDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (id: string) => void }) {
-  const spaceId = useActiveSpaceId();
-  const { data: integrations } = useIntegrations(spaceId);
-  const modelList = useAvailableAiModels();
-  return <AiEditor editing={null} spaceId={spaceId} services={connectedServices(integrations)} modelList={modelList} onClose={onClose} onSaved={onSaved} />;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// The one budget formula every Clay driver judges by (clay/
+// The one budget formula every Agent driver judges by (clay/
 // budget.ts), exercised against a fake service-role client: the Space's
 // budget for a Space run, the person's own for a personal one, and the
 // month's spend counted in the same scope, the run itself aside.

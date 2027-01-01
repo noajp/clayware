@@ -4,7 +4,7 @@ const prefix = await import(new URL('../../supabase/functions/_shared/requestPre
 
 describe('requestPrefix (EVO-03)', () => {
   const baseReq = {
-    system: [{ type: 'text', text: 'You are Clay.', cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: 'You are the Agent.', cache_control: { type: 'ephemeral' } }],
     tools: [
       { name: 'getElement', description: 'Read', input_schema: { type: 'object', properties: { id: { type: 'string' } } } },
       { name: 'deferredTool', description: 'Later', input_schema: { type: 'object' }, defer_loading: true },
@@ -18,7 +18,7 @@ describe('requestPrefix (EVO-03)', () => {
 
   it('reports no binding breaks for valid append-only continuation (ignoring cache_control, whitespace, key order, and unreferenced deferred tools)', () => {
     const next = {
-      system: [{ type: 'text', text: '  You are Clay.  ' }],
+      system: [{ type: 'text', text: '  You are the Agent.  ' }],
       tools: [
         { name: 'deferredTool', description: 'Changed while unreferenced', input_schema: { type: 'object' }, defer_loading: true },
         { name: 'getElement', input_schema: { properties: { id: { type: 'string' } }, type: 'object' }, description: 'Read' },
@@ -39,7 +39,7 @@ describe('requestPrefix (EVO-03)', () => {
   it('detects system_rerendered, tool_schema_changed, tool_results_rewritten, and blocks_removed', () => {
     expect(prefix.bindingBreaks(baseReq, {
       ...baseReq,
-      system: [{ type: 'text', text: 'You are Clay. Today is 2026-12-04.' }],
+      system: [{ type: 'text', text: 'You are the Agent. Today is 2026-12-04.' }],
     })).toEqual([{ pattern: 'system_rerendered', path: 'system' }]);
 
     expect(prefix.bindingBreaks(baseReq, {

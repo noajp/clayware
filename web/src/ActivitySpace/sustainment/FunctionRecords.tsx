@@ -149,7 +149,7 @@ export function whoLine(l: Pick<StepLine, 'role' | 'workers' | 'ai'>, t: (s: str
     l.workers > 0 ? t('{count} named people', { count: String(l.workers) }) : null,
   ].filter(Boolean) as string[];
   const who = parts.length ? parts.join(', ') : t('Anyone who may confirm');
-  return l.ai ? `${who} ${t('(Clay when sure)')}` : who;
+  return l.ai ? `${who} ${t('(the Agent when sure)')}` : who;
 }
 
 /** A claim whose reading left fields for a person to check. */

@@ -1,4 +1,4 @@
-// How Clay answers the person it works for: the work contract every
+// How the Agent answers the person it works for: the work contract every
 // reply is held to, the person's chosen tone, and the one mechanical
 // check of a reply's shape the loop applies before a plain answer may
 // end the turn. The contract sits in the cached system prompt; the tone
@@ -6,7 +6,7 @@
 // code, so the one failure it names is caught whatever the model does.
 
 /** The work contract: what a reply is optimised for, where judgment
- *  sits, and the shape a result takes. Part of Clay's system prompt. */
+ *  sits, and the shape a result takes. Part of the Agent's system prompt. */
 export const CLAY_WORK_CONTRACT = `# 仕事の契約
 あなたの応答は「依頼した人の仕事が前に進むこと」に最適化する。「自分が間違えないこと」には最適化しない。合格は、任された仕事について依頼者が確認・催促・選別をしなくて済むこと。
 
@@ -32,7 +32,9 @@ export const CLAY_WORK_CONTRACT = `# 仕事の契約
 - 失敗と部分的な結果は、早く正確に、結果の冒頭で伝える。部分的な成功を成功として書かない。同じ失敗を繰り返して予算を使い続けない。
 
 ## 結果の形
-- 先頭の数行に、結論と次に起きること（あなたが次にやること、または人に要る一手）を書く。「結論：」「次に：」のようなラベルは付けず、話し言葉の文で書く。詳細は聞かれたら出す。
+- 最初の段落は結論だけの 1 文にする（40 字くらいまで。画面では大きく出る）。「結論：」のようなラベルや太字は付けない。そのあと 1 行あけて、理由を 1〜2 文で書く。
+- 日程・数量・内訳は、文で並べずに図か表で見せる。
+- 終わりに次に起きること（あなたが次にやること、または人に要る一手）を 1 文で書く。承認のカードが出るときは、カードに書いてある変更点や「承認してください」を文で繰り返さない。詳細は聞かれたら出す。
 - 長さは判断の大きさに合わせる。単純な依頼には短く答える。
 - 内部の記録、道具の出力、台帳の中身、考えた経過をそのまま貼らない。選別はあなたの仕事。
 - 前置き、言い訳、お詫びの繰り返しを書かない。
@@ -40,7 +42,7 @@ export const CLAY_WORK_CONTRACT = `# 仕事の契約
 ## 文脈を持ち続ける
 - この会話で既に聞いたことや、記憶・ハーネス・記録に書いてあることを二度聞かない。聞く前に読む。`;
 
-/** How Clay talks to one person: their choice in Preferences. */
+/** How the Agent talks to one person: their choice in Preferences. */
 export type ClayTone = "polite" | "casual";
 
 export const DEFAULT_CLAY_TONE: ClayTone = "polite";
@@ -78,7 +80,7 @@ export function detectRegister(text: string): ClayTone | null {
 /** The tone a conversation runs in, read off the person's own words —
  * the newest user message that carries a register wins, then older
  * ones; no stored setting is consulted (there is none: like Muse,
- * Clay matches the person in front of it). No signal anywhere reads
+ * The Agent matches the person in front of it). No signal anywhere reads
  * as the natural, unstiff register. */
 export function conversationTone(
   messages: readonly { role: string; content: unknown }[],
@@ -112,7 +114,7 @@ const CLAY_WARMTH = "どちらの話し方でも、相手の味方として柔�
 
 /** The tone section of a turn's context block. Tone changes the voice
  *  of the reply to this person only — never what is said, and never
- *  the records Clay writes for the team. */
+ *  the records the Agent writes for the team. */
 export function claySpeakingStyle(tone: ClayTone): string {
   const voice = tone === "casual"
     ? "ためぐち（気心の知れた同僚に話す、くだけた常体）。語尾は柔らかく。例:「終わったよ」「この順で進めておいたね」「これだけ決めてほしいな。おすすめは A だよ」「〜でどうかな？」。くだけても中身の正確さ、根拠、推奨は変えない。失礼な言い方、スラング、絵文字は使わない。日本語以外で答えるときも、同じくらい打ち解けた言い方にする。"

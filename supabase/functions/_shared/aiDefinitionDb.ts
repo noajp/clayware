@@ -91,6 +91,25 @@ export async function loadAiRevision(
   }
 }
 
+/** The Agents of a chat with several, in order; null for a chat with one,
+ *  or when fewer than two can still be read. */
+export async function loadSessionTeam(userDb: SupabaseClient, sessionId: string): Promise<AiDefinitionRevision[] | null> {
+  try {
+    const { data } = await userDb.from("ai_sessions").select("ai_team").eq("id", sessionId).maybeSingle();
+    const ids = (data as { ai_team?: string[] | null } | null)?.ai_team;
+    if (!Array.isArray(ids) || ids.length < 2) return null;
+    const team: AiDefinitionRevision[] = [];
+    for (const id of ids) {
+      const row = await definitionBy(userDb, "id", id);
+      const ai = row ? await revisionOf(userDb, await standing(userDb, row)) : null;
+      if (ai && !team.some((t) => t.definitionId === ai.definitionId)) team.push(ai);
+    }
+    return team.length > 1 ? team : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadSessionAi(
   userDb: SupabaseClient,
   sessionId: string,
@@ -99,7 +118,7 @@ export async function loadSessionAi(
     const { data: session } = await userDb
       .from("ai_sessions").select("current_ai_definition_id").eq("id", sessionId).maybeSingle();
     const definitionId = (session as { current_ai_definition_id?: string | null } | null)?.current_ai_definition_id;
-    // No pick yet is the Clay preset, in exactly the same shape as
+    // No pick yet is the Agent preset, in exactly the same shape as
     // anyone's AI — the face the Chat screen shows lit, not a second
     // built-in character hiding behind it.
     const row = definitionId
@@ -177,6 +196,7 @@ export async function changeSessionAiModel(
     caution: base.caution,
     avatar_url: base.avatarUrl,
     avatar_color: base.avatarColor,
+    ...(base.avatarIcon ? { avatar_icon: base.avatarIcon } : {}),
   }).select("id").single();
   if (revError || !rev) {
     // A fresh definition with no revision is nobody: archive it rather

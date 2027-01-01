@@ -243,7 +243,7 @@ export interface CopilotMessage {
   /** Live progress note from thinking.display:'updates' while streaming (CUX-07). */
   progress?: string | null;
   /** While the turn runs: its words and tool calls in the order they came,
-   *  so the view can show what Clay said between its calls. Not kept. */
+   *  so the view can show what the Agent said between its calls. Not kept. */
   timeline?: TurnBlock[];
   /** Context & cost snapshot from the turn's last call (CUX-11 / chat-context-meter). */
   usage?: ChatTurnUsage;
@@ -279,6 +279,14 @@ export function parseAiAttribution(value: unknown): CopilotAiAttribution | undef
     definitionId, revisionId, revision: v.revision, name, runId,
     avatarUrl: text('avatarUrl'), avatarColor: text('avatarColor'),
   };
+}
+
+/** Pure. Whose turn the latest 'message' step began, when an Agent handed it
+ *  on (chatTeam.ts); null for a turn a person's message began. */
+export function handedTurnOf(steps: readonly { type: string; detail?: string | null }[]): { ai?: CopilotAiAttribution } | null {
+  const step = steps.filter((s) => s.type === 'message').pop();
+  if (!step?.detail?.startsWith('{"team":')) return null;
+  try { return { ai: parseAiAttribution((JSON.parse(step.detail) as { team?: unknown }).team) }; } catch { return null; }
 }
 
 /** Pure. A kept conversation with every attribution checked: an
@@ -412,7 +420,7 @@ export function shouldAttachOpenRun(run: { status?: string | null } | null | und
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Drives a Copilot conversation on its session's run (Clay): a send
+ * Drives a Copilot conversation on its session's run (the Agent): a send
  * ensures the session and its open run, posts the message to the
  * engine, and follows the run — its steps for the live turn, the kept
  * conversation (ai_sessions.messages) for the settled one. The
@@ -643,6 +651,8 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     // A woken turn has no message step of its own: its steps start after
     // the ones the turn before it wrote, so the bubble draws only them.
     let msgCursorIdx = fromIdx;
+    // The handed turn now on screen (a chat with several Agents).
+    let handedIdx = -1;
     try {
       for (let i = 0; i < FOLLOW_MAX_POLLS; i++) {
         await waitSignal(nextPollDelayMs(userStreamJoined()));
@@ -660,6 +670,20 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
         if (latestMsgIdx > msgCursorIdx) msgCursorIdx = latestMsgIdx;
         const turn = liveTurnFromSteps(steps);
         live = turn;
+        // One Agent handed on to another: what the one before said is kept
+        // by now, and the next answers under its own name.
+        const handed = latestMsgIdx !== handedIdx ? handedTurnOf(steps) : null;
+        if (handed) {
+          const { data } = await supabase.from('ai_sessions').select('messages').eq('id', sessionId).maybeSingle();
+          if (followGenRef.current !== gen) return;
+          if (data && Array.isArray(data.messages)) {
+            handedIdx = latestMsgIdx;
+            setMessages([
+              ...withCheckedAttribution(data.messages as CopilotMessage[]).map((m) => ({ ...m, done: true })),
+              { role: 'assistant', content: '', toolEvents: [], done: false, at: Date.now(), ...(handed.ai ? { ai: handed.ai } : {}) },
+            ]);
+          }
+        }
         setMessages((prev) => {
           const next = prev.slice();
           const last = next[next.length - 1];
@@ -682,7 +706,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
       }
     } finally {
       stopListening();
-      // What Clay wrote may sit in tables the screen does not follow live (a
+      // What the Agent wrote may sit in tables the screen does not follow live (a
       // Portfolio, its links, files): the screen reads again — also when the
       // turn was stopped or left part-way.
       resyncAfterAgentWork();
@@ -694,7 +718,7 @@ export function useClaywareCopilot(options: CopilotHookOptions = {}) {
     setRunId(runId);
     // A turn that rested waiting on its delegated runs goes on without the
     // person: the tick wakes it when they settle, and the screen keeps
-    // watching so Clay's report shows without reopening the conversation.
+    // watching so the Agent's report shows without reopening the conversation.
     // Re-reading the kept conversation (load) moved the follow generation
     // on, so the watch takes the current one: a later send, stop or switch
     // moves it again and ends the watch.

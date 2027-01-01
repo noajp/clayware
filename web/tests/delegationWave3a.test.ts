@@ -191,7 +191,7 @@ describe('D9: updateInitiative delegation policy & chat approval gate', () => {
 
     const turn = await copilotTurn.buildCopilotTurn({
       userDb: {} as never, admin: null, context: {}, supabaseUrl: null,
-      actor: { agent: 'Clay', userId: 'u1' },
+      actor: { agent: 'Agent', userId: 'u1' },
     });
     expect(turn.kindOf('updateInitiative')).toBe('write');
     expect(turn.needsApproval({ id: 'c1', name: 'updateInitiative', input: { id: 's1', delegation: 'auto' } })).toBe(true);

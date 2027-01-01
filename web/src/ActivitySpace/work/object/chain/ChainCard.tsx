@@ -1,6 +1,7 @@
 'use client';
 
-import { AlertTriangle, Check, Flag, Hand, Pause } from '@/ui/icons';
+import { AlertTriangle, Check, Flag, Pause } from '@/ui/icons';
+import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { Button } from '@/ui/button';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -29,7 +30,7 @@ function StateIcon({ state }: { state: ActionState }) {
     case 'running': return <span className="h-2.5 w-2.5 animate-spin rounded-full border-[1.5px] border-current border-t-transparent" />;
     case 'done': return <Check size={12} strokeWidth={2.5} />;
     case 'failed': case 'blocked': return <AlertTriangle size={12} />;
-    case 'waiting': return <Hand size={12} />;
+    case 'waiting': return <ElementProgressMark status="review" size={12} />;
     case 'cancelled': return <Pause size={12} />;
     default: return <span className="h-1.5 w-1.5 rounded-full bg-current" />;
   }

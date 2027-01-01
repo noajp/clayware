@@ -1,6 +1,6 @@
-// Whether Clay may work for a Space, by the Space's plan.
+// Whether the Agent may work for a Space, by the Space's plan.
 //
-// A free Space has no Clay; team and enterprise do. Every function that
+// A free Space has no Agent; team and enterprise do. Every function that
 // calls a model asks here first, with the Space the work belongs to.
 //
 // The client passed in decides whose view the answer is from:
@@ -9,18 +9,18 @@
 //   - the service client: the Space's plan alone, for work the server starts
 //     (automations, the heartbeat).
 // Where the work names no Space (a draft before it is filed anywhere), the
-// person's own client is asked whether any Space they belong to has Clay.
+// person's own client is asked whether any Space they belong to has the Agent.
 // The plan column itself is in supabase/migrations/20270116092000_space_plans.sql.
 
 export const CLAY_PLANS = ["team", "enterprise"] as const;
 
 /** The refusal every function returns, in the same shape. */
 export const PLAN_REFUSAL = {
-  error: "Clay is available from the Team plan. Ask the Space's owner to move it to Team.",
+  error: "The Agent is available from the Team plan. Ask the Space's owner to move it to Team.",
   code: "plan_requires_team",
 } as const;
 /** The same refusal, where it is written on a run's record. */
-export const PLAN_REFUSAL_JA = "Clay は Team プランから使えます。Space のオーナーが Team に変えると使えるようになります（設定 › プラン）。";
+export const PLAN_REFUSAL_JA = "Agent は Team プランから使えます。Space のオーナーが Team に変えると使えるようになります（設定 › プラン）。";
 
 // Any Supabase client: only from() is used, so callers on other client versions fit.
 // deno-lint-ignore no-explicit-any
@@ -28,7 +28,7 @@ type Db = { from: (table: string) => any };
 
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
-/** Whether Clay may work in this Space (or, with no Space, for this person at all). */
+/** Whether the Agent may work in this Space (or, with no Space, for this person at all). */
 export async function clayAllowed(db: Db, spaceId: unknown): Promise<boolean> {
   if (isUuid(spaceId)) {
     const { data } = await db.from("activity_spaces").select("plan").eq("id", spaceId).maybeSingle();

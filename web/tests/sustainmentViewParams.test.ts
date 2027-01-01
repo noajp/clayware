@@ -248,7 +248,7 @@ describe('getSustainmentProjection with params', () => {
     },
     rpc: async () => ({ data: null, error: null }),
   };
-  const call = (input: Row) => ledger.runLedgerTool(db, 'getSustainmentProjection', { functionId: FN, ...input }, { agent: 'Clay', userId: 'u1' });
+  const call = (input: Row) => ledger.runLedgerTool(db, 'getSustainmentProjection', { functionId: FN, ...input }, { agent: 'Agent', userId: 'u1' });
 
   it('writes the view for the fund named, with the top rows read from the ledger', async () => {
     const fc1 = await call({ view: 'by_fund', day: '2026-12-31', format: 'csv', params: { for_fund: 'FC' } });

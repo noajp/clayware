@@ -7,6 +7,7 @@
 // role:'system' message right after the person's user message — only when it
 // changed since what was already announced.
 
+import { DEFAULT_AI_NAME } from "./aiDefinition.ts";
 import type { Msg } from "./agentLoop.ts";
 import { claySpeakingStyle, DEFAULT_CLAY_TONE, type ClayTone } from "./clayVoice.ts";
 import { copilotContextHint, type CopilotContextLike } from "./copilotTurn.ts";
@@ -88,14 +89,13 @@ export function buildTurnContextDelta(input: TurnContextDeltaInput): {
   // shared, so a definition's name and role arrive only here — on
   // the first message, on a switch, on an edit, and on the next
   // message of a conversation frozen before this was announced
-  // (its prefix may still open with Clay's name; the section says
-  // whose name that is). A definition that went away is announced
+  // (the section says whose name is whose). A definition that went away is announced
   // too, or the old face would keep answering.
   const aiDefinition = input.aiDefinitionSection?.trim() ?? "";
   if (aiDefinition !== (prev.aiDefinition ?? "")) {
     parts.push(aiDefinition || [
       "# いまのAI（名前と役割の正本）",
-      "AI定義は示されていません。あなたは Clay です。以前に示されたAI定義の名前・役割・振る舞いは引き継がないでください。",
+      `AI定義は示されていません。あなたは「${DEFAULT_AI_NAME}」です。以前に示されたAI定義の名前・役割・振る舞いは引き継がないでください。`,
     ].join("\n"));
     next.aiDefinition = aiDefinition;
   }

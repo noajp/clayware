@@ -7,7 +7,7 @@ import { ApprovalModeSection } from '@/AIP/connectors/ApprovalModeSection';
 import { HeartbeatSettings } from './HeartbeatSettings';
 import { SpaceMemorySettings } from './MemorySettings';
 
-// Action's own page: how Clay works in this Space — when it wakes by
+// Action's own page: how the Agent works in this Space — when it wakes by
 // itself, what it remembers, and which of its moves wait for a person.
 // Only the Space's owners change them; the others read them.
 export function ClaySettings() {

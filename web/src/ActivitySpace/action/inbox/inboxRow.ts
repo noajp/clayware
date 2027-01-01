@@ -9,15 +9,30 @@ import { serviceErrorLine } from '@/Function/shared/formatError';
 export interface InboxRowText {
   /** What it is about — the first line. */
   subject: string;
-  /** What happened, when the subject is the Element. */
+  /** What happened, when the subject is the Element. A translatable word
+   *  when the title was the server's own sentence. */
   event: string | null;
   detail: string | null;
+}
+
+const DECISIONS: Record<string, string> = { approved: 'Approved', 'changes requested': 'Changes requested', rejected: 'Rejected' };
+
+/** Pure. The server writes a few titles as whole English sentences around
+ *  the Element's name. They say no more than the kind and the sender the row
+ *  already shows, except a decision, which is kept as its word; null for any
+ *  other title. */
+function serverSentence(title: string, about: string): { event: string | null } | null {
+  if (title === `You were added to ${about}` || title.endsWith(` assigned you to "${about}"`)) return { event: null };
+  const decided = Object.keys(DECISIONS).find((d) => title.endsWith(` ${d} "${about}"`));
+  return decided ? { event: DECISIONS[decided] } : null;
 }
 
 /** Pure. */
 export function inboxRowText(n: { title: string; body: string | null; element?: { title: string } | null }): InboxRowText {
   const about = n.element?.title?.trim() || null;
   const detail = n.body?.trim() || null;
+  const sentence = about ? serverSentence(n.title, about) : null;
+  if (about && sentence) return { subject: about, event: sentence.event, detail };
   if (about && !n.title.includes(about)) return { subject: about, event: n.title, detail };
   return { subject: n.title, event: null, detail };
 }

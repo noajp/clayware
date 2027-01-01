@@ -55,7 +55,7 @@ describe('D4: awaitRuns, awaiting_runs dispatch, transcriptWellFormed & unattend
   it('locks startElementRuns, catalog deletes, and delegation=auto behind approval when unattended=true', async () => {
     const turn = await copilotTurn.buildCopilotTurn({
       userDb: {} as never, admin: null, context: {}, supabaseUrl: null,
-      actor: { agent: 'Clay', userId: 'u1' },
+      actor: { agent: 'Agent', userId: 'u1' },
       approvalMode: 'free',
       unattended: true,
       delegation: { db: {} as never, userId: 'u1', startEngine: async () => true },

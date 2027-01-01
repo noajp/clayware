@@ -11,7 +11,7 @@ import { QuestionTicketInboxCard } from './QuestionTicketInboxCard';
 /** Things named on a line, each translated, at most this many before "+n". */
 const MADE_SHOWN = 3;
 
-/** A request to Clay in the Inbox reader: what was asked, what Clay did,
+/** A request to the Agent in the Inbox reader: what was asked, what the Agent did,
  *  and — in the yellow box — what still waits on the person, answerable
  *  right there. Its answer closes the page; the whole conversation is one
  *  click away in the Agent screen. */
@@ -34,7 +34,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
     <div className="flex h-full min-h-0 flex-col bg-card">
       <header className="gloss-bar flex h-12 flex-shrink-0 items-center gap-2 overflow-hidden bg-card px-4">
         <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
-          <span className="font-medium text-foreground">{t('Request to Clay')}</span>
+          <span className="font-medium text-foreground">{t('Request to the Agent')}</span>
           {' · '}
           <time dateTime={request.at}>{new Date(request.at).toLocaleString(locale)}</time>
         </span>
@@ -52,7 +52,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
               <p className="mt-2 whitespace-pre-wrap break-words text-[15px] leading-7 text-foreground">{request.asked}</p>
             </div>
             <div className="border-t border-[var(--border-subtle)] px-6 py-5">
-              <p className="flex items-center text-foreground"><Bot size={18} aria-label="Clay" /></p>
+              <p className="flex items-center text-foreground"><Bot size={18} aria-label="Agent" /></p>
               <ol className="mt-4 space-y-4">
                 {request.lines.map((line, i) => <Line key={i} line={line} say={say} />)}
                 {request.state === 'working' && (
@@ -81,7 +81,7 @@ export function ClayRequestView({ request, onChanged, onViewChange }: {
               )}
               {request.reply && (
                 <div className="mt-5">
-                  <p className="text-[12px] text-muted-foreground">{t('Clay’s answer')}</p>
+                  <p className="text-[12px] text-muted-foreground">{t('The Agent’s answer')}</p>
                   <p className="mt-1.5 line-clamp-[12] whitespace-pre-wrap break-words text-[13px] leading-6 text-foreground/90">{plainReply(request.reply)}</p>
                 </div>
               )}

@@ -1,4 +1,4 @@
-// Visual material Clay may actually use: openly licensed images searched
+// Visual material the Agent may actually use: openly licensed images searched
 // where their license is recorded. Openverse (Creative Commons and public
 // domain across Flickr, museums and more) and Wikimedia Commons both answer
 // a keyless read and carry the license and author with every result, so a
@@ -6,7 +6,7 @@
 // index — rights-unknown pictures are deliberately out of scope for a
 // business agent; web_search remains the way to see what exists.
 //
-// The default is commercial use, because Clay's work is business work.
+// The default is commercial use, because the Agent's work is business work.
 // One source failing never fails the call: each reports its own status.
 
 import type { ToolDef, ToolResult } from "./boardTools.ts";

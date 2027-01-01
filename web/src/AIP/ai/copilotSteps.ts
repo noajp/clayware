@@ -5,7 +5,7 @@ import type {
 } from './useClaywareCopilot';
 
 // A Copilot turn in progress, read from its run's steps — the live
-// display while Clay works, before the kept conversation carries the
+// display while the Agent works, before the kept conversation carries the
 // settled turn. The chat driver writes the steps (clay): the
 // person's 'message', a step per tool result (its title the tool, its
 // detail a JSON of the call's input, the result's rows or error, and
@@ -20,7 +20,7 @@ import type {
 export interface CopilotStepRow { type: string; title: string; detail: string | null }
 
 /** A turn in progress, in the order it happened: a run of tool calls
- *  (`from`..`to`, indices into its tool events), or a stretch of Clay's
+ *  (`from`..`to`, indices into its tool events), or a stretch of the Agent's
  *  words. The last words block is the growing draft (`writing`). */
 export type TurnBlock =
   | { kind: 'tools'; from: number; to: number }

@@ -9,7 +9,7 @@ describe('space plans', () => {
     expect(planOf(null)).toBe('free');
   });
 
-  it('gives Clay to team and enterprise only', () => {
+  it('gives the Agent to team and enterprise only', () => {
     expect(planHasClay('free')).toBe(false);
     expect(planHasClay('team')).toBe(true);
     expect(planHasClay('enterprise')).toBe(true);

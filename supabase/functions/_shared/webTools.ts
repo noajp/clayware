@@ -278,7 +278,7 @@ export function fallbackStepOf(
 
 /** Anthropic's code execution: a Python and Bash sandbox (pandas, numpy,
  *  matplotlib, python-docx, python-pptx, openpyxl, pypdf, pillow …, no
- *  internet) Clay computes, analyses and makes files in. With the
+ *  internet) the Agent computes, analyses and makes files in. With the
  *  _20260209 web tools in the same request it costs nothing beyond tokens.
  *  Files a command leaves in $OUTPUT_DIR come back as file ids. */
 export const CODE_EXECUTION_TOOL = { type: "code_execution_20260521", name: "code_execution" };
@@ -295,7 +295,7 @@ export function streamContainerId(event: unknown): string | null {
 }
 
 /** Pure. The file ids this conversation's code execution produced, oldest
- *  first: the ids its results carry (the only files Clay may keep — the
+ *  first: the ids its results carry (the only files the Agent may keep — the
  *  key is shared across Spaces, the files are not). */
 export function conversationFileIds(messages: unknown): string[] {
   const ids: string[] = [];

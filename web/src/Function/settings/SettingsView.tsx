@@ -33,6 +33,7 @@ import {
 } from './settingsNav';
 import { useUserPreferences, type UserPreferences } from './useUserPreferences';
 import { LanguageSelect } from '@/Function/i18n/LanguageSelect';
+import { InfoHint } from '@/Function/shared/InfoHint';
 import { SettingsIsland, SettingRow, SelectRow, SegmentedRow, SegmentedControl, ToggleRow } from './SettingsControls';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { PortfolioSettings } from './work/PortfolioSettings';
@@ -56,7 +57,7 @@ import { AiSettings } from '@/AIP/ai/AiCreator';
 const AREA_DESCRIPTIONS: Record<string, string> = {
   preferences: 'Language, appearance, and defaults for how Clayware works for you.',
   ais: 'The AIs you can talk to: the ones Clayware brings, and the ones you make. Chat is where they are picked; here they are kept.',
-  clay: 'How Clay works in this Space: when it wakes by itself, what it remembers, and which of its moves wait for a person.',
+  clay: 'How the Agent works in this Space: when it wakes by itself, what it remembers, and which of its moves wait for a person.',
   harnesses: 'How AI carries out a kind of work: the goal, the steps, where it stops and asks, the shape of the result and the connectors it uses.',
   connectors: 'The outside services AI can use when it works in this Space.',
   automation: 'The work that runs by itself — open one to see and change its flow.',
@@ -137,10 +138,8 @@ function AreaShell({
             <Icon size={16} />
           </span>
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground">{title}</h1>
+          {description && <InfoHint>{t(description)}</InfoHint>}
         </div>
-        {description && (
-          <p className="mt-2 text-[13px] text-muted-foreground">{t(description)}</p>
-        )}
       </div>
       {children}
     </section>
@@ -236,7 +235,6 @@ function PreferencesPanel() {
         <div className="px-5 py-4">
           <div className="mb-3">
             <div className="text-[13px] font-medium text-foreground">{t('Theme')}</div>
-            <div className="mt-0.5 text-[12px] text-muted-foreground">{t('Match the system or pick a colour theme')}</div>
           </div>
           <div role="radiogroup" aria-label={t('Theme')} className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {THEME_OPTIONS.map((opt) => {

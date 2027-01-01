@@ -53,7 +53,7 @@ export async function failRun(admin: SupabaseClient, run: Run, message: string) 
     const settings = await loadRunLogSettings(admin, run.activity_space_id);
     if (settings.summaryNotify) {
       await admin.from("notifications").insert({
-        recipient_id: run.triggered_by, actor_name: "Clayware Agent", kind: "status_change", element_id: run.element_id,
+        recipient_id: run.triggered_by, actor_name: "Agent", kind: "status_change", element_id: run.element_id,
         title: "エージェントの実行が失敗しました",
         body: renderRunSummary({
           status: "failed",
@@ -99,7 +99,7 @@ export async function pauseOnError(admin: SupabaseClient, run: Run, message: str
     }
     if (!told) {
       await admin.from("notifications").insert({
-        recipient_id: run.triggered_by, actor_name: "Clayware Agent", kind: "status_change", element_id: run.element_id,
+        recipient_id: run.triggered_by, actor_name: "Agent", kind: "status_change", element_id: run.element_id,
         title: known ? why.title : "エージェントがエラーで一時停止しました", body: why.body.slice(0, 200),
       }).then(() => {}, () => {});
     }

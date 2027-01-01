@@ -330,7 +330,7 @@ export async function runDriveEngine(
             await admin.from("element_comments").insert({
               element_id: elementId,
               content: "**駆動エンジン: 再派遣の上限に達しました** — 自動の再開を上限回数まで試しましたが完了しませんでした。止まった理由と経緯は run の記録にあります。人の判断で再開する場合は、この Element を todo / in_progress に戻してください（駆動が再び拾います）。",
-              author_id: null, author_kind: "ai_agent", author_name: "Clay (drive)",
+              author_id: null, author_kind: "ai_agent", author_name: "The Agent (drive)",
             });
           }
         }
@@ -366,7 +366,7 @@ export async function runDriveEngine(
             }).eq("id", eng.id);
             if (ownerId) {
               await admin.from("notifications").insert({
-                recipient_id: ownerId, actor_name: "Clay (drive)", kind: "status_change",
+                recipient_id: ownerId, actor_name: "The Agent (drive)", kind: "status_change",
                 element_id: eng.root_element_id,
                 title: "駆動エンジンを終了しました（開始者が Space を退出）",
                 body: "開始したメンバーが Space に所属していないため、自動駆動を終了しました。",

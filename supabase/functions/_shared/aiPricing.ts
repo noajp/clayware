@@ -28,7 +28,7 @@ export const FALLBACK_MODEL_PRICES: Record<string, ModelPrice> = {
   "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.2 },
 };
 
-/** Context window sizes by model (chat-context-meter / CUX-11: all 4 Clay models are 1M). */
+/** Context window sizes by model (chat-context-meter / CUX-11: all 4 Agent models are 1M). */
 export const MODEL_CONTEXT_WINDOWS: Record<string, number> = {
   "claude-sonnet-5-5": 1_000_000,
   "claude-opus-5-5": 1_000_000,

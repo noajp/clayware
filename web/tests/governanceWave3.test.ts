@@ -101,7 +101,7 @@ describe('G2-undo-restore', () => {
       db,
       'deleteElement',
       { id: uuid },
-      { agent: 'Clay', userId: 'u1' },
+      { agent: 'Agent', userId: 'u1' },
     );
     expect(res.ok).toBe(false);
     expect(res.refused).toBe(true);
@@ -116,7 +116,7 @@ describe('G2-undo-restore', () => {
       },
       deleteRows: { elements: [{ id: uuid }] },
     });
-    const r1 = await boardTools.runBoardTool(dbWithUndo, 'deleteElement', { id: uuid }, { agent: 'Clay', userId: 'u1' });
+    const r1 = await boardTools.runBoardTool(dbWithUndo, 'deleteElement', { id: uuid }, { agent: 'Agent', userId: 'u1' });
     expect(r1.ok).toBe(true);
     expect(r1.data.undo).toEqual({ deletionIds: ['del-1'], count: 1, asPersonal: false, titles: ['Task A'] });
 
@@ -124,7 +124,7 @@ describe('G2-undo-restore', () => {
       selectRows: { elements: [{ id: uuid, parent_id: null }], element_deletions: [] },
       deleteRows: { elements: [{ id: uuid }] },
     });
-    const r2 = await boardTools.runBoardTool(dbNoUndo, 'deleteElement', { id: uuid }, { agent: 'Clay', userId: 'u1' });
+    const r2 = await boardTools.runBoardTool(dbNoUndo, 'deleteElement', { id: uuid }, { agent: 'Agent', userId: 'u1' });
     expect(r2.ok).toBe(true);
     expect(r2.data.undo).toBeUndefined();
   });

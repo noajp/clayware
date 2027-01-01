@@ -43,7 +43,7 @@ export const NavActivityIcon = ({ size = 20 }: { size?: number }) => <ActivityCh
 // and Objects.
 // The folder is drawn smaller than the Vision star, the Object box and the
 // Element mark at the same size (13.8px against 15.6px), so wherever it
-// stands — sidebar, lists, Properties, Clay's folders — it is drawn an
+// stands — sidebar, lists, Properties, the Agent's folders — it is drawn an
 // eighth larger. A scale, not a size: an icon slot is fixed and would shrink
 // a larger glyph, and the layout does not move.
 export const FOLDER_SCALE = 'scale-[1.125]';

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { Hand } from '@/ui/icons';
 import { FONT } from '@/shared/designTokens';
 import { Button } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -76,12 +75,9 @@ export function CopilotApprovalInboxCard({ actionId }: { actionId: string }) {
 
   return (
     <section className="ai-surface space-y-4 p-5" aria-label={t('Approval request')}>
-      <div className="flex items-start gap-2.5">
-        <Hand size={16} className="mt-0.5 shrink-0 text-[var(--accent-default)]" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className={`${FONT.sm} font-medium ${statusTone}`}>{statusLine}</p>
-          {action.decision_note && <p className={`${FONT.sm} text-foreground/80`}>{action.decision_note}</p>}
-        </div>
+      <div className="space-y-1 px-1">
+        <p className={`${FONT.sm} font-medium ${statusTone}`}>{statusLine}</p>
+        {action.decision_note && <p className={`${FONT.sm} text-foreground/80`}>{action.decision_note}</p>}
       </div>
 
       <ApprovalDecisionCard action={action} surface="inbox"

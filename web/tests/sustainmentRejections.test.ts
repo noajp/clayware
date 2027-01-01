@@ -48,7 +48,7 @@ describe('the ledger’s refusals of a rejection', () => {
   const who = { code: '42501', message: 'You are not one of the people who decide step 2 of approval "usage_confirm"; the claim waiting there is rejected only by them.' };
   const why = { code: '23514', message: 'Rejecting the claim at step 2 of approval "usage_confirm" needs a reason (note).' };
 
-  it('tell Clay that step 2’s people are needed, naming the step', () => {
+  it('tell the Agent that step 2’s people are needed, naming the step', () => {
     expect(ledger.ledgerRefusal(ai.message, ai.code)).toMatch(/^この主張は確認の流れ「usage_confirm」の段階 2 で確定を待っています。.*AI は却下できません。段階 2 の人が要ります/);
     expect(ledger.ledgerRefusal(who.message, who.code)).toMatch(/却下（確定前の打ち消し）できるのは、段階 2 を確定できる人だけです/);
     expect(ledger.ledgerRefusal(why.message, why.code)).toMatch(/理由（note）が要ります/);
@@ -91,7 +91,7 @@ describe('the tools', () => {
     };
     return { db: { from, rpc }, calls };
   }
-  const actor = { agent: 'Clay', userId: 'owner' };
+  const actor = { agent: 'Agent', userId: 'owner' };
 
   it('mark a correction’s reversal, so the kernel does not take it for a rejection', async () => {
     const { db, calls } = fakeDb(row({}));

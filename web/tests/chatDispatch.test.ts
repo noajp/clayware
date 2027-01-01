@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-// Clay's dispatch table (clay/dispatch.ts), the seeding of a chat
+// The Agent's dispatch table (clay/dispatch.ts), the seeding of a chat
 // transcript from the kept conversation (copilotSession.ts), the context
 // fold (copilotTurn.ts) and the attachment blocks (_shared/attachments.ts)
 // — the pure pieces of the chat driver, pinned before the driver itself

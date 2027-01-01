@@ -62,7 +62,7 @@ import { AssigneeMenuContent } from '@/Function/shared/AssigneeMenu';
 import { liveLease, holderLabel, formatRemaining } from '@/Function/shared/element/lease';
 import { useNow } from '@/Function/shared/useNow';
 import { clearUnsavedDraft, pendingDraft, readUnsavedDraft, stashUnsavedDraft } from '@/Function/shared/element/unsavedDraft';
-import { Fingerprint, Copy, Bot, Play, Contrast } from '@/ui/icons';
+import { ClayMark, Fingerprint, Copy, Bot, Play, Contrast } from '@/ui/icons';
 import { ElementTypeIcon } from '@/Frame/icons';
 import { labelColor, labelColorKey, spaceLabelNames, useLabelColors, setLabelColorLocal } from '@/Function/shared/labelColor';
 import { setSpaceLabelColor, useSpaceSettings } from '@/hooks/spaceSettingsData';
@@ -591,17 +591,19 @@ function ElementDetailBody({
           {headerActions}
           <AddMenu items={addRelatedItems({ kind: 'element', id: element.id }, t)} />
           <PropertiesToggle page="element" />
-          <Button
-            variant={agentBusy ? 'secondary' : 'primary'}
-            size="sm"
-            type="button"
-            className={agentBusy ? 'rounded-full text-[var(--accent-text)]' : undefined}
-            onClick={() => setDelegateOpen(true)}
-            title={agentBusy ? t('AI is working on this Element') : t('Delegate to AI')}
-          >
-            <Bot size={14} className={agentBusy ? 'animate-pulse' : undefined} />
-            <span className="hidden sm:inline">{agentBusy ? t('AI working…') : t('Delegate to AI')}</span>
-          </Button>
+          {/* While an AI works on it, its moving face alone says so; it
+              still opens the same dialog. */}
+          {agentBusy ? (
+            <Button variant="ghost" size="icon-sm" type="button" onClick={() => setDelegateOpen(true)}
+              title={t('AI is working on this Element')} aria-label={t('AI is working on this Element')}>
+              <ClayMark size={18} working />
+            </Button>
+          ) : (
+            <Button variant="primary" size="sm" type="button" onClick={() => setDelegateOpen(true)} title={t('Delegate to AI')}>
+              <Bot size={14} />
+              <span className="hidden sm:inline">{t('Delegate to AI')}</span>
+            </Button>
+          )}
         </>} />
       {/* Handing the Element to an AI is a modal dialog, opened
           directly from the menu item (or ⌘K): focus is trapped by

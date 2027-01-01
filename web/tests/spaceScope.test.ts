@@ -5,7 +5,7 @@ const { runCatalogTool } = await import(new URL('../../supabase/functions/_share
 
 const SPACE_A = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const SPACE_B = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
-const actor = { agent: 'Clay（AI）', userId: 'user-1' };
+const actor = { agent: 'The Agent（AI）', userId: 'user-1' };
 
 type Call = { table: string; method: string; args: unknown[] };
 

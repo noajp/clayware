@@ -3,8 +3,8 @@
 // The settings redesign's shared primitives (PR1, design §4/§9): the ONE
 // Switch every boolean setting renders, the SegmentedControl for short
 // enums (radio-group semantics — exactly one checked, arrow keys move the
-// selection), and the SettingRow anatomy (title + description + caption
-// slots). Panels keep their own stores; these pins hold the presentation
+// selection), and the SettingRow anatomy (title, with its description and
+// caption behind one hint). Panels keep their own stores; these pins hold the presentation
 // contract the later settings PRs build on.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -82,15 +82,15 @@ describe('SegmentedControl', () => {
 });
 
 describe('SettingRow', () => {
-  it('renders the title, description and caption slots', () => {
+  it('keeps the description and caption behind one hint beside the title', () => {
     render(
       <SettingRow label="Theme" desc="Match the system or pick a colour theme" caption="Applies on this device">
         <span>control</span>
       </SettingRow>,
     );
     expect(screen.getByText('Theme')).toBeTruthy();
-    expect(screen.getByText('Match the system or pick a colour theme')).toBeTruthy();
-    expect(screen.getByText('Applies on this device')).toBeTruthy();
+    expect(screen.queryByText('Match the system or pick a colour theme')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Match the system or pick a colour theme Applies on this device' })).toBeTruthy();
     expect(screen.getByText('control')).toBeTruthy();
   });
 
@@ -110,7 +110,7 @@ describe('SettingField', () => {
       </SettingField>,
     );
     expect(screen.getByText('Bio')).toBeTruthy();
-    expect(screen.getByText('Shown on your Profile page.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Shown on your Profile page.' })).toBeTruthy();
     expect(container.firstElementChild?.className).toContain('px-5');
   });
 

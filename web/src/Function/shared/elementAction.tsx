@@ -1,33 +1,17 @@
 'use client';
 
-import { Activity, FileText, Forward, ListTree, MessageCircleQuestion, PenLine, Play, Scale, Search, SearchCheck, Send, ShieldCheck, Stamp } from '@/ui/icons';
+import { VERB_MARK } from '@/ui/icons/verbMarks';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { ELEMENT_ACTIONS, isHumanAction, type ElementAction } from './elementActionKinds';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 
-// What an Element asks someone to do, as a verb with an icon — the single
-// table of verb → glyph. Status says how far it got; the action says what
+// What an Element asks someone to do, as a verb with its mark
+// (ui/icons/verbMarks.tsx). Status says how far it got; the action says what
 // kind of work it is. The verbs only a person can do (judge, decide, approve,
 // answer) draw in the warning tone, so the work that waits on a person stands
 // out wherever an Element shows its action.
-
-const ICON: Record<ElementAction, typeof Scale> = {
-  judge: Scale,            // weighing options
-  decide: Stamp,           // the seal on a settled call
-  approve: ShieldCheck,    // a person's yes, as a shield: nothing passes without it
-  answer: MessageCircleQuestion, // only someone who knows can answer
-  plan: ListTree,          // breaking it down
-  research: Search,
-  create: PenLine,
-  execute: Play,
-  verify: SearchCheck,     // looked into, and found right
-  report: FileText,
-  send: Send,
-  delegate: Forward,
-  monitor: Activity,
-};
 
 export const ACTION_LABEL: Record<ElementAction, string> = {
   judge: 'Judge', decide: 'Decide', approve: 'Approve', answer: 'Answer',
@@ -39,7 +23,7 @@ const HUMAN_TONE = 'var(--status-warning)';
 
 /** The action's icon, toned for a person's verb. */
 export function ActionIcon({ action, size = 14, className }: { action: ElementAction; size?: number; className?: string }) {
-  const Icon = ICON[action];
+  const Icon = VERB_MARK[action];
   return <Icon size={size} strokeWidth={2} className={cn('shrink-0', className)} style={isHumanAction(action) ? { color: HUMAN_TONE } : undefined} />;
 }
 

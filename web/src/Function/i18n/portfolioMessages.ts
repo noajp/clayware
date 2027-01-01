@@ -148,7 +148,7 @@ const PORTFOLIO_MESSAGES: Record<string, Row> = {
   'By Copilot': ['Copilot が記録', 'Copilot이 기록', 'Par Copilot', 'Por Copilot'],
   'Via API': ['API 経由', 'API 경유', 'Via l’API', 'Vía API'],
   'Via MCP': ['MCP 経由', 'MCP 경유', 'Via MCP', 'Vía MCP'],
-  'By an agent': ['エージェントが記録', '에이전트가 기록', 'Par un agent', 'Por un agente'],
+  'By an agent': ['Agent が記録', '에이전트가 기록', 'Par un agent', 'Por un agente'],
   'By the system': ['システムが記録', '시스템이 기록', 'Par le système', 'Por el sistema'],
   'Before history was kept': ['履歴の記録を始める前の値', '기록을 시작하기 전 값', 'Avant la tenue de l’historique', 'Antes de guardar el historial'],
   'Other source': ['その他の経路', '기타 경로', 'Autre source', 'Otra fuente'],

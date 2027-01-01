@@ -1,5 +1,5 @@
 // A Space's plan, as the app reads it. The plan itself is kept on the Space
-// row and moves only through the service; Clay's gate is enforced there too
+// row and moves only through the service; the Agent's gate is enforced there too
 // (supabase/functions/_shared/plan.ts). What is here only says the same rules
 // on screen, so a person learns the limit before they meet the refusal.
 
@@ -25,7 +25,7 @@ export function planOf(value: unknown): SpacePlan {
   return SPACE_PLANS.includes(value as SpacePlan) ? (value as SpacePlan) : 'free';
 }
 
-/** Pure. Whether Clay works in a Space on this plan. */
+/** Pure. Whether the Agent works in a Space on this plan. */
 export function planHasClay(plan: SpacePlan): boolean {
   return PLAN_TERMS[plan].clay;
 }

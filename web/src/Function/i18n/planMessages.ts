@@ -1,4 +1,4 @@
-// The Space plan's strings (Settings › Plans, Clay's gate),
+// The Space plan's strings (Settings › Plans, the Agent's gate),
 // one row per message: [ja, ko, fr, es].
 type Row = [ja: string, ko: string, fr: string, es: string];
 
@@ -14,10 +14,10 @@ const PLAN_MESSAGES: Record<string, Row> = {
   'Current plan': ['現在のプラン', '현재 플랜', 'Offre actuelle', 'Plan actual'],
   'Fixed price': ['定額', '정액', 'Prix fixe', 'Precio fijo'],
   'per member a month': ['1 人あたり月額', '1인당 월', 'par membre et par mois', 'por miembro al mes'],
-  'Clay (AI)': ['Clay（AI）', 'Clay (AI)', 'Clay (IA)', 'Clay (IA)'],
+  'The Agent (AI)': ['Agent（AI）', 'Agent (AI)', 'L’Agent (IA)', 'El Agent (IA)'],
   'Not included': ['含まれない', '미포함', 'Non inclus', 'No incluido'],
   'See plans': ['プランを見る', '플랜 보기', 'Voir les offres', 'Ver planes'],
-  'Clay is available from the Team plan. This Space is on Free.': ['Clay は Team プランから使えます。この Space は Free プランです。', 'Clay는 Team 플랜부터 사용할 수 있습니다. 이 Space는 Free 플랜입니다.', 'Clay est disponible à partir de l’offre Team. Cet Space est sur Free.', 'Clay está disponible desde el plan Team. Este Space está en Free.'],
+  'The Agent is available from the Team plan. This Space is on Free.': ['Agent は Team プランから使えます。この Space は Free プランです。', 'Agent는 Team 플랜부터 사용할 수 있습니다. 이 Space는 Free 플랜입니다.', 'L’Agent est disponible à partir de l’offre Team. Cet Space est sur Free.', 'El Agent está disponible desde el plan Team. Este Space está en Free.'],
 };
 
 const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(PLAN_MESSAGES).map(([key, row]) => [key, row[index]]));

@@ -23,12 +23,12 @@ export interface SustainmentAppSource {
   html: string;
   css: string;
   js: string;
-  /** How the app lays out its saved state, in the builder's words, so Clay
+  /** How the app lays out its saved state, in the builder's words, so the Agent
    *  can read and write the app's data later without reading its code. */
   dataGuide: string;
   /** single | tabs | sidebar, and the screens, in the builder's words. */
   layout?: string;
-  /** The records Clay may touch by name, declared with the app. */
+  /** The records the Agent may touch by name, declared with the app. */
   actions?: AppAction[];
   /** The app's places, declared for Clayware's own sidebar to draw. */
   screens?: AppScreen[];

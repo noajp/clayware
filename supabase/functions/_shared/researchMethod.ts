@@ -1,7 +1,7 @@
-// Clay's one research method, shared by the internal chat, Element
+// The Agent's one research method, shared by the internal chat, Element
 // execution, Portfolio conversation, and the external MCP guide. Keeping
 // the words here prevents the guide from promising a deep-research pattern
-// that Clay itself never receives. Each surface adds only where its result
+// that the Agent itself never receives. Each surface adds only where its result
 // belongs (a chat answer, an artifact, or a completion report).
 
 /** The surface-independent part of 調査のやり方. */

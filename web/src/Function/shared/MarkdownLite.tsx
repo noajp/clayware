@@ -9,7 +9,7 @@ import { MermaidDiagram } from './MermaidDiagram';
 // The parser never produces HTML, so nothing in the text can inject markup.
 
 /** How the text is set. `ui` sits among other UI at 13px (comments, reports
- *  in a panel). `reading` is for prose read top to bottom — Clay's answers:
+ *  in a panel). `reading` is for prose read top to bottom — the Agent's answers:
  *  15px, a wider line, room between blocks, and headings a step above the
  *  body. Its weight is 450 so Japanese takes Hiragino W4: at the body's 400
  *  it takes W3, whose thin strokes read grey beside Inter on a light page. */

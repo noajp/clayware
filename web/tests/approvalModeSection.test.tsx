@@ -52,9 +52,9 @@ describe('ApprovalModeSection', () => {
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
   });
 
-  it("shows the selected mode's description in the caption slot", () => {
+  it("carries the selected mode's description on the row's hint", () => {
     renderSection();
-    expect(screen.getByText(/Only a critical call asks/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Only a critical call asks/ })).toBeTruthy();
   });
 
   it("choosing a segment calls the data layer's setter with that mode", async () => {
@@ -76,7 +76,7 @@ describe('ApprovalModeSection', () => {
     for (const r of screen.getAllByRole('radio')) {
       expect((r as HTMLButtonElement).disabled).toBe(true);
     }
-    expect(screen.getByText(/Only Space owners can change the approval mode\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Only Space owners can change the approval mode\./ })).toBeTruthy();
   });
 
   it('keeps the change history behind a disclosure row', () => {

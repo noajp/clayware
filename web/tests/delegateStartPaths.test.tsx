@@ -46,7 +46,7 @@ vi.mock('@/hooks/elementData', () => ({
 afterEach(cleanup);
 
 const element = { id: 'el-1', object_id: null, title: 'Smoke', status: 'todo', labels: [], assignees: [] } as unknown as ElementWithDetails;
-const aiWorker = { id: 'w-ai', name: 'Clay', type: 'ai_agent', user_id: null } as unknown as Worker;
+const aiWorker = { id: 'w-ai', name: 'Agent', type: 'ai_agent', user_id: null } as unknown as Worker;
 
 function renderMenu(onDelegateToAi: () => void) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -111,7 +111,7 @@ describe('DelegateToAiForm — the dialog’s content', () => {
           onStart={onStart} onStarted={() => {}} onViewRun={onViewRun} />
       </I18nProvider>,
     );
-    expect(screen.getByText(/The agent is already working on this Element/)).toBeTruthy();
+    expect(screen.getByRole('status', { name: /The agent is already working on this Element/ })).toBeTruthy();
     const runButton = screen.getByRole('button', { name: 'Run' }) as HTMLButtonElement;
     expect(runButton.disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'View the run' }));
@@ -128,7 +128,7 @@ describe('DelegateToAiForm — the dialog’s content', () => {
       </I18nProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
-    expect(await screen.findByText(/The agent is already working on this Element/)).toBeTruthy();
+    expect(await screen.findByRole('status', { name: /The agent is already working on this Element/ })).toBeTruthy();
   });
 });
 

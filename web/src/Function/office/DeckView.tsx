@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import type { Deck, DeckItem, DeckSlide, TextBody } from './deckLayout';
+import type { Deck, DeckCell, DeckItem, DeckSlide, TextBody } from './deckLayout';
 import { presetPath } from './presetGeometry';
 import SheetChartView from './SheetChart';
 import { EditableRuns, OfficeCanvas, runCss, useElementSize } from './officeViewParts';
@@ -149,7 +149,8 @@ function DeckItemView({ item, editAt = null, changes = null }: { item: DeckItem;
           {item.rows.map((row, i) => (
             <tr key={i} style={{ height: row.h }}>
               {row.cells.map((cell, j) => cell.skip ? null : (
-                <td key={j} colSpan={cell.span} className="relative align-top" style={{ background: cell.fill ?? undefined }}>
+                <td key={j} colSpan={cell.span} className={cell.text.anchor === 'middle' ? 'relative align-middle' : cell.text.anchor === 'bottom' ? 'relative align-bottom' : 'relative align-top'}
+                  style={{ background: cell.fill ?? undefined, ...cellEdges(cell.edges) }}>
                   <DeckText text={cell.text} />
                 </td>
               ))}
@@ -199,3 +200,8 @@ function DeckItemView({ item, editAt = null, changes = null }: { item: DeckItem;
   );
 }
 
+/** A table cell's own rules as borders; one it does not set stays undrawn. */
+function cellEdges(edges: DeckCell['edges']): React.CSSProperties {
+  const [t, r, b, l] = edges.map((e) => (e ? `${e.width}px solid ${e.color}` : undefined));
+  return { borderTop: t, borderRight: r, borderBottom: b, borderLeft: l };
+}

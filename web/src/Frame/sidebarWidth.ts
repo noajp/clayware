@@ -1,5 +1,5 @@
 // The one width every sidebar shares — the Workspace's, and the panels the
-// Inbox and Clay keep beside their screens. Dragging any of their edges sets
+// Inbox and the Agent keep beside their screens. Dragging any of their edges sets
 // it for all of them: it is kept in this browser and drawn through
 // `--sidebar-width`, and the change is announced so a sidebar already on
 // screen takes it up.

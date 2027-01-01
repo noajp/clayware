@@ -12,7 +12,7 @@ import {
   HEARTBEAT_CADENCES, HEARTBEAT_TIMEZONES, tickState, type HeartbeatSettings as Settings,
 } from './heartbeatModel';
 
-// The Space's heartbeat: Clay wakes on a cadence, inspects what has
+// The Space's heartbeat: The Agent wakes on a cadence, inspects what has
 // been left waiting, and speaks only when there is something worth
 // saying. Changing it is an owner's act (the RPC names the caller as
 // the wake's actor); members read the settings and the wake history —
@@ -99,7 +99,7 @@ export function HeartbeatSettings({ spaceId, isOwner }: { spaceId: string; isOwn
   return (
     <SettingsIsland
       title={t('Heartbeat')}
-      description={t('Clay wakes on a cadence, looks at what has been left waiting in this Space, and speaks only when there is something worth saying. A wake never acts — it only notifies.')}
+      description={t('The Agent wakes on a cadence, looks at what has been left waiting in this Space, and speaks only when there is something worth saying. A wake never acts — it only notifies.')}
     >
       <ToggleRow
         label={t('Heartbeat')}
@@ -108,7 +108,8 @@ export function HeartbeatSettings({ spaceId, isOwner }: { spaceId: string; isOwn
         onChange={(v) => void save({ ...settings, enabled: v })}
         caption={!isOwner
           ? t('Only Space owners can change the heartbeat.')
-          : saving ? t('Saving…') : undefined}
+          : undefined}
+        saving={saving}
       />
       {saveError && <p role="alert" className="px-5 py-3 text-[12px] text-[var(--status-danger)]">{t("Couldn't save the heartbeat settings: {error}", { error: saveError })}</p>}
 
@@ -131,7 +132,7 @@ export function HeartbeatSettings({ spaceId, isOwner }: { spaceId: string; isOwn
               </Button>
             </SettingRow>
           )}
-          <SettingRow label={t('Cadence')} desc={t('How often Clay wakes to inspect what has been left waiting.')}>
+          <SettingRow label={t('Cadence')} desc={t('How often the Agent wakes to inspect what has been left waiting.')}>
             <SelectControl
               value={cadence.label}
               options={HEARTBEAT_CADENCES.map((c) => c.label)}

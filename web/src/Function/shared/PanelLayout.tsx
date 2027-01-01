@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ButtonAppearanceProvider } from '@/ui/button';
 import { ActionsButton, MORE_BUTTON, type ActionItem } from '@/Function/shared/ActionMenus';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
@@ -40,8 +40,10 @@ export function PanelBody({ children }: { children: ReactNode }) {
 /** A group in the body, headed as a sidebar's sections are: its name (a fold
  *  toggle), its own buttons at the right ("+" to add to it), and, on hover,
  *  its "…". */
-export function PanelGroup({ title, count, open, onToggle, menu, actions, children }: {
+export function PanelGroup({ title, icon, count, open, onToggle, menu, actions, children }: {
   title: string;
+  /** What the group is, before its name. */
+  icon?: ReactNode;
   /** How many it holds, beside the name. */
   count?: number;
   open: boolean;
@@ -57,6 +59,7 @@ export function PanelGroup({ title, count, open, onToggle, menu, actions, childr
       <div className="group/srow mb-1 flex h-6 items-center gap-1 pr-1">
         <button type="button" onClick={onToggle} aria-expanded={open}
           className="flex h-6 min-w-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:text-foreground">
+          {icon && <span className="flex shrink-0">{icon}</span>}
           <span className="truncate">{title}</span>
           {count ? <span className="tabular-nums">{count}</span> : null}
           <DisclosureTriangle open={open} />
@@ -82,28 +85,6 @@ export function PanelGroupButton({ label, onClick, pressed, children }: { label:
 /** What a group says in place of rows. */
 export function PanelNote({ children }: { children: ReactNode }) {
   return <p className="px-2 py-1 text-[12px] text-muted-foreground/70">{children}</p>;
-}
-
-/** The ids a person pinned in one list, kept in this browser. */
-export function usePinned(key: string) {
-  const storageKey = `clayware:pinned:${key}`;
-  const [pinned, setPinned] = useState<string[]>(() => {
-    if (typeof window === 'undefined') return [];
-    try {
-      const raw = JSON.parse(window.localStorage.getItem(storageKey) ?? '[]');
-      return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
-    } catch {
-      return [];
-    }
-  });
-  const toggle = useCallback((id: string) => {
-    setPinned((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try { window.localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* kept for this session */ }
-      return next;
-    });
-  }, [storageKey]);
-  return { pinned, isPinned: (id: string) => pinned.includes(id), toggle };
 }
 
 /** A search box at the top of the body, shown once Search is pressed. */

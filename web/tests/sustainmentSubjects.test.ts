@@ -44,7 +44,7 @@ function claim(type: string, fields: Row, extra: Row = {}): Row {
   return {
     id: n, seq, function_id: FN, function_published_at: '2026-10-01T00:00:00Z', action: 'assert', type_key: type, kind: null,
     fields, target_id: null, source: 'ai', intake_key: null, row_key: null, occurred_on: null,
-    recorded_at: `2026-10-${String(seq).padStart(2, '0')}T09:00:00Z`, recorded_by: null, agent: 'Clay', note: null, evidence: null, step: null, final: null,
+    recorded_at: `2026-10-${String(seq).padStart(2, '0')}T09:00:00Z`, recorded_by: null, agent: 'Agent', note: null, evidence: null, step: null, final: null,
     ...extra,
   };
 }
@@ -150,7 +150,7 @@ describe('subjectHistory', () => {
       [l.draft, l.reversal, l.fixed, l.serve, l.served, l.ps, l.t9002, l.apply, l.blankApply, l.note].map((r) => r.id),
     );
     const of = (row: Row) => got.history.find((r: Row) => r.id === row.id);
-    expect(of(l.draft)).toMatchObject({ line: l.draft.id, type: 'claim', tie: null, source: 'ai', agent: 'Clay' });
+    expect(of(l.draft)).toMatchObject({ line: l.draft.id, type: 'claim', tie: null, source: 'ai', agent: 'Agent' });
     expect(of(l.reversal)).toMatchObject({ line: l.draft.id, type: 'claim', tie: null });
     expect(of(l.served)).toMatchObject({ line: l.serve.id, type: 'serve', tie: 1 });
     expect(of(l.ps)).toMatchObject({ type: 'ps', tie: 2, note: '2026-10-14 に届いた', fields: { late: true } });

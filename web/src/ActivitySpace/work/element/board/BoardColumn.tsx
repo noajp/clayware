@@ -3,7 +3,7 @@
 import type React from 'react';
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
-import { Hand } from '@/ui/icons';
+import { Clock, MessageSquare, ShieldCheck, User } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { extractPlainText } from '@/Function/notebook/contentUtils';
 import type { WaitingReason } from '@/ActivitySpace/work/object/chain/waiting';
@@ -105,20 +105,28 @@ function reasonLabel(reason: WaitingReason, t: Translate): string {
   }
 }
 
-/** On a card that waits — in whatever column it sits. It says why:
+const WAIT_ICON: Partial<Record<WaitingReason['kind'], typeof User>> = {
+  approval: ShieldCheck, answer: MessageSquare, paused: Clock,
+};
+
+function WaitingMark({ label, className, style, children }: { label: string; className?: string; style?: React.CSSProperties; children: React.ReactNode }) {
+  return <span role="img" title={label} aria-label={label} style={style} className={cn('mt-px inline-flex size-5 shrink-0 items-center justify-center', className)}>{children}</span>;
+}
+
+/** On a card that waits — in whatever column it sits. An icon per reason,
+ *  its words on hover:
  *  warning-toned when a person's act unblocks it, danger for blocked,
  *  muted when it waits on work, not a person. */
 export function WaitingChip({ reason }: { reason: WaitingReason }) {
   const { t } = useI18n();
+  const label = [reasonLabel(reason, t), reason.detail].filter(Boolean).join(' · ');
   if (!reason.needsPerson) {
-    return <Chip className="mt-px" title={reason.detail ?? undefined}>{reasonLabel(reason, t)}</Chip>;
+    return <WaitingMark label={label} className="text-muted-foreground"><Clock size={14} aria-hidden="true" /></WaitingMark>;
   }
   const tone = reason.kind === 'blocked' ? DANGER : WARNING;
+  const Icon = WAIT_ICON[reason.kind] ?? User;
   return (
-    <Chip className="mt-px border-transparent" title={reason.detail ?? undefined}
-      style={{ color: tone, background: `color-mix(in srgb, ${tone} 14%, transparent)` }}>
-      <Hand size={12} className="shrink-0" />{reasonLabel(reason, t)}
-    </Chip>
+    <WaitingMark label={label} style={{ color: tone }}><Icon size={14} aria-hidden="true" /></WaitingMark>
   );
 }
 

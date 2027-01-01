@@ -9,7 +9,7 @@ import type { MissionContext } from './MissionPanels';
 import { MissionExecutionPanel } from './MissionExecution';
 import type { BoardOrientation } from '@/Function/shared/boardOrientation';
 import type { ElementWithDetails, PortfolioDelegation } from '@/types/database';
-import { missionElementRow, type MissionElementRow, type MissionMeasureRow } from './missionModel';
+import { missionElementRow, type FleetObjectRow, type MissionElementRow, type MissionMeasureRow } from './missionModel';
 
 // The mission part of a Portfolio's Execution tab. Reads the Portfolio's intents from
 // the page's PortfolioIntentProvider and the runs, artifacts, approvals and
@@ -24,7 +24,7 @@ export function PortfolioMission({ portfolioId, portfolioName, spaceId, objects,
   onDefinitionChange: (id: string | null) => Promise<void>;
   spaceId: string | null;
   /** The Portfolio's Objects with their Elements. */
-  objects: { id: string; name: string; icon?: string | null; color?: string | null; elements?: ElementWithDetails[] }[];
+  objects: (FleetObjectRow & { elements?: ElementWithDetails[] })[];
   /** Elements or measures were written: the page re-reads its Objects. */
   onChanged: () => void;
   onOpenObject?: (objectId: string) => void;
@@ -74,7 +74,8 @@ export function PortfolioMission({ portfolioId, portfolioName, spaceId, objects,
   return (
       <MissionExecutionPanel ctx={ctx} details={details} orientation={orientation} via={via}
         onOpenObject={onOpenObject}
-        objects={objects.map((o) => ({ id: o.id, name: o.name, icon: o.icon ?? null, color: o.color ?? null }))}
+        objects={objects.map((o) => ({ id: o.id, name: o.name, icon: o.icon ?? null, color: o.color ?? null,
+          description: o.description ?? null, type: o.type ?? null, lead_id: o.lead_id ?? null, due_date: o.due_date ?? null }))}
         aiWorkers={workers.filter((w) => w.type === 'ai_agent' && w.status !== 'inactive')}
         people={workers.filter((w) => w.type === 'human' && w.status !== 'inactive')}
         ensureRoot={intent?.ensureRoot ?? (() => Promise.reject(new Error('no intent')))} />

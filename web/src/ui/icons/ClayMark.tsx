@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-// Clay's face as a mark: a hexagon lying on its side with two upright eyes.
-// Where it stands for Clay itself (the rail) it is alive: at rest it glances
-// about now and then and blinks; elsewhere it is still at rest. While Clay
+// The Agent's face as a mark: a hexagon lying on its side with two upright eyes.
+// Where it stands for the Agent itself (the rail) it is alive: at rest it glances
+// about now and then and blinks; elsewhere it is still at rest. While the Agent
 // works it looks around, spins, divides into two and then four, the halves
-// look at each other, and they come back together into one. When Clay is
+// look at each other, and they come back together into one. When the Agent is
 // doing several things at once — calls running side by side, Elements it has
 // handed to runs — it divides into that many (2, 4 or 8) and stays divided,
 // each one hopping in turn, until they are done.
@@ -76,16 +76,16 @@ export function clayCellsFor(n: number): number {
 
 export function ClayMark({ size = 16, working = false, cells = 1, alive = false, className, style, label }: {
   size?: number;
-  /** Glance about and blink at rest too (the rail's Clay); otherwise it is
-   *  still until Clay works. */
+  /** Glance about and blink at rest too (the rail's the Agent); otherwise it is
+   *  still until the Agent works. */
   alive?: boolean;
-  /** Clay is at work: it goes through its loop. */
+  /** The Agent is at work: it goes through its loop. */
   working?: boolean;
-  /** How many things Clay is doing at once; it divides into that many (2, 4 or 8). */
+  /** How many things the Agent is doing at once; it divides into that many (2, 4 or 8). */
   cells?: number;
   className?: string;
   style?: React.CSSProperties;
-  /** Its name, where the mark stands for Clay on its own; decorative otherwise. */
+  /** Its name, where the mark stands for the Agent on its own; decorative otherwise. */
   label?: string;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -184,7 +184,7 @@ export function ClayMark({ size = 16, working = false, cells = 1, alive = false,
       if (stopped) return;
       // Keep drawing while something moves; at rest, sleep until the next glance or blink.
       if (moving || ticks.length) { start(); return; }
-      // A still mark sleeps until Clay works.
+      // A still mark sleeps until the Agent works.
       if (!state.current.alive && !state.current.working) return;
       const next = Math.min(...shown().map((b) => Math.min(b.nextGlance, b.nextBlink)));
       later(Math.max(16, next - performance.now()), start);
@@ -254,7 +254,7 @@ export function ClayMark({ size = 16, working = false, cells = 1, alive = false,
       }));
     };
 
-    // The loop while Clay works; it ends when the work does, or a new loop
+    // The loop while the Agent works; it ends when the work does, or a new loop
     // replaces it, and leaves it as one.
     const run = async (my: number) => {
       const alive = () => my === gen && !stopped;

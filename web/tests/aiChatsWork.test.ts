@@ -1,5 +1,6 @@
+import { faceOf } from '@/AIP/ai/AiFace';
 import { describe, expect, it } from 'vitest';
-import { aiIdForSession, chatAiId, chatsByAi, standingAiById, standingAis, type AiDefinition } from '@/AIP/ai/aiCreatorModel';
+import { aiIdForSession, agentsOfChat, chatAiId, standingAiById, standingAis, type AiDefinition } from '@/AIP/ai/aiCreatorModel';
 import { withSessionAi } from '@/hooks/useAiConversations';
 import { patchWorkElements, unfiledRequests, workElementIds, workTree, type WorkElement } from '@/AIP/ai/aiWorkModel';
 import type { ClayRequest } from '@/AIP/ai/clayRequestModel';
@@ -16,7 +17,7 @@ describe('chats under each AI', () => {
     ai('researcher', { presetKey: 'researcher' }), ai('mine'),
   ], ['clay', 'researcher']);
 
-  it('no pick is the Clay slot, as the server runs it', () => {
+  it('no pick is the Agent slot, as the server runs it', () => {
     expect(aiIdForSession(null, ais)).toBe('my-clay');
   });
 
@@ -24,28 +25,23 @@ describe('chats under each AI', () => {
     expect(aiIdForSession('clay-preset', ais)).toBe('my-clay');
   });
 
-  it('each AI holds its own chats, several at once', () => {
-    const by = chatsByAi([
-      { id: 'a', current_ai_definition_id: 'researcher' },
-      { id: 'b', current_ai_definition_id: 'researcher' },
-      { id: 'c', current_ai_definition_id: null },
-      { id: 'd', current_ai_definition_id: 'mine' },
-    ], ais);
-    expect(by.get('researcher')?.map((s) => s.id)).toEqual(['a', 'b']);
-    expect(by.get('my-clay')?.map((s) => s.id)).toEqual(['c']);
-    expect(by.get('mine')?.map((s) => s.id)).toEqual(['d']);
+  it('a face is the one its person gave it, and the Agent as it came has no colour of its own', () => {
+    const [mine] = ais.filter((a) => a.id === 'mine');
+    expect(faceOf({ ...mine, avatarIcon: 'glyph:Flag', avatarColor: '#4a6fc9' })).toMatchObject({ avatarIcon: 'glyph:Flag', avatarColor: '#4a6fc9' });
+    expect(faceOf({ ...mine, presetKey: 'clay', avatarColor: '#c96f4a' })).toMatchObject({ job: 'clay', avatarColor: null });
   });
 
-  it('a pick noted on the list files the new chat under that AI at once', () => {
-    // The insert reads the row back without the AI column, so the
-    // listed row starts with no pick — Clay's, until the pick written
-    // to the database is noted here too.
-    const listed = [{ id: 'new', folder_id: null, title: '', updated_at: '', current_ai_definition_id: undefined }];
-    expect(chatsByAi(listed, ais).get('my-clay')?.map((s) => s.id)).toEqual(['new']);
-    const noted = withSessionAi(listed, 'new', 'mine');
-    expect(chatsByAi(noted, ais).get('mine')?.map((s) => s.id)).toEqual(['new']);
-    expect(chatsByAi(noted, ais).get('my-clay')).toEqual([]);
-    expect(withSessionAi(noted, 'elsewhere', 'researcher')).toEqual(noted);
+  it('a chat is with its pick, or with its team in order', () => {
+    const at = (current_ai_definition_id: string | null, ai_team: string[] | null = null) =>
+      ({ id: 'x', title: '', current_ai_definition_id, updated_at: '2026-12-01', ai_team });
+    expect(agentsOfChat(at('researcher'), ais).map((a) => a.id)).toEqual(['researcher']);
+    expect(agentsOfChat(at(null), ais).map((a) => a.id)).toEqual(['my-clay']);
+    // An edited preset answers for the one that was picked.
+    expect(agentsOfChat(at('clay-preset', ['researcher', 'clay-preset']), ais).map((a) => a.id)).toEqual(['researcher', 'my-clay']);
+    // A team whose others can no longer be read is one Agent.
+    expect(agentsOfChat(at('mine', ['mine', 'gone']), ais).map((a) => a.id)).toEqual(['mine']);
+    // A pick noted on the list shows the new chat under that AI at once.
+    expect(agentsOfChat(withSessionAi([at(null)], 'x', 'mine')[0], ais).map((a) => a.id)).toEqual(['mine']);
   });
 
   it('the chat on screen is with the picked AI, draft or kept', () => {
@@ -109,7 +105,7 @@ describe('work in the sidebar', () => {
 
 describe('whose memory it is', () => {
   const ais = standingAis([
-    ai('clay-preset', { presetKey: 'clay', name: 'Clay' }),
+    ai('clay-preset', { presetKey: 'clay', name: 'Agent' }),
     ai('my-clay', { basedOnPresetKey: 'clay', name: '相棒' }),
     ai('mine', { name: '調査員' }),
   ], ['clay']);

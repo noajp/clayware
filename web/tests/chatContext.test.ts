@@ -166,12 +166,12 @@ describe('chatContext (chat-prefix-freeze + CUX-00 + chat-wire-stable)', () => {
       actor: { agent: 'Clayware Copilot', userId: 'u1' }, ai,
     });
     // The frozen, shared prefix names nobody; the delta is the road.
-    expect(turn.staticSystem).not.toContain('あなたは Clay、');
-    expect(turn.staticSystem).not.toContain('Clay（あなた）');
+    expect(turn.staticSystem).not.toContain('あなたは Agent、');
+    expect(turn.staticSystem).not.toContain('Agent（あなた）');
     expect(turn.aiSection).toContain('あなたは「テストAI」です');
     // And the driver actually takes that road: the section used to
     // sit in a context block no driver read, so a test AI answered
-    // as Clay in production.
+    // as the Agent in production.
     const driver = readFileSync(
       new URL('../../supabase/functions/clay/engine/drivers/chat.ts', import.meta.url), 'utf8');
     expect(driver).toContain('aiDefinitionSection: turn.aiSection');
@@ -181,11 +181,11 @@ describe('chatContext (chat-prefix-freeze + CUX-00 + chat-wire-stable)', () => {
     const first = ctxMod.buildTurnContextDelta({ ...input, announced: { date: 'ユーザーの業務日付: 2026-12-17' } });
     expect(first.deltaText).toContain('あなたは「テストAI」です');
     expect(first.deltaText).toContain('役割は「本番実証の相棒」です');
-    expect(first.deltaText).toContain('あなたは Clay ではありません');
+    expect(first.deltaText).toContain('Agent は Clayware のAIの総称');
     expect(ctxMod.buildTurnContextDelta({ ...input, announced: first.nextAnnounced }).deltaText).toBeNull();
 
     // A switch or an edit announces the new face; no definition
-    // announces Clay again rather than leaving the old face on.
+    // announces the Agent again rather than leaving the old face on.
     const switched = ctxMod.buildTurnContextDelta({
       context: { today: '2026-12-17' },
       aiDefinitionSection: defMod.aiDefinitionSection({ ...ai, name: '調査員', role: '裏取る' }),
@@ -195,7 +195,7 @@ describe('chatContext (chat-prefix-freeze + CUX-00 + chat-wire-stable)', () => {
     const gone = ctxMod.buildTurnContextDelta({
       context: { today: '2026-12-17' }, announced: switched.nextAnnounced,
     });
-    expect(gone.deltaText).toContain('あなたは Clay です');
+    expect(gone.deltaText).toContain('あなたは「ヘキサゴン」です');
     expect(gone.deltaText).toContain('引き継がないで');
   });
 

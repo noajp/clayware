@@ -24,7 +24,7 @@
 | GET | `/initiatives/{id}` | Portfolio の意図と、実行する Object | — |
 | GET | `/sustainments` | Space の Sustainment と、その機能の id・名前・状態 | `spaceId`（必須） |
 | GET | `/sustainment-functions/{id}` | 機能の定義書（`sustainment/v0`）と、公開の前に書き足すこと（`publishGaps`） | — |
-| POST | `/elements` | Element を作る（201） | `objectId` `title`（必須） `description` `status` `type` `due_date` `labels` `assigneeWorkerIds` `basisIntentIds` |
+| POST | `/elements` | Element を作る（201） | `objectId` `title`（必須） `description` `status` `type` `due_date` `labels` `assigneeWorkerIds` `approverWorkerIds` `basisIntentIds` |
 | PATCH | `/elements/{id}` | Element を更新する | `title` `description` `status` `type` `due_date`（`null` で解除） `estimated_hours` `progress`（0〜100） `labels` |
 | POST | `/elements/{id}/comments` | コメントする（201） | `body`（必須） |
 | POST | `/elements/{id}/assignees` | Worker を担当にする | `workerId`（必須） |

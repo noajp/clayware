@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 
-// Clay's Office files (_shared/officeFiles.ts + fileTools' createDocument):
+// The Agent's Office files (_shared/officeFiles.ts + fileTools' createDocument):
 // each comes out as a ZIP an Office reader opens — checked here with JSZip
 // (the container and its CRCs) and with the app's own readers, the ones the
-// Files preview draws them with, so a file Clay makes is a file the app shows.
+// Files preview draws them with, so a file the Agent makes is a file the app shows.
 
 // The app's readers parse XML with the browser's DOMParser.
 const JSDOM_MODULE = 'jsdom';

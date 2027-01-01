@@ -223,7 +223,7 @@ export async function notifyConnectionAskOwners(
   for (const o of owners ?? []) {
     const { error } = await admin.from("notifications").insert({
       recipient_id: (o as { user_id: string }).user_id,
-      actor_name: "Clayware Agent",
+      actor_name: "Agent",
       kind: "status_change",
       title: args.name,
       body: `${args.waitingFor.slice(0, 300)} — ${ENTRY_LABELS[args.entry]}。接続はオーナーが行います。Settings › Connectors の確認事項から接続できます。`,

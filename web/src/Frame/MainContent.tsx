@@ -1,6 +1,7 @@
 'use client';
 
 import { ClaywareCopilotPanel } from '@/AIP/ai/ClaywareCopilotPanel';
+import { ThreadView } from '@/ActivitySpace/action/chat/ThreadView';
 import type { CopilotSubject } from '@/AIP/ai/useClaywareCopilot';
 import dynamic from 'next/dynamic';
 import type { NavigationState } from '@/types/navigation';
@@ -195,8 +196,12 @@ export function MainContent({ activeActivity, navigation, onNavigate, onViewChan
             </div>
           )}
 
-          {/* The AI on a screen of its own — the same conversation as the pop-up. */}
-          {activeActivity === 'ai' && <ClaywareCopilotPanel variant="page" open onOpenChange={() => {}} subject={aiSubject} onMinimize={onMinimizeAi} />}
+          {/* Chat: a conversation with a person or a group, or an Agent's — the
+              same one as the pop-up's. */}
+          {activeActivity === 'ai' && navigation.chatThreadId && (
+            <ThreadView key={navigation.chatThreadId} threadId={navigation.chatThreadId} onLeft={() => onNavigate({ chatThreadId: null })} />
+          )}
+          {activeActivity === 'ai' && !navigation.chatThreadId && <ClaywareCopilotPanel variant="page" open onOpenChange={() => {}} subject={aiSubject} onMinimize={onMinimizeAi} />}
 
           {activeActivity === 'profile' && <ProfileView tab={navigation.profileTab ?? null} onNavigate={onNavigate} onViewChange={onViewChange} />}
 

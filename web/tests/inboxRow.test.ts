@@ -12,6 +12,13 @@ describe('inboxRowText', () => {
     expect(inboxRowText({ title: '担当は誰にしますか？', body: null, element: null }))
       .toEqual({ subject: '担当は誰にしますか？', event: null, detail: null });
   });
+  it('leads with the Element when the title is the server’s own sentence, keeping a decision', () => {
+    const element = { title: '日程の変更を承認する' };
+    expect(inboxRowText({ title: 'You were added to 日程の変更を承認する', body: null, element }))
+      .toEqual({ subject: '日程の変更を承認する', event: null, detail: null });
+    expect(inboxRowText({ title: '高橋 誠 changes requested "日程の変更を承認する"', body: '日付を確かめて', element }))
+      .toEqual({ subject: '日程の変更を承認する', event: 'Changes requested', detail: '日付を確かめて' });
+  });
 });
 
 describe('readableBody', () => {

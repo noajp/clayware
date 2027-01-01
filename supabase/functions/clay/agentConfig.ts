@@ -88,7 +88,7 @@ function claudeNamed(model: string): boolean {
 
 export function resolveAgentConfig(worker: WorkerConfigRow | null, weight: unknown = null, startedOn: string | null = null): ResolvedAgentConfig {
   const w = record(worker?.ai_config);
-  const agentName = text(worker?.name) ?? "Clayware Agent";
+  const agentName = text(worker?.name) ?? "Agent";
   const providerId = text(w.provider);
   const workerModel = text(worker?.ai_model);
   let disabledReason: string | null = null;

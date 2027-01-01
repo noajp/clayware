@@ -2,7 +2,8 @@
 
 import type React from 'react';
 import { useRef } from 'react';
-import { ChevronDown } from '@/ui/icons';
+import { ChevronDown, Loader2 } from '@/ui/icons';
+import { InfoHint } from '@/Function/shared/InfoHint';
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
   MenuCheck,
@@ -27,11 +28,9 @@ export function SettingsIsland({
   return (
     <section aria-label={title || undefined}>
       {(title || description) && (
-        <div className="mb-2.5">
+        <div className="mb-2.5 flex items-center gap-1.5">
           {title && <Heading className={`${FONT.lg} text-foreground`}>{title}</Heading>}
-          {description && (
-            <p className="mt-0.5 text-[12px] text-muted-foreground">{description}</p>
-          )}
+          {description && <InfoHint>{description}</InfoHint>}
         </div>
       )}
       <div className={`${SETTINGS_ISLAND} divide-y divide-[var(--border-subtle)]`}>
@@ -41,15 +40,17 @@ export function SettingsIsland({
   );
 }
 
-/** The settings row: title + one-line explanation (+ optional caption for
- *  state, not explanation), control on the right. Rows carry the island's
+/** The settings row: title, its explanation and caption behind one small
+ *  icon, control on the right; a spinner while it saves. Rows carry the island's
  *  horizontal padding so hairlines run full-bleed; `flush` drops it for a
  *  row embedded in another padded container (a dialog). */
 export function SettingRow({
-  label, desc, caption, icon, children, flush = false,
+  label, desc, caption, saving = false, icon, children, flush = false,
 }: {
-  label: string; desc?: string; caption?: string; icon?: React.ReactNode; children: React.ReactNode; flush?: boolean;
+  label: string; desc?: string; caption?: string; saving?: boolean; icon?: React.ReactNode; children: React.ReactNode; flush?: boolean;
 }) {
+  const { t } = useI18n();
+  const note = [desc, caption].filter(Boolean).join(' ');
   return (
     // The control wraps under the title when both do not fit on one line
     // (a phone): the title keeps a readable width instead of a word a line.
@@ -61,9 +62,11 @@ export function SettingRow({
           </span>
         )}
         <div className="min-w-0">
-          <div className="text-[13px] font-medium text-foreground">{label}</div>
-          {desc && <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{desc}</div>}
-          {caption && <div className="mt-1 text-[11px] text-muted-foreground">{caption}</div>}
+          <div className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+            <span className="min-w-0">{label}</span>
+            {note && <InfoHint>{note}</InfoHint>}
+            {saving && <span role="status" title={t('Saving…')} aria-label={t('Saving…')} className="inline-flex text-muted-foreground"><Loader2 size={12} className="animate-spin" aria-hidden="true" /></span>}
+          </div>
         </div>
       </div>
       <div className="max-w-full shrink-0">{children}</div>
@@ -80,9 +83,11 @@ export function SettingField({
 }: { label: string; hint?: string; children: React.ReactNode; flush?: boolean; htmlFor?: string }) {
   return (
     <div className={flush ? '' : 'px-5 py-3.5'}>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-[12px] font-medium text-[var(--text-tertiary)]">{label}</label>
+      <div className="mb-1.5 flex items-center gap-1.5">
+        <label htmlFor={htmlFor} className="text-[12px] font-medium text-[var(--text-tertiary)]">{label}</label>
+        {hint && <InfoHint>{hint}</InfoHint>}
+      </div>
       {children}
-      {hint && <div className="mt-1.5 text-[12px] text-muted-foreground">{hint}</div>}
     </div>
   );
 }
@@ -232,13 +237,13 @@ export function SelectControl({
 }
 
 export function ToggleRow({
-  label, desc, caption, icon, value, onChange, disabled = false, flush = false,
+  label, desc, caption, saving, icon, value, onChange, disabled = false, flush = false,
 }: {
-  label: string; desc?: string; caption?: string; icon?: React.ReactNode; value: boolean;
+  label: string; desc?: string; caption?: string; saving?: boolean; icon?: React.ReactNode; value: boolean;
   onChange: (v: boolean) => void; disabled?: boolean; flush?: boolean;
 }) {
   return (
-    <SettingRow label={label} desc={desc} caption={caption} icon={icon} flush={flush}>
+    <SettingRow label={label} desc={desc} caption={caption} saving={saving} icon={icon} flush={flush}>
       <Switch label={label} value={value} onChange={onChange} disabled={disabled} roomy />
     </SettingRow>
   );

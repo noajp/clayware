@@ -59,12 +59,12 @@ function cronProblem(cron: string): string | null {
 }
 
 /** The Automations, one row each; a row opens the automation in the
- *  builder, with its Input / Clay / Output zones. */
+ *  builder, with its Input / the Agent / Output zones. */
 export function AutomationsSection({ spaceId, creating, onCreatingChange, builderCreating, onBuilderCreatingChange, openId, onOpen, onOpenElement }: {
   spaceId: string | null;
   creating: boolean;
   onCreatingChange: (creating: boolean) => void;
-  /** The "Build with Clay" door is open: a builder draft form
+  /** The "Build with the Agent" door is open: a builder draft form
    *  (PR4), beside the direct-bind form the `creating` door opens. */
   builderCreating: boolean;
   onBuilderCreatingChange: (creating: boolean) => void;
@@ -251,7 +251,7 @@ function NewAutomation({ spaceId, objects, sources, onCancel, onCreated }: {
 }
 
 /**
- * The "Build with Clay" door (Automation builder design §5.4,
+ * The "Build with the Agent" door (Automation builder design §5.4,
  * PR4): the second way a new automation begins. The picks here —
  * a name, the Object its Elements land in, a schedule — seed a
  * promotion draft (source_kind 'builder', body skeleton + binding
@@ -299,7 +299,7 @@ function BuilderDraftStart({ spaceId, objects, onCancel, onCreated }: {
   return (
     <div className="space-y-3 rounded-md border border-[var(--border-default)] p-3">
       <p className="text-[12px] text-muted-foreground">
-        {t('Clay drafts the harness from these picks. It goes live only after rehearsal and your review — nothing runs before that.')}
+        {t('The Agent drafts the harness from these picks. It goes live only after rehearsal and your review — nothing runs before that.')}
       </p>
       <label className="block">
         <span className="mb-1 block text-[12px] text-muted-foreground">{t('Name')}</span>

@@ -1,5 +1,5 @@
 // Shared generated-file tool & source for code execution outputs (run-code-execution):
-// Reused by both Clay's chat driver (copilotTurn.ts / chat.ts) and Element runs
+// Reused by both the Agent's chat driver (copilotTurn.ts / chat.ts) and Element runs
 // (execute.ts) so sandbox outputs land in Clayware attachments with the same
 // security rule: ONLY file_ids produced inside this run's own messages may be
 // fetched from Anthropic's Files API (the API key is shared across Spaces).

@@ -1,4 +1,4 @@
-// Clay layer (ATHP-022 Stage 2): the execute driver — the shared
+// The Agent layer (ATHP-022 Stage 2): the execute driver — the shared
 // turn-loop body for Element runs (execute / reply modes), moved
 // verbatim out of clay/index.ts. Shared declarations stay in
 // index.ts and are imported back (the codebase's established
@@ -2613,7 +2613,7 @@ export async function execute(a: ExecArgs): Promise<void> {
   }
 
   // A standing approval, written when a decision asks to remember it
-  // (decision.ts; Clay's chat driver shares the same writer).
+  // (decision.ts; the Agent's chat driver shares the same writer).
   const rememberApproval = makeRememberApproval({
     userDb, tools: integrationTools,
     addStep: (type, title, detail) => addStep(admin, run.id, type, title, detail),

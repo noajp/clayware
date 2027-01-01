@@ -12,7 +12,7 @@ import { documentTheme, standaloneAppDocument } from '@/Function/widget/generate
 
 /** A Sustainment built as a free-standing app from a request: the app
  *  itself, sandboxed, with the state the whole Space shares. Rebuilding it
- *  is a conversation with Clay (updateSustainmentApp), not a settings page. */
+ *  is a conversation with the Agent (updateSustainmentApp), not a settings page. */
 export function FreeApp({ sustainment, screen }: { sustainment: Sustainment; screen: string | null }) {
   const { t } = useI18n();
   const { app, loading, error, saveState, reportRuntimeError, rebuild } = useSustainmentApp(sustainment.id);
@@ -28,7 +28,7 @@ export function FreeApp({ sustainment, screen }: { sustainment: Sustainment; scr
     return (
       <div className="px-8 py-8">
         <p className="text-[14px] text-muted-foreground">
-          {app.buildError ?? (app.buildStuck ? t('Building this app stopped. Ask Clay to build it again.') : t('Building this app… it will appear here when it is ready.'))}
+          {app.buildError ?? (app.buildStuck ? t('Building this app stopped. Ask the Agent to build it again.') : t('Building this app… it will appear here when it is ready.'))}
         </p>
         {stopped && <Button type="button" variant="primary" size="sm" className="mt-4" onClick={() => void rebuild()}>{t('Try again')}</Button>}
       </div>

@@ -41,26 +41,22 @@ export function ClaudeCodeStatus({ element, scope }: { element: ElementWithDetai
     : claudeCodeBlockMessage(scope, t)
       ?? (!hasClaudeCodeAssignee ? t('No Claude Code Worker is assigned to it.') : t('Claude Code takes only To Do or In Progress Elements.'));
   const row = {
-    waiting: { glyph: <Clock size={16} className="text-muted-foreground" />, line: t('Waiting for Claude Code to pick it up'), word: t('Waiting'), tone: 'text-muted-foreground' },
-    working: { glyph: <Loader2 size={16} className="animate-spin text-[var(--accent-default)]" />, line: t('Claude Code is working on it'), word: t('Working'), tone: 'text-[var(--accent-default)]' },
-    stuck: { glyph: <AlertTriangle size={16} className="text-[var(--status-danger)]" />, line: t('Handed to Claude Code, but it will not be picked up'), word: t('Not picked up'), tone: 'text-[var(--status-danger)]' },
+    waiting: { glyph: <Clock size={16} className="text-muted-foreground" />, line: t('Waiting for Claude Code to pick it up') },
+    working: { glyph: <Loader2 size={16} className="animate-spin text-[var(--accent-default)]" />, line: t('Claude Code is working on it') },
+    stuck: { glyph: <AlertTriangle size={16} className="text-[var(--status-danger)]" />, line: t('Handed to Claude Code, but it will not be picked up') },
   }[state];
 
   return (
     <section>
       <div role="status" aria-live="polite" className="flex min-h-9 items-center gap-2.5 px-1 py-1.5">
-        {row.glyph}
-        <span className="min-w-0 flex-1 text-[13px] leading-snug text-foreground">{row.line}</span>
+        <span title={row.line} role="img" aria-label={row.line} className="inline-flex">{row.glyph}</span>
+        {state === 'stuck' && <span className="min-w-0 flex-1 text-[13px] leading-snug text-foreground">{row.line}</span>}
         {state === 'working' && element.branch && (
           <span className="max-w-[40%] shrink truncate rounded-md border border-border bg-muted/40 px-1.5 py-px font-mono text-[11px] text-foreground/80">{element.branch}</span>
         )}
-        <span className={`shrink-0 text-[12px] ${row.tone}`}>{row.word}</span>
       </div>
-      <p className="px-1 text-[12px] text-muted-foreground">
-        {state === 'waiting' ? t('The dispatcher on the developer’s Mac looks every minute; this changes when a session takes it.')
-          : state === 'working' ? t('Its progress arrives as comments below, and its pull request under Code changes.')
-          : why}
-      </p>
+      {/* Why it will not be picked up is for the person to act on, so it stays in words. */}
+      {state === 'stuck' && <p className="px-1 text-[12px] text-muted-foreground">{why}</p>}
     </section>
   );
 }

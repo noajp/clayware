@@ -141,7 +141,7 @@ export async function settleEvalRuns(
           const inp = trialObjectId && !seed.input.objectId
             ? { ...seed.input, objectId: trialObjectId }
             : seed.input;
-          await runCatalogTool(userDb, seed.tool, inp, { agent: "Clay Eval", userId: raw.triggered_by }, {
+          await runCatalogTool(userDb, seed.tool, inp, { agent: "The Agent Eval", userId: raw.triggered_by }, {
             entry: "panel",
             spaceId: raw.activity_space_id,
             runId: raw.id,
@@ -239,7 +239,7 @@ export async function settleEvalRuns(
         const inp = opened.trial_object_id && !chk.input?.objectId
           ? { ...(chk.input ?? {}), objectId: opened.trial_object_id }
           : (chk.input ?? {});
-        const r = await runCatalogTool(userDb, chk.tool, inp, { agent: "Clay Eval", userId: raw.triggered_by }, {
+        const r = await runCatalogTool(userDb, chk.tool, inp, { agent: "The Agent Eval", userId: raw.triggered_by }, {
           entry: "panel",
           spaceId: raw.activity_space_id,
           runId: raw.id,
@@ -362,7 +362,7 @@ export async function settleEvalRuns(
         });
         await admin.from("element_comments").insert({
           element_id: opened.eval_case_element_id,
-          author_name: "Clay Eval",
+          author_name: "The Agent Eval",
           body,
         }).then(() => {}, () => {});
       }

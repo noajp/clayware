@@ -212,9 +212,9 @@ export const Flag = glyph('Flag', {
   line: <path d="M3.75 2.25v11.5" />,
 });
 
-// The AI's mark is Clay's face: the hexagon with two eyes (ClayMark), still,
+// The AI's mark is the Agent's face: the hexagon with two eyes (ClayMark), still,
 // in the colour around it. It takes the icon props so every place that
-// showed a robot shows Clay.
+// showed a robot shows the Agent.
 export function Bot({ size = 24, className, style, 'aria-label': label }: IconProps) {
   const px = typeof size === 'number' ? size : Number.parseFloat(String(size)) || 16;
   return <ClayMark size={px} className={className} style={style} label={label} />;
@@ -300,7 +300,6 @@ const PENCIL = {
   cut: <path d="m9.55 4.15 2.3 2.3" />,
 };
 export const Pencil = glyph('Pencil', PENCIL);
-export const PenLine = glyph('PenLine', { ...PENCIL, line: <path d="M8.5 13.75h4.75" /> });
 
 export const Copy = glyph('Copy', {
   solid: <rect x="5.5" y="5.5" width="8" height="8" rx="1.8" />,
@@ -455,10 +454,6 @@ export const Pin = glyph('Pin', {
   line: <path d="M8 11.5v2.75" />,
 });
 
-export const Hand = scaledLine('Hand', [
-  'M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2', 'M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2', 'M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8',
-  'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15',
-]);
 export const Handshake = scaledLine('Handshake', [
   'm11 17 2 2a1 1 0 1 0 3-3', 'm14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4',
   'm21 3 1 11h-2', 'M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3', 'M3 4h8',
@@ -673,7 +668,6 @@ export const Scale = line('Scale', 'M8 2.5v11M5 13.5h6M3 4.5h10M3 4.5 1.5 8.4a1.
 export const CornerUpRight = line('CornerUpRight', 'M3.5 13v-4a3 3 0 0 1 3-3h6.5M9.75 2.75 13 6l-3.25 3.25');
 export const CornerDownRight = line('CornerDownRight', 'M3.5 3v4a3 3 0 0 0 3 3h6.5M9.75 6.75 13 10l-3.25 3.25');
 export const ArrowRightLeft = line('ArrowRightLeft', 'M3 5h10M10 2l3 3-3 3M13 11H3M6 8l-3 3 3 3');
-export const Activity = line('Activity', 'M1.75 8h2.5L6 3.75l3.75 8.5L11.5 8h2.75');
 export const ZoomIn = glyph('ZoomIn', { line: <><circle cx="7" cy="7" r="4.1" /><path d="m10.1 10.1 3.15 3.15M5.4 7h3.2M7 5.4v3.2" /></> });
 export const ZoomOut = glyph('ZoomOut', { line: <><circle cx="7" cy="7" r="4.1" /><path d="m10.1 10.1 3.15 3.15M5.4 7h3.2" /></> });
 

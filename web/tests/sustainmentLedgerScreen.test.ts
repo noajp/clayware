@@ -5,7 +5,7 @@ import type { FunctionDefinition } from '@/Function/sustainment/definition';
 
 // The screen reads the ledger with a copy of the tools' reading half
 // (supabase/functions/_shared/sustainment/sustainmentLedger.ts). The two must agree, or
-// the screen and Clay would see different claims standing.
+// the screen and the Agent would see different claims standing.
 const fn = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
 
 let seq = 0;
@@ -128,7 +128,7 @@ describe('a record\'s approval and its check, on the screen', () => {
   it('names everyone a step lets confirm: the role and the named people', () => {
     const t = (s: string, v?: Record<string, string>) => s.replace('{count}', v?.count ?? '');
     expect(whoLine({ role: 'member', workers: 2, ai: false }, t)).toBe('Space members, 2 named people');
-    expect(whoLine({ role: null, workers: 0, ai: true }, t)).toBe('Anyone who may confirm (Clay when sure)');
+    expect(whoLine({ role: null, workers: 0, ai: true }, t)).toBe('Anyone who may confirm (the Agent when sure)');
   });
 
   it('marks a reading that left fields to check', () => {

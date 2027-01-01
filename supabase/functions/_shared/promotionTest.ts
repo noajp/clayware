@@ -190,7 +190,7 @@ export async function notifyPromotionOwners(
     .select("user_id").eq("activity_space_id", draft.activity_space_id).eq("role", "owner");
   for (const owner of (owners ?? []) as { user_id: string }[]) {
     await admin.from("notifications").insert({
-      recipient_id: owner.user_id, actor_name: "Clayware Agent", kind: "promotion",
+      recipient_id: owner.user_id, actor_name: "Agent", kind: "promotion",
       promotion_draft_id: draft.id, title, body,
     }).then(() => {}, () => {});
   }
@@ -255,7 +255,7 @@ export async function settlePromotionRehearsal(
     const requesterId = draft.requester_id ?? draft.created_by;
     if (requesterId) {
       await admin.from("notifications").insert({
-        recipient_id: requesterId, actor_name: "Clayware Agent", kind: "promotion",
+        recipient_id: requesterId, actor_name: "Agent", kind: "promotion",
         promotion_draft_id: draft.id, title: "昇格の起草が失敗しました",
         body: `「${draft.name ?? "定義"}」の試走が ${MAX_PROMOTION_REVISIONS} 回失敗し、起草は失敗として記録されました（分類: ${outcome}）。`,
       }).then(() => {}, () => {});

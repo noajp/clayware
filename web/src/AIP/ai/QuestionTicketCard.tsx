@@ -94,7 +94,7 @@ export function QuestionTicketCard({
   return (
     <div className={compact ? 'space-y-3 rounded-lg border border-border/60 bg-card p-3.5' : 'space-y-6'}>
       <section className={compact ? '' : 'ai-surface p-5'}>
-        {/* In the chat the card stands under Clay's own answer, so it needs no
+        {/* In the chat the card stands under the Agent's own answer, so it needs no
             sender line; in the Inbox it stands alone and says who asks. */}
         {!compact && (
           <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--accent-default)]">

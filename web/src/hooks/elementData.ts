@@ -453,7 +453,7 @@ export function useElementById(elementId: string | null | undefined) {
 }
 
 /**
- * The Elements an answer of Clay's lists, read whole so the chat can change
+ * The Elements an answer of the Agent's lists, read whole so the chat can change
  * their Status, due day and assignees in place. A row the answer names by id
  * is read by it; an older answer names only the title, and the row is the one
  * Element with that title (or "NUMBER title"), never a guess among several.

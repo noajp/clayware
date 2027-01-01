@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  dequeueMessage, enqueueMessage, forkKeptMessages, MAX_QUEUED_MESSAGES, removeQueuedAt,
+  dequeueMessage, enqueueMessage, MAX_QUEUED_MESSAGES, removeQueuedAt,
 } from '@/AIP/ai/copilotQueue';
 import { CHAT_EFFORT_OPTIONS, CHAT_MODEL_OPTIONS, DEFAULT_CHAT_EFFORT, DEFAULT_CHAT_MODEL } from '@/AIP/ai/claySettings';
 import { computeChatMeter } from '@/AIP/ai/chatMeter';
@@ -35,39 +35,6 @@ describe('Wave 4.4 chat-ux', () => {
       const popped = dequeueMessage(q);
       expect(popped.next?.text).toBe('first');
       expect(popped.rest.map((x) => x.text)).toEqual(['third', 'fourth', 'fifth']);
-    });
-  });
-
-  describe('CUX-09 forkKeptMessages', () => {
-    it('trims messages, strips run-bound cards & runId/actionId, and expires pending approvals', () => {
-      const msgs: CopilotMessage[] = [
-        { role: 'user', content: 'q1' },
-        {
-          role: 'assistant',
-          content: 'a1',
-          approvals: [{
-            calls: [],
-            inputHash: 'h1',
-            status: 'pending',
-            runId: 'r1',
-            actionId: 'a1',
-          }],
-          questions: [{ ticketId: 't1' }],
-          connections: [{ names: ['Slack'], waitingFor: 'post' }],
-          credentials: [{ requestId: 'c1', label: 'API', waitingFor: 'w' }],
-          sources: [{ url: 'https://example.com', host: 'example.com', title: 'Ex' }],
-        },
-        { role: 'user', content: 'q2' },
-      ];
-      const forked = forkKeptMessages(msgs, 1);
-      expect(forked).toHaveLength(2);
-      expect(forked[1].questions).toBeUndefined();
-      expect(forked[1].connections).toBeUndefined();
-      expect(forked[1].credentials).toBeUndefined();
-      expect(forked[1].sources).toHaveLength(1);
-      expect(forked[1].approvals?.[0].status).toBe('expired');
-      expect(forked[1].approvals?.[0].runId).toBeUndefined();
-      expect(forked[1].approvals?.[0].actionId).toBeUndefined();
     });
   });
 

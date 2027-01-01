@@ -45,8 +45,8 @@ const ja: StarterContent = {
       name: 'はじめに — Clayware の考え方',
       description: 'Clayware が組織の活動をどう捉えるかを知る。',
       elements: [
-        { title: 'Clay に仕事を頼む', description: 'レールの一番上の Clay を押すと、どの画面からでも Agent のチャットが開きます。Clay が計画を立てて作業を進め、判断と承認が要るところだけを人に回します。' },
-        { title: 'Clay・Activity・Sustainment を知る', description: 'Space の中には三つがあります。Clay には言葉で仕事を頼みます。Activity は、達成したいことから実行までの仕事です。Sustainment は経理・CRM など会社ごとに作る業務アプリで、レールの Activity の下に並びます。' },
+        { title: 'Agent に仕事を頼む', description: 'レールの一番上の Agent を押すと、どの画面からでも Agent のチャットが開きます。Agent が計画を立てて作業を進め、判断と承認が要るところだけを人に回します。' },
+        { title: 'Agent・Activity・Sustainment を知る', description: 'Space の中には三つがあります。Agent には言葉で仕事を頼みます。Activity は、達成したいことから実行までの仕事です。Sustainment は経理・CRM など会社ごとに作る業務アプリで、レールの Activity の下に並びます。' },
         { title: 'Vision → Portfolio → Object → Element の階層を理解する', description: 'Vision は Space の目指す姿、Portfolio はそれを勝ち取る筋道、Object は Element をまとめる持ち場（プロジェクトに近い）、Element は実行の単位です。いま見ているこの行が Element です。' },
         { title: 'この Element を完了にしてみる', description: 'ステータスを変更すると、Object の進捗に反映されます。' },
         { title: '⌘K でコマンドパレットを開く', description: '検索と画面の移動は ⌘K からまとめて行えます。' },
@@ -129,8 +129,8 @@ const en: StarterContent = {
       name: 'Start here — how Clayware thinks',
       description: 'How Clayware models an organisation\'s activity.',
       elements: [
-        { title: 'Ask Clay to do a piece of work', description: 'Select Clay at the top of the rail to open the Agent chat from any screen. Clay plans the work and does it, and sends only judgments and approvals to people.' },
-        { title: 'Learn the three parts: Clay, Activity, Sustainment', description: 'A Space holds three things. You ask Clay for work in words. Activity is the work itself, from what to achieve to carrying it out. Sustainment holds your company\'s own business apps, such as Accounting or CRM, listed under Activity on the rail.' },
+        { title: 'Ask the Agent to do a piece of work', description: 'Select the Agent at the top of the rail to open the Agent chat from any screen. The Agent plans the work and does it, and sends only judgments and approvals to people.' },
+        { title: 'Learn the three parts: The Agent, Activity, Sustainment', description: 'A Space holds three things. You ask the Agent for work in words. Activity is the work itself, from what to achieve to carrying it out. Sustainment holds your company\'s own business apps, such as Accounting or CRM, listed under Activity on the rail.' },
         { title: 'Understand Vision → Portfolio → Object → Element', description: 'A Vision is what the Space aims to become, a Portfolio is a way to get there, an Object holds the Elements of one project, and an Element is a unit of execution. This row is an Element.' },
         { title: 'Mark this Element as done', description: 'Changing the status updates the Object\'s progress.' },
         { title: 'Open the command palette with ⌘K', description: 'Search and navigation both live behind ⌘K.' },
@@ -214,12 +214,12 @@ const ko: StarterContent = {
       "description": "Clayware이 조직의 활동을 어떻게 다루는지 알아봅니다.",
       "elements": [
         {
-          "title": "Clay에게 일 맡기기",
-          "description": "레일 맨 위의 Clay를 누르면 어느 화면에서든 Agent 채팅이 열립니다. Clay가 계획을 세워 일을 진행하고, 판단과 승인이 필요한 것만 사람에게 넘깁니다."
+          "title": "Agent에게 일 맡기기",
+          "description": "레일 맨 위의 Agent를 누르면 어느 화면에서든 Agent 채팅이 열립니다. Agent가 계획을 세워 일을 진행하고, 판단과 승인이 필요한 것만 사람에게 넘깁니다."
         },
         {
-          "title": "Clay·Activity·Sustainment 알기",
-          "description": "Space에는 세 가지가 있습니다. Clay에게는 말로 일을 부탁합니다. Activity는 이루고 싶은 것부터 실행까지의 일입니다. Sustainment는 경리·CRM처럼 회사마다 만드는 업무 앱으로, 레일의 Activity 아래에 놓입니다."
+          "title": "Agent·Activity·Sustainment 알기",
+          "description": "Space에는 세 가지가 있습니다. Agent에게는 말로 일을 부탁합니다. Activity는 이루고 싶은 것부터 실행까지의 일입니다. Sustainment는 경리·CRM처럼 회사마다 만드는 업무 앱으로, 레일의 Activity 아래에 놓입니다."
         },
         {
           "title": "Vision → Portfolio → Object → Element 계층 이해하기",
@@ -391,12 +391,12 @@ const fr: StarterContent = {
       "description": "Comment Clayware modélise l’activité d’une organisation.",
       "elements": [
         {
-          "title": "Confier un travail à Clay",
-          "description": "Sélectionnez Clay en haut de la barre pour ouvrir le chat Agent depuis n’importe quel écran. Clay planifie et fait le travail, et ne renvoie aux personnes que les jugements et les approbations."
+          "title": "Confier un travail à l’Agent",
+          "description": "Sélectionnez l’Agent en haut de la barre pour ouvrir le chat Agent depuis n’importe quel écran. L’Agent planifie et fait le travail, et ne renvoie aux personnes que les jugements et les approbations."
         },
         {
-          "title": "Découvrir les trois parties : Clay, Activity, Sustainment",
-          "description": "Un Space contient trois choses. On demande le travail à Clay avec des mots. Activity est le travail, de ce qu’il faut atteindre à son exécution. Sustainment regroupe les applications métier propres à votre entreprise, comme la comptabilité ou le CRM, affichées sous Activity dans la barre."
+          "title": "Découvrir les trois parties : L’Agent, Activity, Sustainment",
+          "description": "Un Space contient trois choses. On demande le travail à l’Agent avec des mots. Activity est le travail, de ce qu’il faut atteindre à son exécution. Sustainment regroupe les applications métier propres à votre entreprise, comme la comptabilité ou le CRM, affichées sous Activity dans la barre."
         },
         {
           "title": "Comprendre Vision → Portfolio → Object → Element",
@@ -568,12 +568,12 @@ const es: StarterContent = {
       "description": "Cómo modela Clayware la actividad de una organización.",
       "elements": [
         {
-          "title": "Pedirle un trabajo a Clay",
-          "description": "Selecciona Clay en la parte superior de la barra para abrir el chat de Agent desde cualquier pantalla. Clay planifica y hace el trabajo, y solo pasa a las personas las decisiones y aprobaciones."
+          "title": "Pedirle un trabajo al Agent",
+          "description": "Selecciona el Agent en la parte superior de la barra para abrir el chat del Agent desde cualquier pantalla. El Agent planifica y hace el trabajo, y solo pasa a las personas las decisiones y aprobaciones."
         },
         {
-          "title": "Conocer las tres partes: Clay, Activity, Sustainment",
-          "description": "Un Space contiene tres cosas. A Clay se le pide el trabajo con palabras. Activity es el trabajo, desde lo que se quiere lograr hasta su ejecución. Sustainment reúne las aplicaciones de negocio propias de tu empresa, como Contabilidad o CRM, que aparecen bajo Activity en la barra."
+          "title": "Conocer las tres partes: El Agent, Activity, Sustainment",
+          "description": "Un Space contiene tres cosas. Al Agent se le pide el trabajo con palabras. Activity es el trabajo, desde lo que se quiere lograr hasta su ejecución. Sustainment reúne las aplicaciones de negocio propias de tu empresa, como Contabilidad o CRM, que aparecen bajo Activity en la barra."
         },
         {
           "title": "Entender Vision → Portfolio → Object → Element",

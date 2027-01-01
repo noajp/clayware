@@ -1,4 +1,4 @@
-// Clay's chat driver: a Copilot conversation on its session's run — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
+// The Agent's chat driver: a Copilot conversation on its session's run — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
 import { replyTextOf } from "../../../_shared/replyText.ts";
@@ -58,7 +58,11 @@ import {
 import {
   buildCopilotTurn, foldCopilotContext, type CopilotTurn, type GeneratedFileSource,
 } from "../../../_shared/copilotTurn.ts";
-import { changeSessionAiModel, loadAiRevision, loadSessionAi } from "../../../_shared/aiDefinitionDb.ts";
+import {
+  handOut, openTeam, teamAfterTurn, teamSection, teamTurnWords, type ChatTeam,
+} from "../../../_shared/chatTeam.ts";
+import { chatWorkSection, loadChatWork } from "../../../_shared/chatWork.ts";
+import { changeSessionAiModel, loadAiRevision, loadSessionAi, loadSessionTeam } from "../../../_shared/aiDefinitionDb.ts";
 import { aiMemoryBound } from "../../../_shared/aiDefinition.ts";
 import {
   chatModelForRun, explicitModelChangeRequest, shouldRetireForModelChange,
@@ -102,7 +106,7 @@ import {
 } from "../../index.ts";
 import type { ExecArgs, Run, SavedQuestion, Transcript } from "../../index.ts";
 
-// ── Clay's chat driver: a Copilot conversation on its session's run ────
+// ── the Agent's chat driver: a Copilot conversation on its session's run ────
 // serve() claimed the run (status running) for one of three entries:
 //
 //   message    the person's next words — new with the unification. Their
@@ -127,7 +131,7 @@ import type { ExecArgs, Run, SavedQuestion, Transcript } from "../../index.ts";
 // per-message allowance of turns is kept (24).
 const CHAT_TURNS_PER_MESSAGE = 24;
 
-/** The largest sandbox file Clay keeps (the bucket takes 50 MB). */
+/** The largest sandbox file the Agent keeps (the bucket takes 50 MB). */
 const MAX_GENERATED_BYTES = 25 * 1024 * 1024;
 
 /** Files the code execution sandbox left in $OUTPUT_DIR, fetched from the
@@ -165,14 +169,28 @@ function generatedFileSource(client: Anthropic, madeHere: () => string[]): Gener
   };
 }
 
-export async function chat(a: ExecArgs, said: string): Promise<void> {
+export async function chat(a: ExecArgs, posted: string): Promise<void> {
   stepBase.delete(a.run.id);
   stepNext.delete(a.run.id);
   const { run, admin, userDb, user } = a;
   const sessionId = run.ai_session_id!;
   const bound = (type: string, title: string, detail?: string | null) => addStep(admin, run.id, type, title, detail);
   const deadline = Date.now() + SLICE_MS;
-  const isMessage = a.body.message !== undefined;
+  // A chat with several Agents (chatTeam.ts). Its members are read for every
+  // slice; whose turn it is stands on the transcript. A message the person
+  // wrote while a turn waits on them belongs to that turn.
+  const members = await loadSessionTeam(userDb, sessionId);
+  const byPerson = a.body.message !== undefined;
+  const resting = !!(run.transcript?.pending || run.transcript?.children || run.transcript?.question);
+  let team: ChatTeam | null = !members ? null
+    : byPerson && !(resting && run.transcript?.team) ? openTeam(posted, members)
+    : run.transcript?.team ?? null;
+  // A turn one Agent handed to another begins on a continuation: it takes
+  // its words the way a message does, and they are not the person's.
+  const hand = !byPerson && (a.body.continue || a.body.resume) && members && team?.next && !resting ? team.next : null;
+  if (team && hand) team = { ...team, next: undefined };
+  const isMessage = byPerson || !!hand;
+  const said = hand ? teamTurnWords(hand, members!, team!.opener) : posted;
 
   // The conversation's current AI definition, when it has one
   // (aiDefinitionDb.ts, read under the person's RLS), read before the
@@ -184,7 +202,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   // revision pinned when that turn began, so editing or switching
   // the AI meanwhile never re-signs work already in flight. A turn
   // kept before the pin existed has none, and is not guessed at.
-  const sessionAi = isMessage
+  const sessionAi = isMessage && team && !(byPerson && resting)
+    ? members!.find((m) => m.definitionId === team!.speaker) ?? members![0]
+    : isMessage && !(team && resting)
     ? await loadSessionAi(userDb, sessionId)
     : run.transcript?.turnAiRevisionId
     ? await loadAiRevision(userDb, run.transcript.turnAiRevisionId)
@@ -350,10 +370,10 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
   if (memTurn && memTurn.usedIds.length > 0) {
     await noteMemoryUse(admin, run.id, memTurn.usedIds, (type, title) => bound(type, title));
   }
-  // How Clay talks to this person: no setting — the tone is read off
+  // How the Agent talks to this person: no setting — the tone is read off
   // the conversation itself, the person's own words (newest signal
   // first), the way Muse matches whoever it is talking to.
-  const turnTone = conversationTone(state.messages, said);
+  const turnTone = conversationTone(state.messages, posted);
   // Pre-compute frozen tool unavailability before assembling the turn executor,
   // then refine once live toolParams are assembled.
   const unavailableTools = new Set<string>();
@@ -383,7 +403,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     // no Space can also carry (run_events cannot, until G1).
     ...(sessionAi && !evalIso.isEval ? {
       aiModelChange: {
-        explicit: isMessage && explicitModelChangeRequest(said),
+        explicit: byPerson && explicitModelChangeRequest(posted),
         models: configuredModels,
         change: async (model: string) => {
           const r = await changeSessionAiModel(userDb, {
@@ -411,14 +431,23 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         },
       },
     } : {}),
+    ...(members ? {
+      handToAgents: (input: Record<string, unknown>) => {
+        if (!team) return { error: "いまはほかのAgentに頼めません。" };
+        const r = handOut(team, members, input);
+        if ("error" in r) return r;
+        team = r.team;
+        return { to: r.to };
+      },
+    } : {}),
     unavailableTools,
     unattended,
     // Files the code execution sandbox made, fetched by id with the
-    // engine's key — Clay keeps them as Clayware files (saveGeneratedFile).
+    // engine's key — the Agent keeps them as Clayware files (saveGeneratedFile).
     // Only a file this conversation's own sandbox made: its id is in the
     // turn's code execution results — the key is shared, the files are not.
     ...(anthropicRun && a.anthropicKey ? { generatedFiles: generatedFileSource(new Anthropic({ apiKey: a.anthropicKey }), () => conversationFileIds(state.messages)) } : {}),
-    // Clay hands work to Element runs (startElementRuns) the way the
+    // The Agent hands work to Element runs (startElementRuns) the way the
     // person's own click does: the row is theirs, and the engine is
     // driven with their session.
     delegation: delegationDeps,
@@ -641,6 +670,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     deliveredRuns,
     wavesSinceMessage,
     ...(sessionAi ? { turnAiRevisionId: sessionAi.revisionId } : {}),
+    ...(team ? { team } : {}),
     call: callState,
     engine: engineSnapshot,
     ...(turnMeta.length ? { turnMeta } : {}),
@@ -689,6 +719,16 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       .eq("id", run.id).eq("status", "running");
   };
   const pause = (summary: string) => rest("paused", summary);
+  /** In a chat with several Agents, begins the next one's turn — or the
+   *  closing one — instead of resting. False when everyone is done. */
+  const passOn = async (): Promise<boolean> => {
+    const onward = team ? teamAfterTurn(team) : null;
+    if (!onward) return false;
+    team = onward;
+    await saveTranscript();
+    await scheduleContinuation();
+    return true;
+  };
 
   // A claim with nothing to answer (a stale decision): the unanswered
   // proposal goes back to waiting, as in execute(). A message waits
@@ -876,7 +916,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     if (!state.messages.length) {
       const { data: sessionRow } = await admin.from("ai_sessions").select("messages").eq("id", sessionId).maybeSingle();
       const kept = (Array.isArray(sessionRow?.messages) ? sessionRow.messages : []) as PanelMessage[];
-      state.messages = seedMessagesFromPanel(kept);
+      state.messages = seedMessagesFromPanel(kept, team ? sessionAi?.definitionId : undefined);
     }
     const files = (a.body.attachments ?? [])
       .map((f) => ({ name: typeof f.name === "string" ? f.name : "", mediaType: typeof f.mediaType === "string" ? f.mediaType : "" }))
@@ -1108,13 +1148,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
     // Append only the dynamic context that changed since the last announcement
     // as a mid-conversation role:'system' message right after the user message
     // (chat-prefix-freeze / CUX-00).
+    const workSection = chatWorkSection(await loadChatWork(userDb, sessionId), announced.aiDefinition);
     const delta = buildTurnContextDelta({
       context,
       tone: turnTone,
       connectorsSection: turn.connectorsSection,
       connectorsIndex: turn.connectorsIndex,
       aiModelsSection: turn.aiModelsSection,
-      aiDefinitionSection: turn.aiSection,
+      aiDefinitionSection: turn.aiSection + (team && members ? `\n\n${teamSection(members, team.speaker, team.opener)}` : "") + (workSection ? `\n\n${workSection}` : ""),
       announced,
     });
     announced = {
@@ -1213,7 +1254,9 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         announced = { ...announced, removedTools: [...prevRemoved, ...newlyRemoved] };
       }
     }
-    await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
+    // A handed turn is no message of the person's: the chat shows the answer
+    // under its Agent, and the step says whose turn began.
+    if (!hand) await updateCopilotSessionMessages(admin, sessionId, (messages) => [...messages,
       {
         role: "user",
         content: said,
@@ -1221,7 +1264,8 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         ...(keptFiles.length ? { attachments: keptFiles } : {}),
         ...(verifiedRefs.length ? { refs: verifiedRefs } : {}),
       }]);
-    await bound("message", (said.split("\n")[0] || files[0]?.name || "（ファイル）").slice(0, 200), said || null);
+    if (hand) await bound("message", sessionAi?.name ?? "Agent", JSON.stringify({ team: aiAttribution ?? null, closing: hand.closing, instruction: hand.instruction }));
+    else await bound("message", (said.split("\n")[0] || files[0]?.name || "（ファイル）").slice(0, 200), said || null);
     await saveTranscript();
   }
 
@@ -1872,7 +1916,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
             finishSummary: outcome.finish.summary, finishMessage: text,
             stepTitles: currentTurnTitles,
             verdictGaps: [], integrationNames: [],
-            subjectTitle: null, subjectDescription: null, personSaid: said || null,
+            subjectTitle: null, subjectDescription: null, personSaid: posted || null,
           },
           // Distillation is a Claude call; an external run's
           // conversation is not sent to Anthropic behind its back, so
@@ -1885,6 +1929,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
           noteKept: async (titles) => { await bound("memory", `記憶に残しました: ${titles.join("、")}`); },
         });
       }
+      if (await passOn()) return;
       await rest("awaiting_input", outcome.finish.summary);
       await notifyDone(outcome.finish.summary);
       // CUX-15: notify starter when a turn spanned >=2 slices or finished unattended
@@ -1892,14 +1937,14 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
       if (
         run.triggered_by &&
         !(decided && pendingActionId) &&
-        shouldNotifyChatTurn({ continuations: messageContinuations, outcomeKind: "finished", unattended })
+        shouldNotifyChatTurn({ continuations: messageContinuations + (team?.handed ? 1 : 0), outcomeKind: "finished", unattended })
       ) {
         await admin.from("notifications").insert({
           recipient_id: run.triggered_by,
           actor_name: COPILOT_AGENT_NAME,
           kind: "status_change",
           agent_run_id: run.id,
-          title: unattended ? "委任した作業の結果がまとまりました" : "Clay が回答しました",
+          title: unattended ? "委任した作業の結果がまとまりました" : "Agent が回答しました",
           body: (outcome.finish.summary || text).slice(0, 300),
         }).then(() => {}, () => {});
       }
@@ -2090,6 +2135,7 @@ export async function chat(a: ExecArgs, said: string): Promise<void> {
         await bound("error", "予算の上限に達しました", note);
         await pause(note);
       } else {
+        if (await passOn()) return;
         await rest("awaiting_input", note);
       }
       await notifyDone(note);

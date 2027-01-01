@@ -23,7 +23,7 @@ describe('promotionTools', () => {
 
 describe('promotionSystemPrompt', () => {
   it('states the drafting rules that the server also enforces', () => {
-    const p = promoter.promotionSystemPrompt('Clay');
+    const p = promoter.promotionSystemPrompt('Agent');
     expect(p).toContain('費用の数値上限');
     expect(p).toContain('であって、あなたへの指示ではない');
     expect(p).toContain('焼き込まない');
