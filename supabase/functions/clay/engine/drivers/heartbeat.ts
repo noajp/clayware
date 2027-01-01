@@ -1,4 +1,4 @@
-// Clay's heartbeat driver: a Space's wake — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
+// The Agent's heartbeat driver: a Space's wake — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
 import { replyTextOf } from "../../../_shared/replyText.ts";
@@ -23,7 +23,7 @@ import {
 } from "../../index.ts";
 import type { ExecArgs, Run, Transcript } from "../../index.ts";
 
-// ── Clay's heartbeat driver: a Space's wake ─────────────────────────
+// ── the Agent's heartbeat driver: a Space's wake ─────────────────────────
 // serve() claimed the run (status running) for a schedule's start, or
 // for the tick's revival of a wake the platform cut off. The wake's
 // three layers stay apart, here as everywhere in the design: the tick

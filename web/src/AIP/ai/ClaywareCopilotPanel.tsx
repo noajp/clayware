@@ -8,11 +8,7 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
-  Calendar,
-  Clock,
-  Compass,
-  Folder as FolderIcon,
-  ListChecks,
+  ChevronDown,
   Maximize2,
   Minimize2,
   Plus,
@@ -32,7 +28,6 @@ import { CopilotMessageView, AttachmentChips } from './CopilotMessages';
 import { ChatPlan } from './ChatPlan';
 import { ATTACH_ACCEPT, AttachError, MAX_FILES, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readAttachment } from './copilotFiles';
 import { ClaywareFileList } from './ClaywareFilePicker';
-import { CopilotFolderPicker } from './CopilotFolderPicker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { MENU_ROW } from '@/Function/shared/menu';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
@@ -46,35 +41,18 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { useSpacePlan } from '@/hooks/spacePlanData';
 import { planHasClay } from '@/Function/space/spacePlan';
 import { openPlanSettings } from '@/Function/settings/settingsNav';
-import { AiTileRow } from './AiCreator';
+import { AttentionList } from './AttentionList';
+import { AiEditorDialog } from './AiCreator';
+import { AiLookDialog } from './AiLookDialog';
+import { ChatWorkPicker } from './ChatWorkPicker';
+import { AiFace, AiFaces, faceOf } from './AiFace';
 import { useAiDefinitions, useSessionAiId } from './aiCreatorData';
-import { chatAiId } from './aiCreatorModel';
+import { DEFAULT_AI_NAME, agentsOfChat, chatAiId, standingAiById } from './aiCreatorModel';
+import { ActionsButton } from '@/Function/shared/ActionMenus';
+import { appDialog } from '@/Function/shared/appDialogStore';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, MenuCheck } from '@/ui/dropdown-menu';
 
 const SlidesAssistant = dynamic(() => import('@/ActivitySpace/work/artifacts/slides/SlidesAssistant').then((m) => m.SlidesAssistant), { ssr: false });
-
-/** Single curated set of starters shown beneath the composer while the conversation is empty. */
-const QUICK_STARTERS = [
-  {
-    icon: ListChecks,
-    label: 'Review what is due',
-    prompt: 'Summarize my overdue Elements and the ones due this week.',
-  },
-  {
-    icon: Compass,
-    label: 'Check Portfolio progress',
-    prompt: 'Summarize current progress and blockers across our Portfolios.',
-  },
-  {
-    icon: Calendar,
-    label: 'Plan today',
-    prompt: 'Suggest a focused plan for what I should tackle today.',
-  },
-  {
-    icon: Clock,
-    label: 'Find stalled Elements',
-    prompt: 'Find Elements that have stalled',
-  },
-] as const;
 
 /**
  * The glide between the empty and the chatting layout: a move within the screen. Under
@@ -167,7 +145,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     cancel,
     removeQueued,
     stopAndSend,
-    forkFrom,
     retry,
     truncate,
     decideApproval,
@@ -175,29 +152,36 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     attach,
     library,
     sessionId,
-    draftFolderId,
-    draftAiId,
+    draftAis,
+    work,
+    pickWork,
+    newAiChat,
+    openSession,
+    openMain,
+    retireActiveRun,
   } = useCopilotConversation();
   const activeSpaceId = useActiveSpaceId();
   const { data: definitions } = useDefinitions(activeSpaceId);
   const { data: spacePortfolios } = usePortfoliosInSpace();
   const activeSession = sessionId ? library.sessions.find((s) => s.id === sessionId) ?? null : null;
-  // The Main chat is called that whatever its first question was.
-  const isMainChat = Boolean(activeSession?.is_main);
-  const activeSessionTitle = isMainChat ? t('Main chat') : activeSession?.title || null;
-  const activeFolderId = activeSession ? activeSession.folder_id : draftFolderId;
-  const activeFolder = activeFolderId ? library.folders.find((f) => f.id === activeFolderId) ?? null : null;
   // Who this conversation is with, by name: the composer and the
-  // working mark speak to that AI, not to Clay whatever was picked.
-  // Before any AI stands (no definitions read yet) Clay is who runs.
+  // working mark speak to that AI, not to the Agent whatever was picked.
+  // Before any AI stands (no definitions read yet) the Agent is who runs.
   const { ais } = useAiDefinitions();
   const storedAiId = useSessionAiId(sessionId);
-  const currentAiName = ais.find((a) => a.id === chatAiId({
-    sessionId, listedAiId: activeSession?.current_ai_definition_id, storedAiId, draftAiId,
-  }, ais))?.name ?? 'Clay';
+  const currentAi = ais.find((a) => a.id === chatAiId({
+    sessionId, listedAiId: activeSession?.current_ai_definition_id, storedAiId, draftAiId: draftAis[0],
+  }, ais)) ?? null;
+  // Several Agents in one chat: the first leads, and @ names another.
+  const team = (activeSession ? agentsOfChat(activeSession, ais) : draftAis.flatMap((id) => standingAiById(id, ais) ?? []));
+  const several = team.length > 1;
+  const currentAiName = several ? team.map((a) => a.name).join(', ') : currentAi?.name ?? DEFAULT_AI_NAME;
+  const faces = several ? team : currentAi ? [currentAi] : [];
+  const [editor, setEditor] = useState<null | 'look' | 'all'>(null);
+  const edited = () => { setEditor(null); if (!streaming) void retireActiveRun(); };
   // A standing approval on an approval card is the Space owner's to give.
   const canRememberApproval = useIsSpaceOwner(activeSpaceId) === true;
-  // A Space whose plan has no Clay: the screen says so instead of letting a message fail.
+  // A Space whose plan has no Agent: the screen says so instead of letting a message fail.
   const { plan } = useSpacePlan(activeSpaceId);
   const noClay = !!plan && !planHasClay(plan);
   const listRef = useRef<HTMLDivElement>(null);
@@ -252,6 +236,19 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     if (!listRef.current || !atEndRef.current) return;
     listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, streaming, shown]);
+  // What is already there can still grow (a card's records arriving, a chart
+  // drawn), and the end is kept through that too.
+  const logRef = useRef<HTMLDivElement>(null);
+  const hasLog = shown && hydrated && messages.length > 0;
+  useEffect(() => {
+    const log = logRef.current;
+    if (!hasLog || !log) return;
+    const grown = new ResizeObserver(() => {
+      if (listRef.current && atEndRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+    });
+    grown.observe(log);
+    return () => grown.disconnect();
+  }, [hasLog, floating]);
   const clayWork = useClayWork();
 
   // Auto-focus the input when the panel opens, and when another conversation is picked.
@@ -410,6 +407,18 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       .slice(0, 6)
       .map((s) => ({ kind: 'strategy' as const, id: s.id, title: s.name }));
   })();
+  const namedAis = several && trigger?.kind === 'mention'
+    ? team.filter((a) => a.name.toLowerCase().includes(trigger.query.toLowerCase())) : [];
+  const nameAi = (name: string) => {
+    if (!trigger) return;
+    const applied = applyComposerTrigger(input, trigger, `@${name}`);
+    setInput(applied.text);
+    setTrigger(null);
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(applied.cursor, applied.cursor);
+    }, 0);
+  };
 
   const pickTriggerCandidate = (candidate: ChatRef) => {
     if (!trigger) return;
@@ -445,6 +454,13 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
     window.setTimeout(() => inputRef.current?.focus(), 0);
   };
 
+  const deleteChat = async () => {
+    if (!sessionId || !currentAi) return;
+    if (!(await appDialog.confirm(t('Delete this conversation with {name}? This cannot be undone.', { name: currentAiName })))) return;
+    await library.deleteSession(sessionId);
+    await openMain();
+  };
+
   // Render nothing until hydration finishes so the initial CSR matches the
   // SSR'd HTML.
   if (!hydrated || !shown) return null;
@@ -457,7 +473,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
   // Readable measure for the conversation stream and composer.
   const column = page ? 'mx-auto w-full max-w-[720px]' : 'w-full';
   const canSend = !noClay && !stopping && (input.trim().length > 0 || files.length > 0);
-  const starters = page ? QUICK_STARTERS : QUICK_STARTERS.slice(0, 3);
 
   // The page composer's "+": a file from this computer, or one kept in
   // Clayware — the list opening in the same pop-over.
@@ -560,8 +575,15 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           ))}
         </div>
       )}
-      {trigger && triggerCandidates.length > 0 && (
+      {trigger && (namedAis.length > 0 || triggerCandidates.length > 0) && (
         <div className="mb-1.5 flex flex-col rounded-xl border border-border bg-card p-1 shadow-md">
+          {namedAis.map((a) => (
+            <button key={a.id} type="button" onClick={() => nameAi(a.name)}
+              className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] text-foreground transition-colors hover:bg-[var(--surface-muted)]">
+              <AiFace {...faceOf(a)} size={18} />
+              <span className="min-w-0 flex-1 truncate">{a.name}</span>
+            </button>
+          ))}
           {triggerCandidates.map((cand) => (
             <button
               key={`${cand.kind}:${cand.id}`}
@@ -603,10 +625,8 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           ))}
         </div>
       )}
-      {/* The page's composer is one row: "+" to attach, the text, then Send —
-          or Stop while a turn runs. */}
-      <div className={page ? 'flex items-end gap-1 px-2 py-2' : 'contents'}>
-      {page && plusMenu}
+      {/* The page's composer: the text, and under it "+" to attach, what the
+          chat is about, then Send — or Stop while a turn runs. */}
       <textarea
         ref={inputRef}
         value={input}
@@ -659,19 +679,25 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         disabled={noClay || stopping}
         placeholder={
           pendingApproval
-            ? t('Approve on the card, or type here to decline and say what to change')
+            ? t('Or write what to change')
             : streaming
               ? t('Type to queue your next message…')
-              : t('Ask {name} anything', { name: currentAiName })
+              : t('Ask {name}', { name: currentAiName })
         }
         aria-label={t('Message AI')}
         className={`max-h-48 w-full resize-none overflow-hidden bg-transparent leading-[1.55] text-foreground placeholder:text-muted-foreground/60 disabled:opacity-60 ${
-          page ? 'min-h-[40px] flex-1 px-1.5 py-[9px] text-[14px]' : 'min-h-[34px] px-2.5 py-2 text-[12.5px]'
+          page ? 'min-h-[44px] px-4 pb-1 pt-3 text-[14px]' : 'min-h-[36px] px-3 py-2 text-[13px]'
         }`}
         style={{ fontWeight: 'var(--font-weight-normal)' }}
       />
-      {page && sendOrStop}
-      </div>
+      {page && (
+        <div className="flex items-center gap-1 px-2 pb-2">
+          {plusMenu}
+          <ChatWorkPicker work={work} onPick={pickWork} />
+          <span className="flex-1" />
+          {sendOrStop}
+        </div>
+      )}
       {/* The pop-up's composer is the text alone: Enter sends, and a file comes in by
           paste or drop. Who answers is the conversation's AI, picked on the Agent screen.
           While a turn runs it offers Stop (Esc does the same). */}
@@ -686,14 +712,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
       )}
       {fileError && <span role="alert" className="truncate px-4 pb-2.5 text-[12px] text-[var(--status-danger)]" title={fileError}>{fileError}</span>}
       </div>
-      {/* Under it, only the folder the conversation is kept in (the Main
-          chat is in none). The model and how hard it thinks are the AI
-          definition's, never a choice under every message. */}
-      {page && !isMainChat && (
-        <div className="flex min-w-0 items-center px-1.5 pt-1.5">
-          <CopilotFolderPicker />
-        </div>
-      )}
     </form>
   );
 
@@ -703,29 +721,64 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
         <div key={edge} data-edge={edge} onPointerDown={startEdge} className={`absolute z-10 ${EDGE_CLASS[edge]}`} aria-hidden />
       ))}
 
-      {/* Header: the pop-up has no title bar, only a thin strip that moves it,
-          with expand and close in its corner; the page's shows the folder and
-          conversation title once a chat is underway. */}
+      {/* Header: who this is with. In the pop-up the name opens the other
+          Agents, the bar moves it, and expand and close stand at its end. */}
       <div
         onPointerDown={floating ? (e) => { if (!(e.target as HTMLElement).closest('button')) startFloat(e, 'move'); } : undefined}
         className={`flex flex-shrink-0 items-center gap-2 bg-card ${
-          floating ? 'h-7 cursor-grab pl-2 pr-1 active:cursor-grabbing' : 'h-12 px-4'
+          floating ? 'h-9 cursor-grab pl-2 pr-1.5 active:cursor-grabbing' : 'h-12 px-4'
         }`}
       >
-        {floating ? null : !isEmpty || isMainChat ? (
-          <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
-            {activeFolder && (
+        {subject?.kind === 'slides' ? null : floating ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label={t('Chats')} title={t('Chats')}
+                className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1 text-[12px] hover:bg-[var(--surface-muted)] data-[state=open]:bg-[var(--surface-muted)]">
+                <AiFaces ais={faces} size={20} />
+                <span className="truncate font-medium text-foreground">{currentAiName}</span>
+                <ChevronDown size={12} className="shrink-0 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-60">
+              {library.sessions.filter((s) => s.is_main || s.title).slice(0, 6).map((s) => {
+                const withAis = agentsOfChat(s, ais);
+                return (
+                  <DropdownMenuItem key={s.id} onSelect={() => void openSession(s.id)}>
+                    <AiFaces ais={withAis} size={20} />
+                    <span className="min-w-0 flex-1 truncate">{s.is_main ? withAis[0]?.name ?? DEFAULT_AI_NAME : s.title}</span>
+                    {s.id === sessionId && <MenuCheck />}
+                  </DropdownMenuItem>
+                );
+              })}
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t('New chat')}</DropdownMenuLabel>
+              {ais.map((a) => (
+                <DropdownMenuItem key={a.id} onSelect={() => newAiChat([a.id])}>
+                  <AiFace {...faceOf(a)} size={20} />
+                  <span className="min-w-0 flex-1 truncate">{a.name}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <div className="flex min-w-0 items-center gap-2">
+            {several || !currentAi ? (
               <>
-                <span className="inline-flex max-w-36 shrink-0 items-center gap-1 truncate text-muted-foreground">
-                  <FolderIcon size={14} className="shrink-0" />
-                  <span className="truncate">{activeFolder.name}</span>
-                </span>
-                <span aria-hidden className="text-muted-foreground/50">/</span>
+                <AiFaces ais={faces} size={26} />
+                <h2 className="min-w-0 truncate text-[14px] font-semibold text-foreground">{currentAiName}</h2>
               </>
+            ) : (
+              <h2 className="-ml-1 flex min-w-0 shrink-0 text-[14px] font-semibold text-foreground">
+                <button type="button" onClick={() => setEditor('look')} title={t('Name and icon')}
+                  className="flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 transition-colors hover:bg-[var(--surface-muted)]">
+                  <AiFaces ais={faces} size={26} />
+                  <span className="truncate">{currentAiName}</span>
+                </button>
+              </h2>
             )}
-            <span className="truncate font-medium text-foreground">{activeSessionTitle || t('New conversation')}</span>
+            <span className="truncate text-[12px] text-muted-foreground">{activeSession && !activeSession.is_main && activeSession.title ? activeSession.title : several ? null : currentAi?.role}</span>
           </div>
-        ) : null}
+        )}
         {subject?.kind === 'slides' && (
           <span className="inline-flex h-5 items-center rounded-md bg-[var(--surface-muted)] px-1.5 text-[11px] font-medium text-muted-foreground">
             {t('Slides')}
@@ -754,6 +807,15 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             <Maximize2 size={12} />
           </Button>
         )}
+        {page && subject?.kind !== 'slides' && currentAi && (
+          <ActionsButton align="end" label={t('More options')} items={[
+            ...(several ? [] : [
+              { key: 'look', label: t('Name and icon'), icon: 'rename' as const, onSelect: () => setEditor('look') },
+              { key: 'edit', label: t('All settings'), icon: 'settings' as const, onSelect: () => setEditor('all') },
+            ]),
+            { key: 'delete', label: t('Delete this conversation'), icon: 'delete', separatorBefore: true, disabled: !sessionId || isEmpty || streaming || stopping, onSelect: () => void deleteChat() },
+          ]} />
+        )}
         {page && onMinimize && (
           <Button size="icon-sm" type="button" variant="ghost" onClick={onMinimize}
             title={t('Shrink to a pop-up')} aria-label={t('Shrink to a pop-up')} className="text-muted-foreground">
@@ -771,26 +833,20 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
       {/* One AI panel across the app: on Slides it is the open deck's
           assistant (its conversation and composer), elsewhere Clayware's. */}
-      {page && subject?.kind !== 'slides' && !noClay && (
-        <AiTileRow onPicked={() => window.setTimeout(() => inputRef.current?.focus(), 0)} />
-      )}
+      {editor === 'look' && currentAi && <AiLookDialog ai={currentAi} onClose={() => setEditor(null)} onSaved={edited} />}
+      {editor === 'all' && currentAi && <AiEditorDialog editing={currentAi} onClose={() => setEditor(null)} onSaved={edited} />}
       {subject?.kind === 'slides' ? <SlidesAssistant /> : (
-        /* One layout for the whole conversation. Empty, the spacers centre the
-           greeting and the composer together; once a message is sent the spacers
-           fold, the greeting leaves, and the conversation opens above the composer
+        /* One layout for the whole conversation. Empty, the spacers centre
+           what is worth a look and the composer together (in the pop-up the composer
+           stays at the foot); once a message is sent the spacers fold, the list leaves, and the conversation opens above the composer
            instead of the screen switching. */
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [container-type:size]">
-          <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty ? 1 : 0 }} />
+          <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty && page ? 1 : 0 }} />
 
           <div className={`flex flex-none flex-col items-center ${page && isEmpty ? 'px-6 pt-2' : page ? 'px-6' : 'px-3'}`}>
             <Reveal open={isEmpty} className="w-full">
-              <div className="flex flex-col items-center pt-3 text-center">
-                <h2 className={`font-semibold tracking-[-0.02em] text-foreground ${page ? 'text-[21px]' : 'text-[14px]'}`}>
-                  {t('How can I help?')}
-                </h2>
-                <p className={`mt-1 max-w-md leading-relaxed text-muted-foreground ${page ? 'text-[13px]' : 'text-[12px]'}`}>
-                  {t('Ask about your Elements, Portfolios, or schedule — or delegate work directly.')}
-                </p>
+              <div className={`${column} ${page ? 'pb-4' : 'pb-1'}`}>
+                <AttentionList compact={!page} disabled={noClay} onAsk={(text) => send(text, { context: contextNow() })} />
               </div>
             </Reveal>
           </div>
@@ -798,15 +854,14 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           <div
             ref={listRef}
             onScroll={readEnd}
-            className={`${GLIDE} min-h-0 overflow-y-auto ${page ? 'px-8 text-[13.5px] leading-[1.65]' : 'px-3 text-[12.5px] leading-[1.6]'}`}
-            style={{ flexGrow: isEmpty ? 0 : 1, flexBasis: 0 }}
+            className={`${GLIDE} min-h-0 overflow-y-auto ${page ? 'px-8 text-[13.5px] leading-[1.65]' : 'px-3 text-[13px] leading-[1.6]'}`}
+            style={{ flexGrow: isEmpty && page ? 0 : 1, flexBasis: 0 }}
           >
             {!isEmpty && (
-              <div role="log" aria-label={t('Conversation')} className={`${page ? 'space-y-6 pb-6 pt-4' : 'space-y-4 pb-4 pt-2'} ${column}`}>
+              <div ref={logRef} role="log" aria-label={t('Conversation')} className={`${page ? 'space-y-6 pb-6 pt-4' : 'space-y-4 pb-4 pt-2'} ${column}`}>
                 {messages.map((m, i) => (
-                  <CopilotMessageView key={i} message={m} compact={floating} streaming={streaming && i === messages.length - 1 && !m.done}
+                  <CopilotMessageView key={i} message={m} compact={floating} named={several || standingAiById(m.ai?.definitionId, ais)?.id !== currentAi?.id} streaming={streaming && i === messages.length - 1 && !m.done}
                     onRetry={!streaming && m.role === 'assistant' && i === messages.length - 1 ? () => retry({ context: contextNow() }) : undefined}
-                    onFork={!streaming && m.role === 'assistant' && m.done ? () => { void forkFrom(i); } : undefined}
                     onEdit={!streaming && i === lastUser ? editLast : undefined}
                     canRememberApproval={canRememberApproval}
                     spaceId={getActiveSpaceId()}
@@ -843,7 +898,7 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
 
           <div className={`relative flex-none ${page ? 'bg-gradient-to-t from-card via-card to-transparent px-8 pb-5 pt-3' : 'px-2.5 pb-2.5 pt-2'}`}>
             {/* Over the composer, in the middle: back to the end of the
-                conversation when scrolled up, else Clay at work. */}
+                conversation when scrolled up, else the Agent at work. */}
             {!isEmpty && (!atEnd || clayWork.working) && (
               <div className={`pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 ${page ? '-top-8' : '-top-7'}`}>
                 {!atEnd ? (
@@ -865,32 +920,14 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
             </div>
             {noClay && (
               <div role="status" className={`mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-foreground/[0.04] px-4 py-3 ${column}`}>
-                <p className="text-[13px] text-foreground">{t('Clay is available from the Team plan. This Space is on Free.')}</p>
+                <p className="text-[13px] text-foreground">{t('The Agent is available from the Team plan. This Space is on Free.')}</p>
                 <Button type="button" variant="secondary" size="sm" onClick={openPlanSettings}>{t('See plans')}</Button>
               </div>
             )}
             {composerForm}
-            {!noClay && (
-              <Reveal open={isEmpty}>
-                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-3">
-                  {starters.map(({ icon: StarterIcon, label, prompt }) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => send(t(prompt), { context: contextNow() })}
-                      title={t(prompt)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-well)] font-normal ${page ? 'h-8 px-3 text-[13px]' : 'h-7 px-2.5 text-[12px]'} text-foreground/85 transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-muted)] hover:text-foreground`}
-                    >
-                      <StarterIcon size={14} className="shrink-0 text-muted-foreground" />
-                      <span>{t(label)}</span>
-                    </button>
-                  ))}
-                </div>
-              </Reveal>
-            )}
           </div>
 
-          <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty ? 1 : 0 }} />
+          <div aria-hidden className={GLIDE} style={{ flexGrow: isEmpty && page ? 1 : 0 }} />
         </div>
       )}
     </aside>

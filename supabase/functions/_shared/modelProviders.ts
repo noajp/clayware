@@ -31,7 +31,7 @@
 //     sales conversation. They join when both facts change, not before.
 //
 // What is NOT proven by this file: no live call has been made to either
-// external provider from Clay. The versioned Fugu ids are the pricing
+// external provider from the Agent. The versioned Fugu ids are the pricing
 // page's names, DeepSeek streaming is the Anthropic-compatible
 // endpoint's shape rather than a measured fact, and neither provider's
 // usage fields have been seen — costAt (aiPricing.ts) prices cache
@@ -213,7 +213,7 @@ export function providerConfigured(provider: ModelProviderId, env: ModelEnv): bo
   return p.missing.length === 0 && !p.invalidBaseURL;
 }
 
-/** What Clay's Chat can actually assemble around one model. This is
+/** What the Agent's Chat can actually assemble around one model. This is
  *  deliberately narrower than a provider's marketing list: Clayware's
  *  own public-information client tools still run on an external
  *  model, but Anthropic's search / fetch / code sandbox, the Claude

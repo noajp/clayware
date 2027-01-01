@@ -69,7 +69,7 @@ const PAYROLL = [
   { Employee: 'Kemi Ashdown', 'Pay month': '2026-12', 'Pay date': '2026-12-23', 'Gross cost': '2412.37' },
 ];
 
-/** The payroll taken in as the intake tool takes it, with nothing asserted by Clay. */
+/** The payroll taken in as the intake tool takes it, with nothing asserted by the Agent. */
 function payrollLedger() {
   const read = ledger.intakeRecords(def, 'payroll_csv', PAYROLL, {});
   expect(read.errors).toEqual([]);

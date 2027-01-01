@@ -32,7 +32,7 @@ const RAW = {
 const messages = (raw: unknown) => definitionErrors(readDefinition(raw)).map((g) => g.message);
 
 describe('approvals in the definition', () => {
-  it('reads approvals as values, and only a plain true lets Clay confirm', () => {
+  it('reads approvals as values, and only a plain true lets the Agent confirm', () => {
     const def = readDefinition({ ...RAW, approvals: [...RAW.approvals, { key: 'x', type: 'overtime', steps: [{ role: 'member', ai: 'yes' }, 'junk'] }] });
     expect(def.approvals[0]).toEqual({ key: 'overtime_flow', type: 'overtime', steps: [{ label: '上長', workers: [MANAGER] }, { label: '人事', workers: [HR] }] });
     expect(def.approvals[1].steps).toEqual([{ role: 'owner', ai: true }]);
@@ -42,7 +42,7 @@ describe('approvals in the definition', () => {
     expect(upper.approvals[0].steps[0].workers).toEqual([HR]);
   });
 
-  it('passes a two-step approval and a one-step one Clay may confirm', () => {
+  it('passes a two-step approval and a one-step one the Agent may confirm', () => {
     expect(messages(RAW)).toEqual([]);
   });
 

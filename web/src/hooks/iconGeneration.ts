@@ -1,6 +1,6 @@
 'use client';
 
-// Asks Clay to draw icons from words (the generate-icon function), with the
+// Asks the Agent to draw icons from words (the generate-icon function), with the
 // person's own choice of model and effort. Returns the drafts as SVG source;
 // the caller keeps only what svgIcon.readSvgIcon accepts.
 

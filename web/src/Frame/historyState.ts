@@ -40,6 +40,7 @@ function routePartsOf(screen: ScreenSnapshot): (string | null)[] {
     n.sustainmentFunctionId ?? null,
     n.sustainmentScreen ?? null,
     n.sustainmentRecordId ?? null,
+    screen.view === 'ai' ? n.chatThreadId ?? null : null,
     n.files?.view ?? null,
     n.files?.tab ?? null,
     n.files?.objectId ?? null,

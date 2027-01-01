@@ -19,7 +19,7 @@ import { useOpenObject } from './useOpenObject';
 
 interface InboxSelection {
   selectedId: string | null;
-  /** A request to Clay open in the reader instead of a notification
+  /** A request to the Agent open in the reader instead of a notification
    *  (clayRequestModel.ts key). At most one of the two is set. */
   requestKey: string | null;
   unreadOnly: boolean;
@@ -51,7 +51,7 @@ export function selectInboxNotification(id: string | null) {
   emit({ ...selection, selectedId: id, requestKey: null, revision: selection.revision + 1 });
 }
 
-/** Open a request to Clay in the reader. */
+/** Open a request to the Agent in the reader. */
 export function selectInboxRequest(key: string | null) {
   emit({ ...selection, selectedId: null, requestKey: key, revision: selection.revision + 1 });
 }

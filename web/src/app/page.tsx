@@ -487,7 +487,7 @@ function WorkspaceContent({
   // When collapsed, the sidebar can still be peeked as a floating overlay
   // (via the strip's reveal button) instead of pinning it back into flow.
   const [sidebarOverlay, setSidebarOverlay] = useState(false);
-  // A phone's width: no tool list stands beside the screen it opens (Clay's
+  // A phone's width: no tool list stands beside the screen it opens (the Agent's
   // goes into the drawer, the Inbox shows its list or its reader).
   const [phone, setPhone] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < SIDEBAR_PHONE_WIDTH,

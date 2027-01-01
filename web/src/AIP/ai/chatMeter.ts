@@ -1,4 +1,4 @@
-// CUX-11: Pure context & cost meter computation for Clay's chat panel header.
+// CUX-11: Pure context & cost meter computation for the Agent's chat panel header.
 // Hidden when contextTokens === 0; warns when usage reaches >= 80% of the
 // compaction threshold (or context window).
 

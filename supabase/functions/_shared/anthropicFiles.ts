@@ -1,6 +1,6 @@
 // Anthropic Files API helpers & sandbox file lifecycle (run-sandbox-files + run-file-blocks):
 //
-// Security invariant: the Anthropic API key is shared across Spaces, so Clay
+// Security invariant: the Anthropic API key is shared across Spaces, so the Agent
 // NEVER accepts a raw file_id from the model and deletes every uploaded file
 // when a run reaches a terminal status (completed / failed / cancelled — NEVER
 // paused, because paused runs may resume).

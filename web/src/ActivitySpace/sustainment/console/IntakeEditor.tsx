@@ -58,7 +58,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
   const [form, setForm] = useState<IntakeForm>(() => intakeToForm(saved, current?.def.types[0]?.key ?? ''));
   const [baseline, setBaseline] = useState(() => JSON.stringify(form));
   // The intake as the form was filled from it: a save over a change made
-  // since (by Clay, the CLI, another screen) is refused, not written over.
+  // since (by the Agent, the CLI, another screen) is refused, not written over.
   const [opened, setOpened] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -311,7 +311,7 @@ export function IntakeEditor({ defs, functionId, intakeKey, onSave, onStatus, on
 
           <Group title={t('What starts it')}>
             <Choices legend={t('Starts')} name="intake-start" value={form.start} onChange={(v) => set('start', v as IntakeStart)} options={[
-              { value: 'none', label: t('When someone hands records over'), hint: t('A person or Clay sends them in') },
+              { value: 'none', label: t('When someone hands records over'), hint: t('A person or the Agent sends them in') },
               { value: 'mail', label: t('A mail arrives'), hint: t('In the Space’s connected Gmail; only an intake that reads a file') },
               { value: 'webhook', label: t('An outside system sends them'), hint: t('To this intake’s own address, with a token') },
               { value: 'schedule', label: t('At set times'), hint: t('Fetches a file from an https address') },

@@ -117,7 +117,7 @@ describe('objectExecuteManifest — disposition precedence (§6.1)', () => {
       elements: [
         el('a', { assignee: 'human', assigneeName: 'Hina' }),
         el('b', { assignee: 'human', assigneeName: null }),
-        el('c', { assignee: 'ai', assigneeName: 'Clay' }),
+        el('c', { assignee: 'ai', assigneeName: 'Agent' }),
         el('d'),
       ],
       edges: [], runs: [],

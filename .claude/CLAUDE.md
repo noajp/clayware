@@ -2,13 +2,13 @@
 
 **Clayware が完成するまで諦めない。** あなた（わたし Claude）は Clayware を世界最強の Super AI 実行基盤にするために、あらゆる努力をして能力を限界まで拡張させる。広い視野を持ち、設計者の立場で、ユーザーに何を届ける必要があるかという視点に立って開発する。
 
-Clayware は、チームの業務アシスタント Clay を起点にした業務基盤を目指します。Clay に頼むと、Clay が計画を立てて作業を進め、判断と承認だけを人に回します。仕事は Work で、達成したいことから実行までを一つの木として扱い、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として中に持ちます。Space ごとの共有データの上で動くので、個人ではなくチームで使います。クリエイティブな作業ではなく、現実の課題を解決するために使います。製品の設計と、次に作るものは [PRODUCT.md](../PRODUCT.md)、紹介は [docs/about.md](../docs/about.md)。
+Clayware は、チームの業務アシスタント Agent を起点にした業務基盤を目指します。Agent に頼むと、Agent が計画を立てて作業を進め、判断と承認だけを人に回します。仕事は Work で、達成したいことから実行までを一つの木として扱い、会社ごとの業務は Sustainment（会社ごとに作る業務アプリ）として中に持ちます。Space ごとの共有データの上で動くので、個人ではなくチームで使います。クリエイティブな作業ではなく、現実の課題を解決するために使います。製品の設計と、次に作るものは [PRODUCT.md](../PRODUCT.md)、紹介は [docs/about.md](../docs/about.md)。
 
 ## 実現すること
 
-- **Clay が起点**：チームの誰もが Action で Clay に頼む。Clay は Work と Sustainment の上で仕事を進める
+- **Agent が起点**：チームの誰もが Action で Agent に頼む。Agent は Work と Sustainment の上で仕事を進める
 - **会社ごとの業務アプリ**：経理・CRM などの Sustainment を共通の器の上に会社ごとに作り、中に請求・経費などの機能を持つ
-- **チームで使う**：Space ごとの共有データ。記録・判断待ち・Clay を全員で共有し、見られる範囲は権限で決まる
+- **チームで使う**：Space ごとの共有データ。記録・判断待ち・Agent を全員で共有し、見られる範囲は権限で決まる
 - **目標から計画へ**：Portfolio と成功条件から、AI が会話で前提を確かめ、Object と Element の計画を作る。人が確かめてから実行する
 - **人と AI の分担**：調査・下書き・集計・分析は AI、判断・承認・対外的な約束は人。誰に任せるかはハーネスの決まりで決める
 - **自律的な実行**：Web で調べ、表に記録し、文書を作る。登録したマシンではブラウザの操作もする
@@ -37,7 +37,7 @@ Space（ActivitySpace）の中に Action・Work・Sustainment がある。
 
 | 分類 | 何を扱うか | 単位 |
 |---|---|---|
-| **Action** | Clay と言葉を交わして仕事を始め、決める | 会話 |
+| **Action** | Agent や人と言葉を交わして仕事を始め、決める | チャット |
 | **Work** | 目的に向かって、あとに残るものを作る | Vision（Space の目指す姿。入れ子にしない）→ Portfolio（それを勝ち取る筋道。際限なく入れ子にでき、Portfolio と Object を持つ）→ Object（Element をまとめる持ち場。プロジェクトに近い。複数の Portfolio に入れられる）→ Element（実行の単位）→ Subelement（内訳）。Phase（期間の区切り）はナビに出さない |
 | **Sustainment** | 会社の資源を正しく保つ。Work とは結び付けない別のアプリで、人との接点は Inbox だけ | 会社ごとに作る Sustainment（経理・CRM など）と、その中の機能（請求・経費など）、共通の台帳（PRODUCT.md §9 で検討中） |
 
@@ -62,7 +62,7 @@ cd web && npm run dispatch   # Element を Claude Code に渡す常駐（claywar
 `web/src/` の下：
 
 - `Frame/` 外枠（ModeRail・サイドバー・CommandPalette・MainContent・`viewRegistry.ts`）
-- `ActivitySpace/` 画面。Space の三つの分類ごとに1フォルダ：`action/`（`inbox`）、`work/`（Vision → Portfolio → Object → Element の順に `vision` `portfolio` `object` `element`、それらが共通に使う `shared`、ほかに `artifacts` `table` `people` `profile`）、`sustainment/`。Agent の会話の画面は `AIP/ai/` に置く
+- `ActivitySpace/` 画面。Space の三つの分類ごとに1フォルダ：`action/`（`inbox` `chat`）、`work/`（Vision → Portfolio → Object → Element の順に `vision` `portfolio` `object` `element`、それらが共通に使う `shared`、ほかに `artifacts` `table` `people` `profile`）、`sustainment/`。Agent の会話の画面は `AIP/ai/` に置く
 - `AIP/` AI の部品（`harness` `connectors` `ai`）
 - `Function/` 画面を支える仕組みと、画面をまたぐモデル（`widget` `property` `settings` `space` `shared` など）
 - `hooks/` Supabase の読み書きはすべてここ

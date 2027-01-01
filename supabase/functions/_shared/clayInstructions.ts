@@ -1,5 +1,5 @@
 // clay-instructions: Pure helpers for validating, scrubbing, and rendering
-// standing Clay instructions at Space (<= 4000 chars) and personal (<= 2000 chars)
+// standing Agent instructions at Space (<= 4000 chars) and personal (<= 2000 chars)
 // scope. Never mutates frozen system prompts: chat injects <clay-instructions>
 // as a user block / dynamic system delta, and Element runs inject Space-only
 // instructions in their opening context.

@@ -70,7 +70,7 @@ describe('a step that keeps the claimant out', () => {
 describe('the ledger’s refusal', () => {
   const refusal = { code: '42501', message: 'You stated this claim; step 1 of approval "payment_approval" is confirmed by someone other than who stated it.' };
 
-  it('tells Clay that the claimant cannot confirm the step', () => {
+  it('tells the Agent that the claimant cannot confirm the step', () => {
     expect(ledger.ledgerRefusal(refusal.message, refusal.code)).toMatch(/この主張を出した人/);
   });
 

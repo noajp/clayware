@@ -15,7 +15,7 @@ import { NavPortfolioIcon, NavAutomationIcon } from '@/Frame/sidebar/NavIcons';
 //
 // One nav row is one page: nothing switches inside a page. The person's
 // own settings come first, then one section per part of the Space, in the
-// rail's order: Action (how Clay and the AI work) and Work (Portfolio,
+// rail's order: Action (how the Agent and the AI work) and Work (Portfolio,
 // Objects, Elements, in the order of the Work tree); the Space's
 // administration last. A Sustainment is set up in its own console, so it
 // has no section here.
@@ -52,8 +52,8 @@ export const SETTINGS_NAV: SettingsNavSection[] = [
   {
     title: 'Action',
     items: [
-      { id: 'ais', label: 'AIs', holds: ['Make an AI', 'Characters', 'Roles'], icon: Bot },
-      { id: 'clay', label: 'Clay', holds: ['Heartbeat', 'Memory', 'Approval mode'], icon: ClayChat },
+      { id: 'ais', label: 'AIs', holds: ['New Agent', 'Characters', 'Roles'], icon: Bot },
+      { id: 'clay', label: 'Agent', holds: ['Heartbeat', 'Memory', 'Approval mode'], icon: ClayChat },
       { id: 'harnesses', label: 'Harnesses', icon: Sparkles },
       { id: 'connectors', label: 'Connectors', icon: Plug },
       { id: 'automation', label: 'Automation', icon: NavAutomationIcon },

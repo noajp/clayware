@@ -53,7 +53,7 @@ import type {
 // which reads the named rows and applies them here; tables no ping covers
 // (Properties, reactions, edges, members, boards, Tables, Portfolio
 // structure, intents, files) are read again when the page comes back to the
-// front after a while, when the connection comes back, and after Clay or an
+// front after a while, when the connection comes back, and after the Agent or an
 // agent finishes work (resync.ts). applyWorkspaceDelta still knows every table.
 
 // Every workspace table whose changes applyWorkspaceDelta knows how to apply.
@@ -211,7 +211,7 @@ export function applyWorkspaceDelta(qc: QueryClient, ctx: DeltaContext, d: Delta
   if (['elements', 'element_assignees', 'element_objects'].includes(d.table)) {
     invalidateSoon(qc, ['worker-commitments']);
     invalidateSoon(qc, ['element-detail']);
-    // The Elements Clay's answers list: their Status, day and faces follow
+    // The Elements the Agent's answers list: their Status, day and faces follow
     // a change made on any screen or by anyone.
     invalidateSoon(qc, ['listed-elements']);
   }

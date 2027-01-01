@@ -5,6 +5,7 @@ import { PEOPLE_TRANSLATIONS } from '@/Function/i18n/peopleMessages';
 import { SURFACE_TRANSLATIONS } from './surfaceMessages';
 import { PORTFOLIO_BOARD_TRANSLATIONS } from './portfolioBoardMessages';
 import { SHARED_TRANSLATIONS } from './sharedMessages';
+import { CHAT_TRANSLATIONS } from './chatMessages';
 import { WIDGET_TRANSLATIONS } from './widgetMessages';
 import { PORTFOLIO_TRANSLATIONS } from './portfolioMessages';
 import { EXECUTION_TRANSLATIONS } from './executionMessages';
@@ -18,9 +19,9 @@ import { PLAN_TRANSLATIONS } from './planMessages';
 type TranslationMap = Record<string, string>;
 
 const ja: TranslationMap = {
-  'Connecting to the browser…': 'ブラウザに接続しています…', 'Live browser': 'ライブブラウザ', 'Take control': '操作を引き継ぐ', 'Give control back': '操作を返す', 'You are controlling this browser. Clay is waiting.': 'あなたがこのブラウザを操作中です。Clayは待っています。', 'Type text or a URL, then press Enter': '文字かURLを入れてEnter',
-  'Ask the agent': 'エージェントに頼む',
-  'Write an update… @AI asks the agent': '近況を書く… @AI でエージェントに頼めます',
+  'Connecting to the browser…': 'ブラウザに接続しています…', 'Live browser': 'ライブブラウザ', 'Take control': '操作を引き継ぐ', 'Give control back': '操作を返す', 'You are controlling this browser. The Agent is waiting.': 'あなたがこのブラウザを操作中です。Agent は待っています。', 'Type text or a URL, then press Enter': '文字かURLを入れてEnter',
+  'Ask the agent': 'Agent に頼む',
+  'Write an update… @AI asks the agent': '近況を書く… @AI で Agent に頼めます',
   '{failed} of {total} Elements could not be created.': '{total} 件中 {failed} 件の Element を作成できませんでした。',
   '{n} assignee(s) were not added: they are inactive or cannot see this Element.': '{n} 人の担当者は追加しませんでした（inactive か、この Element を見られない人です）。',
   'This Worker cannot be assigned to this Element: they are inactive, outside its Space, or cannot see it.': 'この Worker はこの Element に割り当てられません（inactive、別の Space、またはこの Element を見られない人です）。',
@@ -35,7 +36,7 @@ const ja: TranslationMap = {
   'Direction': '方向', 'Ascending': '昇順', 'Descending': '降順', 'Manual': '手動',
   'Display properties': '表示項目',
   'Account': 'アカウント',
-  'AI agent': 'AI エージェント', 'Already have an account? ': 'すでにアカウントをお持ちですか？ ',
+  'AI agent': 'AI Agent', 'Already have an account? ': 'すでにアカウントをお持ちですか？ ',
   'App sidebar': 'アプリサイドバー', 'At least 6 characters': '6文字以上', 'Back to sign in': 'サインインに戻る',
   'Calendar': 'Calendar', 'Cancel': 'キャンセル', 'Check your email': 'メールを確認してください', 'Connected accounts': '連携アカウント', 'Connection Error': '接続エラー',
   'Create': '作成', 'Create account': 'アカウントを作成', 'Create an account': 'アカウントを作成',
@@ -57,27 +58,27 @@ const ja: TranslationMap = {
   'Type to search.': '入力して検索します。', 'Use pointer cursors': 'ポインターカーソルを使用',
   'Welcome back': 'おかえりなさい', 'Workload': 'Workload', 'Your name': 'お名前',
   'Choose the language used across Clayware': 'Clayware 全体で使用する言語を選択',
-  'We sent a confirmation link to {email}': '{email} に確認リンクを送信しました', 'Run': '実行', 'Instructions for the agent (optional)': 'エージェントへの補足の指示（任意）',
-  'Agent': 'エージェント', 'Queued': 'キュー待ち', 'Working': '実行中', 'Awaiting approval': '承認待ち', 'Waiting on delegated runs': '任せた実行の完了待ち', 'Paused': '一時停止',
+  'We sent a confirmation link to {email}': '{email} に確認リンクを送信しました', 'Run': '実行', 'Instructions for the agent (optional)': 'Agent への補足の指示（任意）',
+  'Agent': 'Agent', 'Queued': 'キュー待ち', 'Working': '実行中', 'Awaiting approval': '承認待ち', 'Waiting on delegated runs': '任せた実行の完了待ち', 'Paused': '一時停止',
   'Awaiting review': 'レビュー待ち', 'Completed': '完了', 'Failed': '失敗', 'Stopped': '停止', 'Stop': '停止',
   'Resume': '続きを実行', 'Run again': 'もう一度実行', 'Approve and run': '承認して実行',
   '+{n} more fields in the raw input': 'ほか {n} 項目は元の入力にあります',
   'Waiting for the person who started this run to approve.': 'この実行を始めた人の承認を待っています。',
   'Run the task': 'タスクを実行',
-  'The agent is already working on this Element. Stop it or wait for it to finish, then ask again.': 'エージェントはこの Element で作業中です。止めるか、終わるのを待ってから依頼してください。',
-  'The agent could not start. See the agent panel above.': 'エージェントを開始できませんでした。上のエージェント欄を確認してください。', 'Reject': '却下',
-  'Note to the agent (optional)': 'エージェントへの指示・理由（任意）', 'Show all {n} steps': 'すべての手順を表示（{n}）',
+  'The agent is already working on this Element. Stop it or wait for it to finish, then ask again.': 'Agent はこの Element で作業中です。止めるか、終わるのを待ってから依頼してください。',
+  'The agent could not start. See the agent panel above.': 'Agent を開始できませんでした。上の Agent 欄を確認してください。', 'Reject': '却下',
+  'Note to the agent (optional)': 'Agent への指示・理由（任意）', 'Show all {n} steps': 'すべての手順を表示（{n}）',
   'Show fewer steps': '手順をたたむ', 'Copy': 'コピー', 'Copied': 'コピーしました',
   'Operation': '操作', 'Content': '内容', 'Raw input': '元の入力',
   'Approving runs all {n} operations': '承認すると {n} 件すべてを実行します',
-  'The agent works with your permissions. External writes wait for your approval.': 'エージェントはあなたの権限で作業します。外部への書き込みはあなたの承認を待ちます。',
+  'The agent works with your permissions. External writes wait for your approval.': 'Agent はあなたの権限で作業します。外部への書き込みはあなたの承認を待ちます。',
   'AI conversation · {n} messages': 'AI とのやり取り · {n} 件', 'Latest: {s}': '最後: {s}',
-  "Clay's tone": 'Clay の話し方', 'Polite': '敬語', 'Casual': 'ためぐち',
-  'How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.': 'Clay があなたに返すときの話し方です。Element やコメントに書く文章は、普段の書き言葉のままです。',
+  "Agent's tone": 'Agent の話し方', 'Polite': '敬語', 'Casual': 'ためぐち',
+  'How the Agent talks to you. What the Agent writes into Elements and comments keeps the usual written style.': 'Agent があなたに返すときの話し方です。Element やコメントに書く文章は、普段の書き言葉のままです。',
 };
 
 const ko: TranslationMap = {
-  'Connecting to the browser…': '브라우저에 연결하는 중…', 'Live browser': '라이브 브라우저', 'Take control': '조작 이어받기', 'Give control back': '조작 돌려주기', 'You are controlling this browser. Clay is waiting.': '이 브라우저를 조작 중입니다. Clay가 기다리고 있습니다.', 'Type text or a URL, then press Enter': '텍스트나 URL을 입력하고 Enter',
+  'Connecting to the browser…': '브라우저에 연결하는 중…', 'Live browser': '라이브 브라우저', 'Take control': '조작 이어받기', 'Give control back': '조작 돌려주기', 'You are controlling this browser. The Agent is waiting.': '이 브라우저를 조작 중입니다. Agent가 기다리고 있습니다.', 'Type text or a URL, then press Enter': '텍스트나 URL을 입력하고 Enter',
   'Ask the agent': '에이전트에게 요청',
   'Write an update… @AI asks the agent': '업데이트 쓰기… @AI로 에이전트에게 요청할 수 있습니다',
   '{failed} of {total} Elements could not be created.': 'Element {total}개 중 {failed}개를 만들지 못했습니다.',
@@ -151,12 +152,12 @@ const ko: TranslationMap = {
   "The agent works with your permissions. External writes wait for your approval.": "에이전트는 당신의 권한으로 작업합니다. 외부 쓰기는 당신의 승인을 기다립니다.",
   "AI conversation · {n} messages": "AI와의 대화 · {n}건",
   "Latest: {s}": "최근: {s}",
-  "Clay's tone": 'Clay의 말투', 'Polite': '존댓말', 'Casual': '반말',
-  'How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.': 'Clay가 당신에게 답할 때의 말투입니다. Element와 댓글에 쓰는 글은 평소의 문어체를 유지합니다.',
+  "Agent's tone": 'Agent의 말투', 'Polite': '존댓말', 'Casual': '반말',
+  'How the Agent talks to you. What the Agent writes into Elements and comments keeps the usual written style.': 'Agent가 당신에게 답할 때의 말투입니다. Element와 댓글에 쓰는 글은 평소의 문어체를 유지합니다.',
 };
 
 const fr: TranslationMap = {
-  'Connecting to the browser…': 'Connexion au navigateur…', 'Live browser': 'Navigateur en direct', 'Take control': 'Prendre le contrôle', 'Give control back': 'Rendre le contrôle', 'You are controlling this browser. Clay is waiting.': 'Vous contrôlez ce navigateur. Clay attend.', 'Type text or a URL, then press Enter': 'Saisissez un texte ou une URL, puis Entrée',
+  'Connecting to the browser…': 'Connexion au navigateur…', 'Live browser': 'Navigateur en direct', 'Take control': 'Prendre le contrôle', 'Give control back': 'Rendre le contrôle', 'You are controlling this browser. The Agent is waiting.': 'Vous contrôlez ce navigateur. L’Agent attend.', 'Type text or a URL, then press Enter': 'Saisissez un texte ou une URL, puis Entrée',
   'Ask the agent': 'Demander à l’agent',
   'Write an update… @AI asks the agent': 'Écrire une mise à jour… @AI pour demander à l’agent',
   '{failed} of {total} Elements could not be created.': '{failed} Element(s) sur {total} n’ont pas pu être créés.',
@@ -231,12 +232,12 @@ const fr: TranslationMap = {
   "The agent works with your permissions. External writes wait for your approval.": "L'agent travaille avec vos permissions. Les écritures externes attendent votre approbation.",
   "AI conversation · {n} messages": "Échanges avec l’IA · {n} messages",
   "Latest: {s}": "Dernier : {s}",
-  "Clay's tone": 'Ton de Clay', 'Polite': 'Vouvoiement', 'Casual': 'Tutoiement',
-  'How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.': 'La façon dont Clay vous répond. Ce que Clay écrit dans les Elements et les commentaires garde le style écrit habituel.',
+  "Agent's tone": 'Ton de l’Agent', 'Polite': 'Vouvoiement', 'Casual': 'Tutoiement',
+  'How the Agent talks to you. What the Agent writes into Elements and comments keeps the usual written style.': 'La façon dont l’Agent vous répond. Ce que l’Agent écrit dans les Elements et les commentaires garde le style écrit habituel.',
 };
 
 const es: TranslationMap = {
-  'Connecting to the browser…': 'Conectando con el navegador…', 'Live browser': 'Navegador en vivo', 'Take control': 'Tomar el control', 'Give control back': 'Devolver el control', 'You are controlling this browser. Clay is waiting.': 'Estás controlando este navegador. Clay espera.', 'Type text or a URL, then press Enter': 'Escribe texto o una URL y pulsa Enter',
+  'Connecting to the browser…': 'Conectando con el navegador…', 'Live browser': 'Navegador en vivo', 'Take control': 'Tomar el control', 'Give control back': 'Devolver el control', 'You are controlling this browser. The Agent is waiting.': 'Estás controlando este navegador. El Agent espera.', 'Type text or a URL, then press Enter': 'Escribe texto o una URL y pulsa Enter',
   'Ask the agent': 'Pedir al agente',
   'Write an update… @AI asks the agent': 'Escribe una actualización… @AI para pedírselo al agente',
   '{failed} of {total} Elements could not be created.': 'No se pudieron crear {failed} de {total} Elements.',
@@ -310,8 +311,8 @@ const es: TranslationMap = {
   "The agent works with your permissions. External writes wait for your approval.": "El agente trabaja con tus permisos. Las escrituras externas esperan tu aprobación.",
   "AI conversation · {n} messages": "Conversación con la IA · {n} mensajes",
   "Latest: {s}": "Último: {s}",
-  "Clay's tone": 'Tono de Clay', 'Polite': 'Formal', 'Casual': 'Informal',
-  'How Clay talks to you. What Clay writes into Elements and comments keeps the usual written style.': 'Cómo te responde Clay. Lo que Clay escribe en Elements y comentarios mantiene el estilo escrito habitual.',
+  "Agent's tone": 'Tono del Agent', 'Polite': 'Formal', 'Casual': 'Informal',
+  'How the Agent talks to you. What the Agent writes into Elements and comments keeps the usual written style.': 'Cómo te responde el Agent. Lo que el Agent escribe en Elements y comentarios mantiene el estilo escrito habitual.',
 };
 
 Object.assign(ja, {
@@ -321,7 +322,7 @@ Object.assign(ja, {
   'Collapse': '折りたたむ', 'Convert text emoticons into emojis': '顔文字を絵文字に変換',
   'Customize sidebar item visibility, ordering, and badge style': 'サイドバー項目の表示、並び順、バッジを調整します',
   'Dark': 'ダーク', 'Drag to resize': 'ドラッグしてサイズ変更',
-  'Enter': 'Enter', 'Expand': '展開する', 'Full name': 'フルネーム', 'Open the Agent screen': 'エージェントの画面で開く', 'Shrink to a pop-up': 'ポップアップに戻す', 'Hide Agent': 'エージェントを隠す', 'Hide sidebar': 'サイドバーを隠す',
+  'Enter': 'Enter', 'Expand': '展開する', 'Full name': 'フルネーム', 'Open the Agent screen': 'Agent の画面で開く', 'Shrink to a pop-up': 'ポップアップに戻す', 'Hide Agent': 'Agent を隠す', 'Hide sidebar': 'サイドバーを隠す',
   'How names are shown across the interface': '画面全体での名前の表示方法', 'Labels': 'ラベル', 'Large': '大', 'Larger': 'より大',
   'Light': 'ライト', 'White': 'ホワイト', 'Black': 'ブラック', 'Custom': 'カスタム', 'Accent': 'アクセント', 'Background': '背景', 'Contrast': 'コントラスト', 'Buttons, links and selection': 'ボタン・リンク・選択', 'The backdrop every surface is mixed from': 'すべての面のもとになる背景色', 'How far apart surfaces and text sit': '面どうし・文字どうしの差の大きさ', 'Match the system or pick a colour theme': 'システムに合わせるかカラーテーマを選びます',
   'Monday': '月曜日', 'Navigation': 'ナビゲーション', 'Note': 'ノート', 'Notes': 'ノート', 'Object': 'Object',
@@ -486,7 +487,7 @@ Object.assign(ja, {
   'Asset announced': '資産の名乗り',
   'Success condition missed': '成功条件が未達',
   'Connect apps': 'アプリと連携する',
-  'Connect external services and AI agents can use them while working on Elements. Writes to an external service wait for your approval every time by default.': '外部サービスをつなぐと、AI エージェントが Element の作業でそれを使えます。外部への書き込みは、既定で毎回あなたの承認を待ちます。',
+  'Connect external services and AI agents can use them while working on Elements. Writes to an external service wait for your approval every time by default.': '外部サービスをつなぐと、AI Agent が Element の作業でそれを使えます。外部への書き込みは、既定で毎回あなたの承認を待ちます。',
   'Only Space owners can connect or change integrations. You can see what is connected.': '連携の追加・変更は Space のオーナーだけができます。接続済みの内容は確認できます。',
   'Custom': 'カスタム',
   'All': 'すべて', 'Layout': 'レイアウト', 'Grid': 'グリッド', 'List': 'リスト',
@@ -495,14 +496,14 @@ Object.assign(ja, {
   'Off': 'オフ', '{count} tools': 'ツール {count} 個',
   'Not tested': '未テスト', 'Error': 'エラー',
   'Connect any remote MCP server that speaks Streamable HTTP.': 'Streamable HTTP に対応した任意のリモート MCP サーバーをつなぎます。',
-  'Connect any HTTPS API by its base URL. Agents can call paths under it.': '任意の HTTPS API を base URL でつなぎます。エージェントはその配下のパスを呼び出せます。',
+  'Connect any HTTPS API by its base URL. Agents can call paths under it.': '任意の HTTPS API を base URL でつなぎます。Agent はその配下のパスを呼び出せます。',
   'Custom MCP': 'カスタム MCP', 'Custom API': 'カスタム API', 'You': 'あなた',
   'Linear API key': 'Linear API キー', 'Google account': 'Google アカウント', 'Bot token (xoxb-)': 'Bot トークン（xoxb-）',
   'Credential': '資格情報', 'Endpoint': 'エンドポイント', 'Authentication': '認証',
   'None': 'なし', 'Bearer token': 'Bearer トークン', 'Custom header': 'カスタムヘッダー', 'Header name': 'ヘッダー名',
   'My MCP server': '自分の MCP サーバー', 'My API': '自分の API',
   'Set': '設定済み', 'Not set': '未設定', 'Update': '更新', 'Delete': '削除', 'Save': '保存',
-  'Enabled': '有効', 'When off, agents do not see this connection.': 'オフの間、エージェントはこの連携を使いません。',
+  'Enabled': '有効', 'When off, agents do not see this connection.': 'オフの間、Agent はこの連携を使いません。',
   'Connection test': '接続テスト', 'Test connection': '接続テスト', 'Testing…': 'テスト中…', 'Failed': '失敗',
   'Not tested yet.': 'まだテストしていません。', 'read': '読み取り', 'write': '書き込み', '+{count} more': 'ほか {count} 個',
   'Disconnect': '切断', 'Connect': '接続', 'Connecting…': '接続中…',
@@ -511,8 +512,8 @@ Object.assign(ja, {
   'OAuth is not available for custom connections.': 'カスタム接続では OAuth を使えません。',
   'Enter a valid header name.': '有効なヘッダー名を入力してください。',
   'Only Space owners can change integrations.': '連携を変更できるのは Space のオーナーだけです。',
-  'Delete the stored credential for {name}? Agents can no longer use this connection until a new one is set.': '{name} の資格情報を削除しますか？新しい資格情報を設定するまで、エージェントはこの連携を使えません。',
-  'Disconnect {name}? Its credential is deleted and agents can no longer use it.': '{name} を切断しますか？資格情報は削除され、エージェントは使えなくなります。',
+  'Delete the stored credential for {name}? Agents can no longer use this connection until a new one is set.': '{name} の資格情報を削除しますか？新しい資格情報を設定するまで、Agent はこの連携を使えません。',
+  'Disconnect {name}? Its credential is deleted and agents can no longer use it.': '{name} を切断しますか？資格情報は削除され、Agent は使えなくなります。',
   'Clayware is an MCP server. Point an MCP client at it and the client can read and update this board within your permissions.': 'Clayware は MCP サーバーです。MCP クライアントを接続すると、あなたの権限の範囲で Clayware のデータを読み書きできます。',
   "Changing the address or how the credential is sent deletes the stored credential. Enter it again afterwards. Continue?": "接続先や資格情報の送り方を変えると、保存済みの資格情報は削除されます。変更後にもう一度入力してください。続けますか？",
   "Reachable — the credential was not checked": "到達できました（資格情報は未確認）",
@@ -1184,7 +1185,7 @@ Object.assign(ja, {
   'Dismiss': '閉じる',
   'Sign-in could not be started.': 'サインインを開始できませんでした。',
   "Disconnect {name}? Clayware's access is revoked at Google. If the same Google account is connected in another Space, that connection stops working too.": '{name} を切断しますか？Google 側で Clayware のアクセスが取り消されます。同じ Google アカウントを別の Space でもつないでいる場合、そちらの接続も使えなくなります。',
-  'Access belongs to the Google account: if it is connected in another Space too, agents there see the files Clayware created here, and disconnecting either one disconnects both.': 'アクセス権は Google アカウントに付きます。同じアカウントを別の Space でもつなぐと、そちらのエージェントもここで Clayware が作ったファイルを見られ、どちらかで切断すると両方とも切断されます。',
+  'Access belongs to the Google account: if it is connected in another Space too, agents there see the files Clayware created here, and disconnecting either one disconnects both.': 'アクセス権は Google アカウントに付きます。同じアカウントを別の Space でもつなぐと、そちらの Agent もここで Clayware が作ったファイルを見られ、どちらかで切断すると両方とも切断されます。',
   'Finishing sign-in…': 'サインインを完了しています…',
   'This sign-in was started by someone else, so it was discarded.': 'このサインインは別の人が開始したものなので、破棄しました。',
   'This sign-in has expired. Connect again.': 'このサインインは期限切れです。もう一度接続してください。',
@@ -1363,7 +1364,7 @@ Object.assign(es, PORTFOLIO_BOARD_TRANSLATIONS.es);
 // Each area's own strings: the shared parts, widget bodies, Portfolio,
 // Execution, Notebook/Table/Slides, the app shell and settings, the Design
 // widget.
-for (const area of [SHARED_TRANSLATIONS, WIDGET_TRANSLATIONS, PORTFOLIO_TRANSLATIONS, EXECUTION_TRANSLATIONS, DOCUMENTS_TRANSLATIONS, APP_TRANSLATIONS, DESIGN_TRANSLATIONS, CODE_REVIEW_TRANSLATIONS, PLAN_TRANSLATIONS, SUSTAINMENT_TRANSLATIONS]) {
+for (const area of [CHAT_TRANSLATIONS, SHARED_TRANSLATIONS, WIDGET_TRANSLATIONS, PORTFOLIO_TRANSLATIONS, EXECUTION_TRANSLATIONS, DOCUMENTS_TRANSLATIONS, APP_TRANSLATIONS, DESIGN_TRANSLATIONS, CODE_REVIEW_TRANSLATIONS, PLAN_TRANSLATIONS, SUSTAINMENT_TRANSLATIONS]) {
   Object.assign(ja, area.ja);
   Object.assign(ko, area.ko);
   Object.assign(fr, area.fr);

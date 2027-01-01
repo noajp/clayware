@@ -4,7 +4,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ThinkingTrace } from '@/Function/shared/ThinkingTrace';
 import { FileText, Globe, Plus } from '@/ui/icons';
 
-/** A sample exchange with Clay, drawn with the app's own parts: a picture of
+/** A sample exchange with the Agent, drawn with the app's own parts: a picture of
  *  the product, not a control. On the sign-in pages and in the onboarding. */
 export function ClayConversationSample() {
   const { t } = useI18n();

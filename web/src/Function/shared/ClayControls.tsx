@@ -5,7 +5,7 @@ import { MENU_SEPARATOR, MenuSectionLabel, MenuShell } from '@/Function/shared/m
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { CLAY_EFFORTS, CLAY_MODELS, setClaySettings, useClaySettings } from './claySettings';
 
-/** Under a request box: who answers (Clay) and how hard it thinks. Which
+/** Under a request box: who answers (the Agent) and how hard it thinks. Which
  *  model runs is chosen in the menu, and is not written beside the name. */
 export function ClayControls({ disabled }: { disabled?: boolean }) {
   const { t } = useI18n();
@@ -14,9 +14,9 @@ export function ClayControls({ disabled }: { disabled?: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={t('Clay settings')}
+        <button type="button" disabled={disabled} aria-label={t('The Agent settings')}
           className="flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground disabled:opacity-50">
-          <span className="font-medium text-foreground">Clay</span>
+          <span className="font-medium text-foreground">Agent</span>
           <span>{t(effort.label)}</span>
           <ChevronDown size={12} />
         </button>

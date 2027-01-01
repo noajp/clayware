@@ -6,7 +6,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { ClayConversationSample } from '@/Function/shared/ClayConversationSample';
 
 /** The frame of the sign-in pages: the form at the left, and at the right —
- *  where there is room for it — a conversation with Clay, drawn with the
+ *  where there is room for it — a conversation with the Agent, drawn with the
  *  app's own parts. */
 export function AuthShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
@@ -26,11 +26,11 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
-      <aside aria-label={t('What Clay does')} className="hidden min-w-0 p-3 pl-0 lg:block">
+      <aside aria-label={t('What the Agent does')} className="hidden min-w-0 p-3 pl-0 lg:block">
         <div className="flex h-full flex-col items-center justify-center overflow-hidden rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface-rail)] px-10 py-12">
           <div className="w-full max-w-[460px]">
-            <h2 className="text-[24px] font-semibold leading-8 text-foreground">{t('Ask Clay to do the work.')}</h2>
-            <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t('Clay plans it and does it. Your team judges and approves.')}</p>
+            <h2 className="text-[24px] font-semibold leading-8 text-foreground">{t('Ask the Agent to do the work.')}</h2>
+            <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t('The Agent plans it and does it. Your team judges and approves.')}</p>
             <div className="mt-7"><ClayConversationSample /></div>
           </div>
         </div>

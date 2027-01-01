@@ -76,9 +76,9 @@ export interface ActivitySpace {
   created_by: string | null
   created_at: string | null
   updated_at: string | null
-  /** How Clay's writes are held in this Space: 'ask' every write, 'auto' critical only, 'free' none (policy approvals). */
+  /** How the Agent's writes are held in this Space: 'ask' every write, 'auto' critical only, 'free' none (policy approvals). */
   approval_mode?: 'ask' | 'auto' | 'free'
-  /** The Space's heartbeat: whether Clay wakes on a cadence to raise
+  /** The Space's heartbeat: whether the Agent wakes on a cadence to raise
    *  what has been left waiting, and as whom. Changed only through the
    *  set_space_heartbeat RPC (owner only). */
   heartbeat_enabled?: boolean
@@ -92,7 +92,7 @@ export interface ActivitySpace {
   heartbeat_monthly_budget_usd?: number
   heartbeat_last_wake_at?: string | null
   heartbeat_last_tick_at?: string | null
-  /** Whether Clay distils this Space's finished work into memories.
+  /** Whether the Agent distils this Space's finished work into memories.
    *  A settings toggle (memory is internal bookkeeping, not an
    *  approval matter); the owner or any member's screen may flip it
    *  only where the column grant and the screen allow. */

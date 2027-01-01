@@ -32,7 +32,7 @@ export function BrowserLiveView({ runId }: { runId: string }) {
       <div className="flex min-w-0 items-center gap-2 px-2.5 py-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-[12px] font-medium text-foreground">{t('Live browser')}{title ? ` · ${title}` : ''}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{controlling ? t('You are controlling this browser. Clay is waiting.') : frame?.url ?? session.url}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{controlling ? t('You are controlling this browser. The Agent is waiting.') : frame?.url ?? session.url}</p>
         </div>
         <Button size="xs" variant={controlling ? 'primary' : 'secondary'}
           onClick={() => void act('set_browser_live_control', { p_asset_id: session.asset_id, p_control: !controlling })}>

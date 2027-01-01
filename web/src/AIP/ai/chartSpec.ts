@@ -1,3 +1,5 @@
+import { dayIndexOf } from '@/Function/shared/dateUtils';
+
 // Charts inside the AI's answer. The model writes a fenced block
 //
 //   ```chart
@@ -29,6 +31,7 @@ export type AnswerPart =
   | { kind: 'chart'; spec: ChartSpec }
   | { kind: 'elements'; items: ElementListItem[] }
   | { kind: 'choices'; spec: ChoicesSpec }
+  | { kind: 'schedule'; spec: ScheduleSpec }
   | { kind: 'pending' };
 
 /** One Element in an answer's list: what a row shows. The model writes
@@ -141,7 +144,83 @@ export function parseChoicesSpec(raw: string): ChoicesSpec | null {
   return { ...(question ? { question } : {}), options };
 }
 
-const FENCE = /```(chart|elements|choices)[^\n]*\n([\s\S]*?)```/g;
+/** Dates as bars on one line of time. The model writes
+ *
+ *   ```schedule
+ *   {"rows":[{"name":"…","start":"2026-03-12","end":"2026-05-31","limit":"2026-05-21"}],"target":{"label":"…","date":"2026-09-08"}}
+ *   ```
+ *
+ *  `limit` is the last day a row may end: the days past it are the delay. */
+export interface ScheduleSpec {
+  rows: { name: string; start: string; end: string; limit?: string }[];
+  target?: { label?: string; date: string };
+}
+
+const MAX_SCHEDULE_ROWS = 12;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const dayOf = (v: unknown): string | null => (typeof v === 'string' && DAY.test(v) && dayIndexOf(v) !== null ? v : null);
+
+/** Pure. A schedule from the block's JSON, or null when a row has no real span. */
+export function parseScheduleSpec(raw: string): ScheduleSpec | null {
+  let v: unknown;
+  try { v = JSON.parse(raw); } catch { return null; }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = v as { rows?: unknown; target?: unknown };
+  if (!Array.isArray(o.rows) || !o.rows.length || o.rows.length > MAX_SCHEDULE_ROWS) return null;
+  const rows: ScheduleSpec['rows'] = [];
+  for (const row of o.rows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
+    const r = row as Record<string, unknown>;
+    const name = typeof r.name === 'string' ? r.name.trim() : '';
+    const start = dayOf(r.start), end = dayOf(r.end), limit = dayOf(r.limit);
+    if (!name || !start || !end || end < start) return null;
+    rows.push({ name, start, end, ...(limit && limit < end ? { limit } : {}) });
+  }
+  const g = o.target && typeof o.target === 'object' ? o.target as Record<string, unknown> : null;
+  const date = dayOf(g?.date);
+  return {
+    rows,
+    ...(date ? { target: { date, ...(typeof g?.label === 'string' && g.label.trim() ? { label: g.label.trim().slice(0, 40) } : {}) } } : {}),
+  };
+}
+
+export interface ScheduleLayout {
+  /** Every place is a percentage of the line's width. */
+  rows: { name: string; start: string; end: string; left: number; width: number; over: { left: number; width: number; days: number } | null }[];
+  /** The first days of months, thinned so their names do not touch. */
+  months: { day: number; at: number }[];
+  target: { at: number } | null;
+}
+
+/** Pure. Where each bar, month and the target day stand on the line. */
+export function scheduleLayout(spec: ScheduleSpec): ScheduleLayout {
+  const at = (d: string) => dayIndexOf(d)!;
+  const from = Math.min(...spec.rows.map((r) => at(r.start)), ...(spec.target ? [at(spec.target.date)] : []));
+  // An end is the day the work is still on, so a bar reaches the day after it.
+  const to = Math.max(...spec.rows.map((r) => at(r.end) + 1), ...(spec.target ? [at(spec.target.date) + 1] : []));
+  const span = Math.max(1, to - from);
+  const pct = (day: number) => ((day - from) / span) * 100;
+  const months: ScheduleLayout['months'] = [];
+  for (let day = from; day < to; day++) {
+    if (new Date(day * 86_400_000).getUTCDate() === 1) months.push({ day, at: pct(day) });
+  }
+  const every = Math.max(1, Math.ceil(months.length / 6));
+  return {
+    rows: spec.rows.map((r) => {
+      const left = pct(at(r.start));
+      const limit = r.limit ? Math.max(at(r.start), at(r.limit) + 1) : null;
+      const end = at(r.end) + 1;
+      return {
+        name: r.name, start: r.start, end: r.end, left, width: pct(limit ?? end) - left,
+        over: limit !== null ? { left: pct(limit), width: pct(end) - pct(limit), days: at(r.end) - at(r.limit!) } : null,
+      };
+    }),
+    months: months.filter((m, i) => i % every === 0 && m.at < 94),
+    target: spec.target ? { at: pct(at(spec.target.date)) } : null,
+  };
+}
+
+const FENCE = /```(chart|elements|choices|schedule)[^\n]*\n([\s\S]*?)```/g;
 
 /** Splits an answer into prose, charts, element lists, and choice cards. A
  *  fenced block still being streamed (opened, not yet closed) is `pending`; a
@@ -154,12 +233,14 @@ export function splitAnswer(content: string): AnswerPart[] {
     const spec = m[1] === 'chart' ? parseChartSpec(m[2]) : null;
     const items = m[1] === 'elements' ? parseElementList(m[2]) : null;
     const choices = m[1] === 'choices' ? parseChoicesSpec(m[2]) : null;
-    if (spec || items || choices) {
+    const schedule = m[1] === 'schedule' ? parseScheduleSpec(m[2]) : null;
+    if (spec || items || choices || schedule) {
       if (before.trim()) parts.push({ kind: 'text', text: before });
       parts.push(
         spec ? { kind: 'chart', spec }
           : items ? { kind: 'elements', items }
-            : { kind: 'choices', spec: choices! },
+            : schedule ? { kind: 'schedule', spec: schedule }
+              : { kind: 'choices', spec: choices! },
       );
     } else {
       parts.push({ kind: 'text', text: before + m[0] });
@@ -167,7 +248,7 @@ export function splitAnswer(content: string): AnswerPart[] {
     last = m.index! + m[0].length;
   }
   const rest = content.slice(last);
-  const opens = [rest.indexOf('```chart'), rest.indexOf('```elements'), rest.indexOf('```choices')].filter((i) => i >= 0);
+  const opens = [rest.indexOf('```chart'), rest.indexOf('```elements'), rest.indexOf('```choices'), rest.indexOf('```schedule')].filter((i) => i >= 0);
   const open = opens.length ? Math.min(...opens) : -1;
   if (open >= 0) {
     if (rest.slice(0, open).trim()) parts.push({ kind: 'text', text: rest.slice(0, open) });

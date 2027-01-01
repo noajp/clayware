@@ -148,8 +148,8 @@ export function normVersionRefusal(message: string): string {
     [/is not in the published definition/, "その規範は公開した定義書にありません。"],
     [/approved by a person, not an AI|decided by a person, not an AI/, "この段階は、定義書の規範の承認で人が決めることになっています。AI は認められません。段階の人の Inbox に承認待ちが出ています。"],
     [/not one of the people who approve/, "定義書の規範の承認で、この段階を認められる人ではありません。"],
-    [/approved an earlier step/, "この版の前の段階を認めた人（その人の Clay を含む）は、次の段階を認められません。"],
-    [/You proposed this version/, "この版を出した人（その人の Clay を含む）は、この段階を認められません。出した人と認める人は分けることになっています。"],
+    [/approved an earlier step/, "この版の前の段階を認めた人（その人の Agent を含む）は、次の段階を認められません。"],
+    [/You proposed this version/, "この版を出した人（その人の Agent を含む）は、この段階を認められません。出した人と認める人は分けることになっています。"],
     [/needs a reason/, "却下・取り下げには理由（note）が要ります。"],
     [/Only whoever proposed this version can withdraw/, "この規範の norm_approvals が外れたため、今は版を出した人だけが取り下げられます。"],
   ];

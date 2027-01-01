@@ -128,7 +128,8 @@ export function AiUsageSettings({ spaceId, isOwner }: { spaceId: string; isOwner
         desc={t('Ceiling for all AI runs in this Space. Heartbeat’s monthly cap ({cap}) is counted inside this total.', { cap: `$${settings.heartbeatBudgetUsd.toFixed(2)}` })}
         caption={!isOwner
           ? t('Only Space owners can change AI usage and log settings.')
-          : saving ? t('Saving…') : undefined}
+          : undefined}
+        saving={saving}
       >
         <input
           key={settings.monthlyBudgetUsd}
@@ -151,7 +152,7 @@ export function AiUsageSettings({ spaceId, isOwner }: { spaceId: string; isOwner
 
       <SettingRow
         label={t('Log verbosity')}
-        desc={t('Controls how much detail Clay records in run events.')}
+        desc={t('Controls how much detail the Agent records in run events.')}
       >
         <SelectControl
           value={verbosityLabel(settings.logVerbosity)}

@@ -1,5 +1,5 @@
 // CUX-12 (/harness slash commands), CUX-13 (@mention context pinning),
-// and CUX-19 (IME-safe keyboard handling) for Clay's chat composer.
+// and CUX-19 (IME-safe keyboard handling) for the Agent's chat composer.
 
 export type ChatRefKind = 'element' | 'object' | 'strategy' | 'file' | 'harness';
 

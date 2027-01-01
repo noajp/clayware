@@ -30,7 +30,7 @@ export function PlanSettings() {
   const price = (p: SpacePlan) => (PLAN_TERMS[p].yenPerMember === null ? t('Fixed price') : yen.format(PLAN_TERMS[p].yenPerMember ?? 0));
   const unit = (p: SpacePlan) => (p === 'team' ? t('per member a month') : null);
   const rows: { label: string; cells: Record<SpacePlan, string | false> }[] = [
-    { label: t('Clay (AI)'), cells: { free: false, team: t('Billed by use'), enterprise: t('In the contract') } },
+    { label: t('The Agent (AI)'), cells: { free: false, team: t('Billed by use'), enterprise: t('In the contract') } },
   ];
 
   return (

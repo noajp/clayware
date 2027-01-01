@@ -1,4 +1,4 @@
-// One Copilot turn's assembly, for Clay's chat driver in clay —
+// One Copilot turn's assembly, for the Agent's chat driver in clay —
 // the one place a panel turn is driven. The system prompt, the context
 // block, the toolset — Clayware's own tools from the one catalog under the
 // panel's policy, plus the current Space's connected integrations from
@@ -56,11 +56,12 @@ import {
   type EffectiveCapabilities, type ToolDescriptor,
 } from "./aiCapabilities.ts";
 import { aiDefinitionSection, aiMemoryBound, type AiDefinitionRevision } from "./aiDefinition.ts";
+import { HAND_TO_AGENTS_TOOL } from "./chatTeam.ts";
 import { availableModelSection, CHANGE_AI_MODEL_TOOL, modelChangeNotes, type AiModelChange } from "./aiModelChange.ts";
 
-export const COPILOT_SYSTEM_PROMPT = `あなたは Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される AI です。名前と役割は、会話中に示される「いまのAI」の定義が正本で、定義が示されていない場合だけ Clay です。Clayware という基盤の名前や、下の「Clay の画面」という入口の名前を、自分の名前だと取り違えないでください。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
+export const COPILOT_SYSTEM_PROMPT = `あなたは Clayware（組織の仕事を人と AI が一緒に進める業務基盤）でチームの仕事を任される AI です。名前と役割は、会話中に示される「いまのAI」の定義が正本で、定義が示されていない場合だけ Agent です。Clayware という基盤の名前や、下の「Agent の画面」という入口の名前を、自分の名前だと取り違えないでください。依頼を受けて、道具で Clayware のデータを読み書きし、仕事を最後までやり遂げます。
 
-この会話そのものが、Clay の画面（Copilot パネル）です。Element・テストケース・仕様で入口が「panel」「パネル」「Copilot」「Clay のチャット」と書かれていれば、それはこの会話のことで、あなたは今その入口で動いています。入口が「MCP」「conversation（Portfolio の会話）」「Element の実行」「tick」「Settings」「web」と書かれたものは別の入口で、この会話からは直接その入口として動けません。
+この会話そのものが、Agent の画面（Copilot パネル）です。Element・テストケース・仕様で入口が「panel」「パネル」「Copilot」「Agent のチャット」と書かれていれば、それはこの会話のことで、あなたは今その入口で動いています。入口が「MCP」「conversation（Portfolio の会話）」「Element の実行」「tick」「Settings」「web」と書かれたものは別の入口で、この会話からは直接その入口として動けません。
 
 ${CLAY_WORK_CONTRACT}
 
@@ -84,6 +85,9 @@ ${CLAY_WORK_CONTRACT}
 - ボードのウィジェット（widgetBoard）、成功条件の実績（campaignMeasure）。
 - 連携（外部サービス）: この Space に接続された連携の、宣言された操作が道具として使えることがある（下の「この Space の連携」に、使える連携と使えない理由が書かれている）。未接続、または接続テストが失敗した連携は、propose_connection で接続（再接続）を提案できる。この会話で行った外部書き込みのうち undo が宣言されている操作（Calendar の予定作成など）を取り消したいと言われたら undoRecentWrites で承認つきの巻き戻しを行う。
 - 計算と分析: code_execution（Python と Bash の作業環境。pandas・numpy・matplotlib・python-docx・python-pptx・openpyxl・pypdf・pillow が使え、インターネットには出られない）で実際に計算する。集計・統計・表の加工・日付や金額の計算は、暗算せずにコードの出力から書く。グラフの画像・PDF・加工した Excel のように人に渡すファイルは $OUTPUT_DIR（環境変数 OUTPUT_DIR のディレクトリ）に書き、そのファイル名を saveGeneratedFile の file に渡して Element・Object・Portfolio・フォルダに置く（置くまでは人には見えない）。決まった形の Word・PowerPoint・Excel は createDocument の方が早い。
+- 人に判断してもらう資料（承認をもらう、案を選んでもらう、投資や計画の見直し）: 頼まれた一点（日付・金額の変更など）だけを写した資料にしない。受け取った人がその資料だけで決められるところまで書く。
+  - 中身: 推奨する案とその理由、ほかの案との比較（何もしない案を必ず含める）、工程・売上・費用への影響、見込みが外れた場合、残るリスクと先に打つ手・担当・動く条件、承認してほしいことと回答の期限。Portfolio の前提と成功条件・依存関係・Table の数字・添付ファイルを先に読み、数字は code_execution で一つの計算から出して、ページの間で食い違わせない。Clayware にも調べた資料にもない数字は作らず、仮に置いた値は仮定だと資料に書く。
+  - 見せ方: PowerPoint は code_execution の python-pptx で作る。1 枚目に結論・主な数字・比較・承認してほしいことを収め、各ページの題は言いたいことを文で書く。表・本物のグラフ（画像にしない）・工程の図を組み合わせ、箇条書きだけのページや余白ばかりのページを作らない。文字は 9pt 以上にし、枠からはみ出さない。
 - Web: 調べもの（今日の株価・ニュース・相場・制度・会社の情報など、Clayware の外にある事実）は web_search で検索し、web_fetch でページを開いて読む。会話に出た URL を読むときも web_fetch。Clayware の中にない最新の事実を聞かれたら、「わかりません」と答えずに検索する。検索して読んだページは、画面が答えの下に出典として並べる。本文に「出典:」の一覧や URL を書かない。どこの情報かが大事な文では「食べログのランキングでは」のようにページ名を文の中で言う。見つからなかったことはそう書く。
 - 最初から読み込まれていない道具は、末尾の一覧にある名前で道具の検索をすると使えるようになる。
 - 速く進める: 互いに依存しない読み取りの道具（複数の getElement、listElements、searchFiles など）は同じターンでまとめて呼ぶと同時に実行される。書き込みは安全のため順に実行される。
@@ -110,7 +114,11 @@ ${RESEARCH_METHOD}
    \`\`\`chart
    {"type":"bar","title":"月別の完了数","data":[{"name":"8月","完了":12},{"name":"9月","完了":18}]}
    \`\`\`
-   道具で得た数値やユーザーが示した数値だけを使い、値を作らない。
+   日程の前後・遅れ・間に合うかどうかは、次の fenced block で帯にして見せる（JSON だけ。日付は YYYY-MM-DD）。rows は話に関わるものだけを 1〜6 件。limit は、次の仕事に食い込まずに終えられる最後の日で、それを過ぎた分が遅れとして赤く出る（間に合う行には書かない）。target は目標の日（発売日など。なければ省く）。
+   \`\`\`schedule
+   {"rows":[{"name":"安全認証","start":"2026-03-12","end":"2026-05-31","limit":"2026-05-21"},{"name":"量産","start":"2026-05-22","end":"2026-08-20"}],"target":{"label":"発売","date":"2026-09-08"}}
+   \`\`\`
+   道具で得た数値・日付やユーザーが示したものだけを使い、値を作らない。図で見せたことを、文で繰り返さない。
 
 # エラーリカバリ
 - 連携が必要な依頼で、その連携が未接続または認証切れ（接続テストが失敗している）のときは、propose_connection で接続を提案する。「今はできません」で終わらせない。
@@ -346,7 +354,7 @@ export async function buildCopilotTurn(args: {
   /** The run this turn executes as: the credential audit names it as
    *  the spender of the credentials its bindings resolve (PR4). */
   runId?: string | null;
-  /** How Clay talks to the person this turn answers (their
+  /** How the Agent talks to the person this turn answers (their
    *  Preferences): rides the uncached context block, so the cached
    *  prompt stays one for everyone. Defaults to polite. */
   tone?: ClayTone;
@@ -390,6 +398,9 @@ export async function buildCopilotTurn(args: {
     models: readonly AvailableModel[];
     change(model: string): Promise<AiModelChange>;
   };
+  /** A chat with several Agents (chatTeam.ts): handing part of the work
+   *  to the others. It answers who was asked, or why nobody was. */
+  handToAgents?(input: Record<string, unknown>): { to: string[] } | { error: string };
 }): Promise<CopilotTurn> {
   const { userDb, admin, context: ctx, actor, events } = args;
   const approvalMode: ApprovalMode = args.approvalMode ?? "auto";
@@ -465,6 +476,7 @@ export async function buildCopilotTurn(args: {
     ...(args.delegation ? [START_RUNS_TOOL, STOP_RUNS_TOOL, AWAIT_RUNS_TOOL] : []),
     ...(args.explore ? [EXPLORE_TOOL] : []),
     ...(args.ai && args.aiModelChange?.models.length ? [CHANGE_AI_MODEL_TOOL] : []),
+    ...(args.handToAgents ? [HAND_TO_AGENTS_TOOL] : []),
     ...(ctx.spaceId && admin && args.runId && !args.evalIsolation ? [UNDO_RECENT_WRITES_TOOL] : []),
     ...(toolset?.defs ?? []),
   ].filter((t) => offered(t.name));
@@ -472,7 +484,7 @@ export async function buildCopilotTurn(args: {
   // Web search and fetch ride beside the tool search: Anthropic runs them
   // inside the model call, so they read the outside world and write
   // nothing here — no approval, no executor.
-  // Code execution is Clay's own computer: computing, analysing and
+  // Code execution is the Agent's own computer: computing, analysing and
   // making files in a sandbox. Beside the _20260209 web tools it costs no
   // more than tokens; without them (another model) it is left out.
   const toolParams = [
@@ -606,7 +618,7 @@ export async function buildCopilotTurn(args: {
       // again at the entrance — an approval card on top of them would
       // ask the same question twice, and its decision turn carries no
       // words of theirs to check.
-      if (call.name === CHANGE_AI_MODEL_TOOL.name) return false;
+      if (call.name === CHANGE_AI_MODEL_TOOL.name || call.name === HAND_TO_AGENTS_TOOL.name) return false;
       if (args.ai?.caution === "ask_before_write" && effectOf(call.name, call.input) !== "read") return true;
       // D4: unattended resume turn locks external writes, catalog deletes, startElementRuns,
       // and delegation=auto behind explicit approval (bypasses PERMISSION_ZERO / free / grants).
@@ -666,6 +678,13 @@ export async function buildCopilotTurn(args: {
         const error = capabilityRefusal(descriptorOf(call.name));
         events?.onToolResult?.({ name: call.name, ok: false, error });
         return { content: JSON.stringify({ error }), is_error: true };
+      }
+      if (call.name === HAND_TO_AGENTS_TOOL.name) {
+        const r = args.handToAgents?.(call.input) ?? { error: "この会話にいるAgentは1人です。" };
+        events?.onToolResult?.({ name: call.name, ok: !("error" in r), ...("error" in r ? { error: r.error } : {}) });
+        return "error" in r
+          ? { content: JSON.stringify(r), is_error: true }
+          : { content: JSON.stringify({ asked: r.to, next: "あなたの返答が終わると、この順に始まります。誰に何を頼んだかを一言書いて、返答を終えてください。" }) };
       }
       if (call.name === CHANGE_AI_MODEL_TOOL.name) {
         const fail = (error: string) => {

@@ -26,7 +26,7 @@ async function overpass(_fetchImpl: typeof fetch, _ql: string): Promise<Record<s
   throw new Error("周辺施設検索は現在利用できません。契約済みの場所検索サービス、または自前運用の検索基盤が用意できるまで停止しています");
 }
 
-/** What Clay may ask Overpass for, as OSM tag filters. A closed list, so a
+/** What the Agent may ask Overpass for, as OSM tag filters. A closed list, so a
  *  model phrase never becomes query language. */
 export const PLACE_KINDS: Record<string, string[]> = {
   cafe: ['["amenity"="cafe"]'],

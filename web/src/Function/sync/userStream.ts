@@ -21,10 +21,11 @@ import { patchWorkElements, type WorkElement, type WorkElementRow } from '@/AIP/
 //   el  Elements (the row, its assignees, its homes)   cm  their comments
 //   ob  Objects                                         sc  Portfolio comments
 //   nt  notifications                                   me  read everything again
-//   run a Clay conversation's run moved (its reply, its state)
+//   ch  chats between people (the threads' ids)
+//   run a Agent conversation's run moved (its reply, its state)
 
 export interface Ping {
-  k: 'el' | 'cm' | 'ob' | 'sc' | 'nt' | 'run' | 'me';
+  k: 'el' | 'cm' | 'ob' | 'sc' | 'nt' | 'ch' | 'run' | 'me';
   op?: 'I' | 'U' | 'D';
   ids?: string[];
   /** More ids than one message carries: read everything again. */
@@ -148,7 +149,7 @@ export function onNotificationPing(listener: NotificationListener): () => void {
 }
 
 const runListeners = new Map<string, Set<() => void>>();
-/** A followed Clay run wakes here when its steps or state are written. */
+/** A followed the Agent run wakes here when its steps or state are written. */
 const anyRunListeners = new Set<() => void>();
 /** Any of this person's conversation runs moved. The requests list
  *  hears it here; it does not know the run ids in advance, and a
@@ -199,6 +200,10 @@ async function applyPing(qc: QueryClient, p: Ping): Promise<void> {
       return;
     case 'sc':
       for (const id of ids) void qc.invalidateQueries({ queryKey: ['strategy-comments', id] });
+      return;
+    case 'ch':
+      void qc.invalidateQueries({ queryKey: ['chat', 'threads'] });
+      for (const id of ids) void qc.invalidateQueries({ queryKey: ['chat', 'messages', id] });
       return;
     case 'nt':
       for (const listener of notificationListeners) listener(ids, p.op);

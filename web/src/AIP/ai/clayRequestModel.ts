@@ -2,7 +2,7 @@ import { createdOf } from './copilotSteps';
 import { toolVerb } from './copilotFiles';
 import type { CreatedEntity } from './useClaywareCopilot';
 
-// What a person asked Clay, and how far it got — the Inbox's reading of a
+// What a person asked the Agent, and how far it got — the Inbox's reading of a
 // run. A Copilot session is one run holding many turns: each 'message'
 // step opens a request and the steps after it, up to the next message,
 // are its work. Any other run is one request whose words are its prompt.
@@ -58,7 +58,7 @@ export interface ClayRequest {
   asked: string;
   at: string;
   lines: ClayLine[];
-  /** Clay's last words for this request, when it answered. */
+  /** The Agent's last words for this request, when it answered. */
   reply: string | null;
   waiting: ClayAsk[];
   state: ClayRequestState;
@@ -199,7 +199,7 @@ const SERVICES: Record<string, string> = {
   linear: 'Linear', asana: 'Asana', notion: 'Notion', microsoft: 'Microsoft 365', outlook: 'Outlook',
 };
 
-/** Clay's answer as plain reading text: Markdown's marks dropped, its
+/** The Agent's answer as plain reading text: Markdown's marks dropped, its
  *  lines kept. */
 export function plainReply(text: string): string {
   return text
@@ -231,7 +231,7 @@ export function thingOf(tool: string): string | null {
   return rules.find(([re]) => re.test(tool))?.[1] ?? null;
 }
 
-/** The line's heading: what Clay did, as a person would say it. */
+/** The line's heading: what the Agent did, as a person would say it. */
 export function lineTitle(line: ClayLine): ClayText {
   if (line.kind === 'looked') {
     const things = [...new Set(line.tools.map(thingOf).filter((x): x is string => x !== null))];

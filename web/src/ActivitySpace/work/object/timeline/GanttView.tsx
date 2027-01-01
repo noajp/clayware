@@ -2,7 +2,7 @@
 
 import { DatePopover } from '@/Function/shared/date/DateControl';
 import { parseDateOnly, toDateOnlyString as fmtDateOnly, addDays, daysBetween, startOfDay } from '@/Function/shared/dateUtils';
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import type { ElementWithDetails } from '@/hooks/useSupabase';
 import type { ObjectMilestone } from '@/types/database';
 import { CalendarDays, ChevronDown, Plus, ZoomIn, ZoomOut } from '@/ui/icons';
@@ -492,10 +492,20 @@ export function GanttView({
     }
   }, [dateRange.start, pxPerDay]);
 
-  // Scroll to today on mount
-  useEffect(() => {
-    scrollToToday(false);
-  }, [scrollToToday]);
+  // Today is centred on opening and when the scale changes. New dates keep the
+  // place being read: where the range now starts earlier or later, the scroll
+  // moves by as many days, so the same dates stay on screen.
+  const shownFrom = useRef<{ start: Date; pxPerDay: number } | null>(null);
+  useLayoutEffect(() => {
+    const was = shownFrom.current;
+    shownFrom.current = { start: dateRange.start, pxPerDay };
+    if (!was || was.pxPerDay !== pxPerDay) { scrollToToday(false); return; }
+    const moved = daysBetween(dateRange.start, was.start) * pxPerDay;
+    const body = bodyScrollRef.current;
+    if (!moved || !body) return;
+    body.scrollLeft += moved;
+    if (timelineRef.current) timelineRef.current.scrollLeft = body.scrollLeft;
+  }, [dateRange.start, pxPerDay, scrollToToday]);
 
   // Today's pill in the header's date row (the day zoom marks the day cell instead).
   const todayPill = (() => {
@@ -829,7 +839,9 @@ export function GanttView({
                     <div data-row-id={element.id} className="absolute" style={{ left: 0, width: timelineWidth, top, height: ROW_H }} />
                     {(() => {
                       const dueParsed = element.due_date ? parseDateOnly(element.due_date, null) : null;
-                      const overdue = !isDone && !!dueParsed && dueParsed < startOfDay(new Date());
+                      // Finished work is not late, however old its date (an Object's bar
+                      // carries its Elements' progress, never Done itself).
+                      const overdue = !isDone && progress < 100 && !!dueParsed && dueParsed < startOfDay(new Date());
                       const pct = Math.round(isDone ? 100 : progress);
                       return (
                       // The name rides above its bar and stays in view while

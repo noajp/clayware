@@ -6,8 +6,8 @@ import { createLucideIcon, type LucideProps } from 'lucide-react';
 // (Team, Settings), so the rail reads as one set.
 export const RAIL_STROKE = 2;
 
-// Clay: a hexagon lying on its side with two upright eyes — Clay's face.
-// The rail's entry to Clay.
+// The Agent: a hexagon lying on its side with two upright eyes — the Agent's face.
+// The rail's entry to the Agent.
 const ChatBubble = createLucideIcon('ClayChat', [
   ['path', { d: 'M2.5 12 7 4h10l4.5 8-4.5 8H7Z', key: 'face' }],
   ['path', { d: 'M10 11.25v1.5', key: 'eye-left' }],

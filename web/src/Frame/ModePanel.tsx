@@ -2,7 +2,7 @@
 
 import { railModeOf } from '@/Frame/railApps';
 import { PanelBody } from '@/Function/shared/PanelLayout';
-import { AiSidebar } from '@/AIP/ai/AiSidebar';
+import { ChatList } from '@/ActivitySpace/action/chat/ChatList';
 import { SlidesSidebar } from '@/ActivitySpace/work/artifacts/slides/SlidesSidebar';
 import { InboxList } from '@/ActivitySpace/action/inbox/InboxList';
 import { useInbox } from '@/ActivitySpace/action/inbox/useInbox';
@@ -15,12 +15,12 @@ import { DRAWER_AREA, startSidebarDrag } from '@/Frame/sidebarWidth';
 // app's sidebar stays the Workspace on every screen; this column is the tool's.
 
 /** The open tool's list, or nothing for the Workspace and personal pages. */
-export function ModePanel({ activeView, onNavigate, onViewChange, phone = false, drawerOpen = false, onCloseDrawer }: {
+export function ModePanel({ activeView, navigation, onNavigate, onViewChange, phone = false, drawerOpen = false, onCloseDrawer }: {
   activeView: string;
   navigation: NavigationState;
   onNavigate: (nav: Partial<NavigationState>) => void;
   onViewChange: (view: string) => void;
-  /** A phone's width: there is room for one pane. Clay's list opens over the
+  /** A phone's width: there is room for one pane. The Agent's list opens over the
    *  chat as the drawer, beside the rail; the Inbox shows its list or the
    *  notification being read, one at a time. */
   phone?: boolean;
@@ -41,7 +41,8 @@ export function ModePanel({ activeView, onNavigate, onViewChange, phone = false,
     // the day it is on are chosen in its own bars (CalendarPickers).
     // Artifacts, People and Table need no list beside them: the page itself is the list.
     case 'ai':
-      body = <AiSidebar onOpen={() => { onCloseDrawer?.(); if (activeView !== 'ai') onViewChange('ai'); }} />;
+      body = <ChatList threadId={navigation.chatThreadId ?? null}
+        onOpen={(chatThreadId) => { onCloseDrawer?.(); onNavigate({ chatThreadId }); if (activeView !== 'ai') onViewChange('ai'); }} />;
       break;
     case 'slides':
       body = <PanelBody><SlidesSidebar onOpen={() => { if (activeView !== 'slides') onViewChange('slides'); }} /></PanelBody>;

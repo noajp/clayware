@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertCircle, Check, CheckCircle2, CircleDot, Hand, Loader2, Pause, ShieldCheck } from '@/ui/icons';
+import { AlertCircle, Check, CheckCircle2, CircleDot, Loader2, Pause, ShieldCheck } from '@/ui/icons';
+import { ElementProgressMark } from '@/Function/shared/ElementProgressMark';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
@@ -20,7 +21,7 @@ const STATUS_TONE: Record<AgentRunStatus, string> = {
   queued: 'text-muted-foreground',
   running: 'text-[var(--accent-default)]',
   awaiting_input: 'text-foreground',
-  awaiting_approval: 'text-[var(--accent-default)]',
+  awaiting_approval: 'text-[var(--element-status-review-text)]',
   awaiting_runs: 'text-muted-foreground',
   paused: 'text-muted-foreground',
   awaiting_review: 'text-foreground',
@@ -31,7 +32,7 @@ const STATUS_TONE: Record<AgentRunStatus, string> = {
 
 function TraceStatusGlyph({ status }: { status: AgentRunStatus }) {
   if (status === 'queued' || status === 'running') return <Loader2 size={16} className="animate-spin text-[var(--accent-default)]" />;
-  if (status === 'awaiting_approval') return <Hand size={16} className="text-[var(--accent-default)]" />;
+  if (status === 'awaiting_approval') return <ElementProgressMark status="review" size={16} />;
   if (status === 'paused' || status === 'cancelled') return <Pause size={16} className="text-muted-foreground" />;
   if (status === 'failed') return <AlertCircle size={16} className="text-[var(--status-danger)]" />;
   return <CheckCircle2 size={16} className="text-foreground" />;
@@ -191,7 +192,7 @@ export function TraceCompletion({ trace }: { trace: RunTrace }) {
       <div className="flex items-center gap-2 text-[12px]">
         {c.status === 'Complete' ? <CheckCircle2 size={14} className="shrink-0 text-foreground" />
           : c.status === 'Failed' ? <AlertCircle size={14} className="shrink-0 text-[var(--status-danger)]" />
-          : c.status === 'Stopped for review' ? <Hand size={14} className="shrink-0 text-[var(--accent-default)]" />
+          : c.status === 'Stopped for review' ? <ElementProgressMark status="review" size={14} />
           : <Pause size={14} className="shrink-0 text-muted-foreground" />}
         <span className="text-foreground/90">{t(c.status)}</span>
         {c.durationMs !== null && <span className="text-muted-foreground">{formatDuration(c.durationMs)}</span>}

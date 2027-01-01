@@ -1,24 +1,30 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { AlertCircle, Check, Hand, Loader2 } from '@/ui/icons';
+import { useId, useMemo, useState } from 'react';
+import { AlertCircle, ArrowRight, Check, Loader2, MoreHorizontal } from '@/ui/icons';
 import { Button } from '@/ui/button';
 import { Textarea } from '@/ui/textarea';
-import { DisclosureTriangle } from '@/Function/shared/DisclosureTriangle';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import type { AgentAction } from '@/types/database';
-import { CRITICAL_CLASS_LABELS } from '@/AIP/connectors/catalog';
+import { CRITICAL_CLASS_LABELS, INTEGRATION_PRESETS } from '@/AIP/connectors/catalog';
+import { IntegrationIcon } from '@/AIP/connectors/IntegrationDetailDialog';
+import { statusLabel } from '@/shared/designTokens';
+import { formatMonthDay } from '@/Function/shared/dateUtils';
+import { useApprovalRecords } from '@/hooks/approvalRecordData';
+import { callChange, type ApprovalCall, type ApprovalRecords, type CallChange, type ChangeValue } from './approvalChange';
 import { approvalHeadline, approvalRows, compensationMarkerOf, rememberChoices, type ApprovalAskReason, type ApprovalRow } from './approvalCardModel';
 
-// The one decision card for Clay's writes, on every surface that
+// The one decision card for the Agent's writes, on every surface that
 // decides: the chat, the Element run panel, the Inbox, an Automation's
-// waiting row. One anatomy — the action as a sentence, the labeled
-// fields and content the decision turns on, why it is being asked, the
-// note that is the edit path, Allow / Deny bound to exactly this input.
-// It fetches nothing and routes nothing: the surfaces hand it the
-// action, who may decide, and the decision callback (agentData's decide
-// functions — the single, hash-bound decision channel).
+// waiting row. It reads as what will change and two buttons. Everything
+// else a person may want to check — why it is being asked, the exact
+// input, the deadline, not being asked again — opens from the "…". Only
+// the warning on an operation that cannot be undone always stands.
+// A write to Clayware's own records is said by the record's name with its
+// values before and after (approvalChange.ts); an outside service's call
+// by its labeled fields and content. The decision goes back through the
+// callback (agentData's decide functions, bound to exactly this input).
 
 export interface ApprovalDecision {
   note?: string;
@@ -50,7 +56,10 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
 }) {
   const { t, locale } = useI18n();
   const rows = useMemo(() => approvalRows(action), [action]);
-  const headline = approvalHeadline(rows, action.summary);
+  const status = action.status;
+  const pending = status === 'pending';
+  const calls = useMemo<ApprovalCall[]>(() => (action.input?.calls ?? []).map((c) => ({ id: c.id, name: c.name, input: c.input ?? {} })), [action]);
+  const { data: records, loading } = useApprovalRecords(action.id, calls);
   const choices = useMemo(
     () => (canDecide && canRemember ? rememberChoices(action) : []),
     [action, canDecide, canRemember],
@@ -72,84 +81,98 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
 
   // The note and the remember selection belong to one request: a new
   // request starts empty; a decision that fails and comes back keeps
-  // what was typed.
+  // what was typed. The records are held as they stood while it waited,
+  // so the card still says what changed once the write has run.
   const [note, setNote] = useState('');
   const [remember, setRemember] = useState<string[]>([]);
+  const [denying, setDenying] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [asAsked, setAsAsked] = useState<ApprovalRecords | null>(null);
   const [stateFor, setStateFor] = useState(action.id);
-  if (action.id !== stateFor) { setStateFor(action.id); setNote(''); setRemember([]); }
-  const [openRaw, setOpenRaw] = useState<string | null>(null);
+  if (action.id !== stateFor) {
+    setStateFor(action.id); setNote(''); setRemember([]); setDenying(false); setDetailsOpen(false); setAsAsked(null);
+  } else if (pending && records && records !== asAsked) setAsAsked(records);
+  const detailsId = useId();
 
-  const status = action.status;
-  const pending = status === 'pending';
+  const base = pending ? records : asAsked ?? records;
+  const comparable = pending || !!asAsked;
+  const changes = useMemo(
+    () => new Map(calls.map((c) => [c.id, callChange(c, base, comparable)])),
+    [calls, base, comparable],
+  );
+  const only = rows.length === 1 ? changes.get(rows[0].id) ?? null : null;
+  const headline = only ? changeTitle(only, t)
+    : rows.length === 1 ? rows[0].title
+      : rows.length && rows.every((r) => r.title === rows[0].title && r.integration === rows[0].integration && !changes.get(r.id))
+        ? approvalHeadline(rows, action.summary)
+        : t('{n} changes', { n: rows.length });
+  // Where it goes, when that is outside Clayware.
+  const outside = integrations.filter((name) => name !== 'Clayware');
+
+  // One service whose logo Clayware has is shown by the logo, not its name.
+  const service = outside.length === 1 ? INTEGRATION_PRESETS.find((p) => p.name.toLowerCase() === outside[0].toLowerCase() && p.icon) ?? null : null;
+
   const busy = !!deciding;
 
   const decide = (approve: boolean) => {
     void onDecide(approve, {
-      note: note.trim() || undefined,
+      note: (!approve && note.trim()) || undefined,
       ...(approve && remember.length ? { remember } : {}),
     });
   };
 
   return (
-    <div className={surface === 'chat' ? 'rounded-lg border border-border bg-card p-2.5 animate-fade-in' : undefined}>
-      {/* Header: the action as a sentence, where it goes, the deadline. */}
-      <div className="flex items-start gap-2 px-1 pt-1">
-        <Hand size={16} className="mt-0.5 shrink-0 text-[var(--accent-default)]" />
+    <div className={surface === 'chat' ? 'rounded-lg border border-border bg-card px-3 py-2.5 animate-fade-in' : 'px-1 pt-1'}>
+      <div className={cn('flex gap-2.5', service ? 'items-center' : 'items-start')}>
+        {service && <span role="img" aria-label={service.name} title={service.name} className="flex shrink-0"><IntegrationIcon name={service.name} icon={service.icon} size={32} /></span>}
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium text-foreground">{headline}</div>
-          <div className="text-[12px] text-muted-foreground">
-            {rows.length > 1 ? `${t('Approving runs all {n} operations', { n: rows.length })} · ` : ''}
-            {integrations.length === 1 ? integrations[0] : t('{n} destinations', { n: integrations.length })}
-          </div>
-          {isPlan && (
-            <div className="text-[12px] text-muted-foreground">
-              {t('This is a plan: the agent worked through the task without writing anything. Approving applies exactly the calls listed here.')}
-            </div>
-          )}
+          {loading
+            ? <div className="my-1 h-3.5 w-40 animate-pulse rounded bg-muted" />
+            : <div className="text-[14px] font-medium leading-5 text-foreground">{headline}</div>}
+          {outside.length > 0 && !service && <div className="text-[12px] text-muted-foreground">{outside.join(', ')}</div>}
           {compensation && (
             <div className="text-[12px] text-muted-foreground">
               {t('Compensation for a failed run: approving runs these undo operations to roll back what the failed run wrote.')}
             </div>
           )}
-          {pending && action.expires_at && (
-            <div className="text-[12px] text-muted-foreground">
-              {t('Waiting for a decision until {time}', { time: new Date(action.expires_at).toLocaleString(locale) })}
-            </div>
-          )}
         </div>
-        {pending && surface === 'chat' && (
-          <span className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{t('Awaiting approval')}</span>
-        )}
+        <button type="button" aria-label={t('Details')} title={t('Details')} aria-expanded={detailsOpen} aria-controls={detailsId}
+          onClick={() => setDetailsOpen((v) => !v)}
+          className={cn('-mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--surface-strong)] hover:text-foreground', detailsOpen && 'bg-[var(--surface-strong)] text-foreground')}>
+          <MoreHorizontal size={16} />
+        </button>
       </div>
 
       {anyCritical && (
-        <div className="mx-1 mt-2 rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-2 py-1.5 text-[12px] text-[var(--status-danger)]">
-          {isPlan
-            ? t('This plan includes a critical operation. Approving the plan covers exactly the calls listed here — nothing beyond them.')
-            : t('This includes a critical operation. It asks every time: full delegation and saved conditions do not apply, and it cannot be remembered.')}
+        <div className="mt-2 rounded-md border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-2 py-1.5 text-[12px] text-[var(--status-danger)]">
+          {[...new Set(rows.flatMap((r) => (r.critical ? [t(CRITICAL_CLASS_LABELS[r.critical])] : [])))].join(' · ')}
+          {' — '}
+          {t('This cannot be undone.')}
         </div>
       )}
 
-      {/* One section per call: its title when the headline does not
-          already say it, its labeled fields, its content, why it asks. */}
-      <div className="mt-2 space-y-2 px-1">
-        {rows.map((r) => (
-          <CallSection key={r.id} row={r} t={t} isPlan={isPlan}
-            showTitle={rows.length > 1 || headline !== `${r.integration} · ${r.title}`}
-            rawOpen={openRaw === r.id}
-            onToggleRaw={() => setOpenRaw((o) => (o === r.id ? null : r.id))} />
+      <div className={cn('mt-2', rows.length > 1 && 'divide-y divide-border')}>
+        {!loading && rows.map((r) => (
+          <CallSection key={r.id} row={r} change={changes.get(r.id) ?? null} showTitle={rows.length > 1} onMore={() => setDetailsOpen(true)} t={t} />
         ))}
       </div>
 
-      <div className="mt-2 px-1 text-[12px] text-muted-foreground">
-        {t('Allowing runs exactly these calls with exactly this input. If the input changes, this approval no longer matches.')}
-      </div>
-
-      {pending && canDecide && (
-        <div className="px-1 pt-2">
-          {choices.length > 0 && (
-            <div className="pb-2">
-              <div className="text-[12px] text-muted-foreground">{t('Don’t ask again for {target} when these fields match exactly:', { target: `${rows[0].integration} · ${rows[0].operation}` })}</div>
+      {detailsOpen && (
+        <div id={detailsId} className="mt-2 space-y-2 border-t border-border pt-2 text-[12px] text-muted-foreground animate-fade-in">
+          <p>
+            {isPlan
+              ? t('This is a plan: the agent worked through the task without writing anything. Approving applies exactly the calls listed here.')
+              : t('Approving runs exactly this input. If it changes, this approval no longer counts.')}
+          </p>
+          {[...new Set(rows.flatMap((r) => (r.askReason && r.askReason !== 'critical' ? [r.askReason] : [])))].map((reason) => (
+            <p key={reason}>{t(WHY_ASKED[reason])}</p>
+          ))}
+          {pending && action.expires_at && (
+            <p>{t('Waiting for a decision until {time}', { time: new Date(action.expires_at).toLocaleString(locale) })}</p>
+          )}
+          {pending && choices.length > 0 && (
+            <div>
+              <div>{t('Don’t ask again for {target} when these fields match exactly:', { target: `${rows[0].integration} · ${rows[0].operation}` })}</div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {choices.map((c) => {
                   const on = remember.includes(c.field);
@@ -163,26 +186,53 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
                   );
                 })}
               </div>
-              {remember.length > 0 && (
-                <div className="mt-1 text-[12px] text-muted-foreground">{t('Approving saves this condition on the connector; any other value, operation, or connector asks again.')}</div>
-              )}
             </div>
           )}
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={2000}
-            placeholder={t('Note to the agent (optional)')} aria-label={t('Note to the agent (optional)')} className="text-[13px]" />
-          <div className="mt-1 text-[12px] text-muted-foreground">{compensation ? t('Denying leaves the failed run\'s writes as they are; nothing is rolled back.') : isPlan ? t('Denying ends this plan. The plan stays in the record; nothing in it runs.') : t('Denying with a note tells the agent what to change; it will propose again.')}</div>
-          <div className="mt-2 flex items-center justify-end gap-1.5">
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => decide(false)}>{t('Deny')}</Button>
-            <Button variant="primary" size="sm" disabled={busy} onClick={() => decide(true)}>
-              {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+          {rows.map((r) => (
+            <div key={r.id}>
+              <div className="break-all font-mono text-[11px]">{r.integration} · {r.operation}</div>
+              {r.detail && <div className="break-all font-mono text-[11px]">{r.detail}</div>}
+              {r.destination !== r.integration && <div className="break-all font-mono text-[11px]">{r.destination}</div>}
+              <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">{JSON.stringify(r.raw, null, 2)}</pre>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pending && canDecide && !denying && (
+        <div className="mt-3">
+          {remember.length > 0 && (
+            <div className="mb-2 text-[12px] text-muted-foreground">{t('Approving saves this condition on the connector; any other value, operation, or connector asks again.')}</div>
+          )}
+          <div className="flex items-center gap-1.5">
+            <Button variant="primary" size="sm" disabled={busy || loading} onClick={() => decide(true)}>
+              {busy && <Loader2 size={14} className="animate-spin" />}
               {t('Approve and run')}
             </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => setDenying(true)}>{t('Deny')}</Button>
+          </div>
+        </div>
+      )}
+      {pending && canDecide && denying && (
+        <div className="mt-3">
+          <Textarea autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={2000}
+            placeholder={compensation || isPlan ? t('Reason (optional)') : t('What should change? (optional)')}
+            aria-label={compensation || isPlan ? t('Reason (optional)') : t('What should change? (optional)')} className="bg-transparent text-[13px]" />
+          {(compensation || isPlan) && (
+            <div className="mt-1 text-[12px] text-muted-foreground">{compensation ? t('Denying leaves the failed run\'s writes as they are; nothing is rolled back.') : t('Denying ends this plan. The plan stays in the record; nothing in it runs.')}</div>
+          )}
+          <div className="mt-2 flex items-center gap-1.5">
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => decide(false)}>
+              {busy && <Loader2 size={14} className="animate-spin" />}
+              {t('Deny')}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDenying(false)}>{t('Back')}</Button>
           </div>
         </div>
       )}
 
       {pending && !canDecide && surface !== 'chat' && (
-        <p className="px-1 pt-2 text-[12px] text-muted-foreground">
+        <p className="mt-2 text-[12px] text-muted-foreground">
           {surface === 'inbox'
             ? t('Only the person who started this conversation can decide this approval.')
             : t('Waiting for the person who started this run to approve.')}
@@ -193,21 +243,24 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
           keeps its own status line above the card, so it does not
           repeat it here. */}
       {surface !== 'inbox' && status === 'approved' && (
-        <div className="mt-2 flex items-center gap-1.5 px-1 text-[12px] text-muted-foreground">
+        <div className="mt-2 flex items-center gap-1.5 text-[12px] text-muted-foreground">
           <Loader2 size={12} className="shrink-0 animate-spin" />{t('Working…')}
         </div>
       )}
       {surface !== 'inbox' && status === 'rejected' && (
-        <div className="mt-2 px-1 text-[12px] text-muted-foreground">{compensation ? t('You denied this compensation. The failed run\'s writes were not rolled back.') : isPlan ? t('You denied this plan. Nothing in it was run.') : t('You denied this operation. It was not run.')}</div>
+        <div className="mt-2 text-[12px] text-muted-foreground">{compensation ? t('You denied this compensation. The failed run\'s writes were not rolled back.') : isPlan ? t('You denied this plan. Nothing in it was run.') : t('You denied this operation. It was not run.')}</div>
       )}
       {surface !== 'inbox' && status === 'expired' && (
-        <div className="mt-2 px-1 text-[12px] text-muted-foreground">{t('This approval expired undecided. It was not run.')}</div>
+        <div className="mt-2 text-[12px] text-muted-foreground">{t('This approval expired undecided. It was not run.')}</div>
       )}
       {surface !== 'inbox' && status === 'failed' && !results?.length && (
-        <div className="mt-2 px-1 text-[12px] text-[var(--status-danger)]">{t('Approved, but the run failed')}</div>
+        <div className="mt-2 text-[12px] text-[var(--status-danger)]">{t('Approved, but the run failed')}</div>
+      )}
+      {surface !== 'inbox' && status === 'executed' && !results?.length && (
+        <div className="mt-2 flex items-center gap-1.5 text-[12px] text-muted-foreground"><Check size={12} className="shrink-0" />{t('Approved and run')}</div>
       )}
       {(status === 'executed' || status === 'failed') && results && results.length > 0 && (
-        <ul className="mt-2 space-y-0.5 px-1">
+        <ul className="mt-2 space-y-0.5">
           {results.map((r, i) => {
             const row = rows[i];
             const Icon = r.ok ? Check : AlertCircle;
@@ -215,8 +268,9 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
               <li key={i} className={`flex min-w-0 items-start gap-1.5 text-[12px] ${r.ok ? 'text-muted-foreground' : 'text-[var(--status-danger)]'}`}>
                 <Icon size={12} className="mt-0.5 shrink-0" />
                 <span className="min-w-0">
-                  {row && <span className="font-medium">{row.integration} · {row.operation} — </span>}
-                  <span className="break-words">{r.content.slice(0, 160)}</span>
+                  {row && changes.get(row.id) && r.ok
+                    ? (rows.length > 1 ? changeTitle(changes.get(row.id)!, t) : t('Approved and run'))
+                    : <>{row && <span className="font-medium">{row.title} — </span>}<span className="break-words">{r.content.slice(0, 160)}</span></>}
                 </span>
               </li>
             );
@@ -227,73 +281,65 @@ export function ApprovalDecisionCard({ action, canDecide, deciding, onDecide, su
   );
 }
 
-function CallSection({ row, t, showTitle, rawOpen, onToggleRaw, isPlan }: {
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+function changeTitle({ title }: CallChange, t: T): string {
+  return t(title.key, title.status ? { ...title.vars, status: statusLabel(title.status) } : title.vars);
+}
+
+function valueText(v: ChangeValue): string {
+  if (v.value === null) return '—';
+  if (v.kind === 'day') return formatMonthDay(v.value) ?? v.value;
+  return v.kind === 'status' ? statusLabel(v.value) : v.value;
+}
+
+/** What one call changes: each value before and after, or the labeled
+ *  fields of a call to an outside service, and the text it writes. */
+function CallSection({ row, change, showTitle, onMore, t }: {
   row: ApprovalRow;
-  t: (key: string, vars?: Record<string, string | number>) => string;
+  change: CallChange | null;
   showTitle: boolean;
-  rawOpen: boolean;
-  onToggleRaw: () => void;
-  /** In a plan, a listed critical call is covered by the plan's approval —
-   *  the chip names the class without the "always asks" claim. */
-  isPlan?: boolean;
+  onMore: () => void;
+  t: T;
 }) {
-  const criticalChip = row.critical
-    ? isPlan
-      ? t('Critical · {class}', { class: t(CRITICAL_CLASS_LABELS[row.critical]) })
-      : t('Critical · {class} — always asks', { class: t(CRITICAL_CLASS_LABELS[row.critical]) })
-    : '';
+  const body = change ? change.body : row.preview;
   return (
-    <div className="rounded-md bg-muted/50 px-2 py-1.5">
-      {showTitle && (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-          <span className="text-[13px] font-medium text-foreground">{row.title}</span>
-          <span className="text-[11px] text-muted-foreground">{row.effect === 'read' ? t('read') : t('write')}</span>
-          {row.critical && (
-            <span className="rounded border border-[var(--status-danger)]/40 px-1 py-px text-[11px] text-[var(--status-danger)]">
-              {criticalChip}
-            </span>
-          )}
-        </div>
-      )}
-      {!showTitle && row.critical && (
-        <div className="flex">
-          <span className="rounded border border-[var(--status-danger)]/40 px-1 py-px text-[11px] text-[var(--status-danger)]">
-            {criticalChip}
-          </span>
-        </div>
-      )}
-      {row.fields.length > 0 && (
-        <div className="mt-1 space-y-px">
-          {row.fields.map(([k, v]) => (
-            <div key={k} className="flex min-w-0 gap-1.5 text-[12px]">
-              <span className="shrink-0 text-muted-foreground">{k}</span>
-              <span className="min-w-0 break-words text-foreground/90">{v}</span>
+    <div className={showTitle ? 'py-2 first:pt-0 last:pb-0' : undefined}>
+      {showTitle && <div className="mb-1 text-[13px] font-medium text-foreground">{change ? changeTitle(change, t) : row.title}</div>}
+      {change ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-[13px]">
+          {change.lines.map((l) => (
+            <div key={l.label} className="contents">
+              <dt className="text-muted-foreground">{t(l.label)}</dt>
+              <dd className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 tabular-nums text-foreground">
+                {l.before && (
+                  <>
+                    <span className="text-muted-foreground">{valueText(l.before)}</span>
+                    <ArrowRight size={12} aria-label={t('changes to')} className="self-center text-muted-foreground" />
+                  </>
+                )}
+                <span className={cn('min-w-0 break-words', l.before && 'font-medium')}>{valueText(l.after)}</span>
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
+      ) : row.fields.length > 0 && (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-[13px]">
+          {row.fields.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="min-w-0 break-words text-foreground">{v}</dd>
+            </div>
+          ))}
+        </dl>
       )}
-      {row.preview && (
-        <pre className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-background/60 p-2 text-[12px] leading-relaxed text-foreground/90">{row.preview}</pre>
+      {body && (
+        <div className="mt-1.5 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 px-2.5 py-2 text-[13px] leading-relaxed text-foreground">{body}</div>
       )}
-      {row.more > 0 && (
-        <div className="mt-1 text-[12px] text-muted-foreground">{t('+{n} more fields in the raw input', { n: row.more })}</div>
-      )}
-      {row.askReason && row.askReason !== 'critical' && (
-        <div className="mt-1 text-[12px] text-muted-foreground">{t(WHY_ASKED[row.askReason])}</div>
-      )}
-      <button type="button" onClick={onToggleRaw} aria-expanded={rawOpen}
-        className="mt-1 flex items-center gap-1 rounded text-[11px] text-muted-foreground transition-colors hover:text-foreground">
-        <DisclosureTriangle open={rawOpen} />
-        {t('Exact input')}
-      </button>
-      {rawOpen && (
-        <div className="mt-1">
-          {row.detail && <div className="mb-1 break-all font-mono text-[11px] text-muted-foreground">{row.detail}</div>}
-          {row.destination !== row.integration && (
-            <div className="mb-1 break-all font-mono text-[11px] text-muted-foreground">{row.destination}</div>
-          )}
-          <pre className="max-h-60 overflow-auto rounded-md bg-background/60 p-2 font-mono text-[11px] leading-relaxed">{JSON.stringify(row.raw, null, 2)}</pre>
-        </div>
+      {!change && row.more > 0 && (
+        <button type="button" onClick={onMore} className="mt-1 rounded text-[12px] text-muted-foreground transition-colors hover:text-foreground">
+          {t('+{n} more fields in the raw input', { n: row.more })}
+        </button>
       )}
     </div>
   );

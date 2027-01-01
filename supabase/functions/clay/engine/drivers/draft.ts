@@ -1,4 +1,4 @@
-// Clay's draft driver: a connection drafted from its official spec — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
+// The Agent's draft driver: a connection drafted from its official spec — moved verbatim from clay/index.ts (ATHP-022 Stage 1).
 // Shared run plumbing (ExecArgs, addStep, execute, …) stays in index.ts; this file imports it from there.
 
 import { replyTextOf } from "../../../_shared/replyText.ts";
@@ -31,7 +31,7 @@ import {
 } from "../../index.ts";
 import type { ExecArgs, Transcript } from "../../index.ts";
 
-// ── Clay's draft driver: a connection drafted from its official spec ──
+// ── the Agent's draft driver: a connection drafted from its official spec ──
 // The run's subject is an integration_drafts row (G4). Before any model
 // call, the reconcile (§4.7) runs on the server: a service that already
 // has a route — connected, a preset, a Registry server, an existing row

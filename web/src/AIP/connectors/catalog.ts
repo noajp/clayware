@@ -200,7 +200,7 @@ export function oauthProviderOf(preset: IntegrationPreset): OAuthProvider | null
 // How a connection is made, derived from what a preset already declares —
 // never stored. A custom preset is set up by the person (name, endpoint
 // and auth are typed); a sign-in preset connects by OAuth consent, which
-// Clay initiates; anything else takes a credential the person issues
+// The Agent initiates; anything else takes a credential the person issues
 // at the service and pastes. Whether a sign-in can actually complete is
 // a state, not a method: it depends on the provider's OAuth client being
 // registered on the server (integration-oauth/status), checked per card
@@ -705,7 +705,7 @@ export function integrationStatus(i: { enabled: boolean; last_test: unknown; aut
 
 /** Pure. An MCP connection whose test passed but which holds no manifest
  *  (tested before tests wrote one): it reads as connected, yet no AI can
- *  use it — Clay offers an MCP connection only through the commands its
+ *  use it — the Agent offers an MCP connection only through the commands its
  *  manifest declares. Testing it again writes the manifest. Only a row
  *  read with the column counts. */
 export function toolsUndeclared(i: { kind?: string | null; manifest?: unknown; last_test: unknown }): boolean {

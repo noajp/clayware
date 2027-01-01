@@ -5,7 +5,7 @@ import { NavActivityIcon, NavInboxIcon, NavNoteIcon, NavTeamsIcon } from '@/Fram
 import { ClayChat } from '@/ui/icons';
 
 // The ModeRail's places, left of the sidebar. A Space holds three things:
-// Action (Clay's face; opens the Agent's chat), Work (the Visions, each
+// Action (the Agent's face; opens the Agent's chat), Work (the Visions, each
 // with its Portfolios and their Objects) and its Sustainments, one button
 // each, drawn by the rail itself. Inbox (the notifications), the
 // Notebook (the person's Notes, its folders in the sidebar) and Team (the

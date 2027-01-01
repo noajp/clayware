@@ -208,15 +208,15 @@ describe('the tools', () => {
     };
     return { db: { from, rpc }, calls };
   }
-  const actor = { agent: 'Clay', userId: IDEC_USER };
+  const actor = { agent: 'Agent', userId: IDEC_USER };
 
-  it('proposes S008’s version 2 as Clay’s, with the version as the definition reads it', async () => {
+  it('proposes S008’s version 2 as the Agent’s, with the version as the definition reads it', async () => {
     const { db, calls } = fakeDb(RAW);
     const out = await versions.runNormVersionTool(db, 'proposeSustainmentNormVersion', { functionId: FN, norm: { key: 'as_nuit', value: 3, valid_from: '2027-01-01' }, note: 'IDEC の提出' }, actor);
     expect(out.ok).toBe(true);
     expect(calls).toEqual([{ name: 'propose_sustainment_norm_version', args: {
       p_function_id: FN, p_norm: { key: 'as_nuit', label: 'Nuit の AS', value: { amount: '3' }, valid_from: '2027-01-01' },
-      p_source: 'ai', p_agent: 'Clay', p_note: 'IDEC の提出',
+      p_source: 'ai', p_agent: 'Agent', p_note: 'IDEC の提出',
     } }]);
   });
 
@@ -227,10 +227,10 @@ describe('the tools', () => {
     expect(calls).toEqual([]);
   });
 
-  it('tells Clay the director’s step is a person’s, and who may approve it', async () => {
-    const proposals = [{ id: PROPOSAL, function_id: FN, norm_key: 'as_nuit', norm: { key: 'as_nuit', value: { amount: '3' }, valid_from: '2027-01-01' }, source: 'ai', proposed_at: 't', proposed_by: IDEC_USER, agent: 'Clay', note: null }];
+  it('tells the Agent the director’s step is a person’s, and who may approve it', async () => {
+    const proposals = [{ id: PROPOSAL, function_id: FN, norm_key: 'as_nuit', norm: { key: 'as_nuit', value: { amount: '3' }, valid_from: '2027-01-01' }, source: 'ai', proposed_at: 't', proposed_by: IDEC_USER, agent: 'Agent', note: null }];
     const { db } = fakeDb(RAW, { proposals, error: 'Step 1 of rule approval "staffing_change" is approved by a person, not an AI.' });
-    const out = await versions.runNormVersionTool(db, 'confirmSustainmentNormVersion', { id: PROPOSAL }, { agent: 'Clay', userId: DIRECTOR_USER });
+    const out = await versions.runNormVersionTool(db, 'confirmSustainmentNormVersion', { id: PROPOSAL }, { agent: 'Agent', userId: DIRECTOR_USER });
     expect(out).toEqual({ ok: false, error: expect.stringMatching(/人が決めることになっています[\s\S]*待っている段階：1 \/ 1（施設長）/) });
   });
 

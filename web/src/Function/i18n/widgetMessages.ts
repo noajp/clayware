@@ -193,7 +193,7 @@ const WIDGET_MESSAGES: Record<string, Row> = {
   // Starting a canvas from the Object page
   'Add an app': ['アプリを追加', '앱 추가', 'Ajouter une app', 'Añadir una app'],
   'Add a chart': ['グラフを追加', '차트 추가', 'Ajouter un graphique', 'Añadir un gráfico'],
-  'Ask Clay…': ['Clay に頼む…', 'Clay에게 요청…', 'Demander à Clay…', 'Pedir a Clay…'],
+  'Ask the Agent…': ['Agent に頼む…', 'Agent에게 요청…', 'Demander à l’Agent…', 'Pedir al Agent…'],
   'By status': ['ステータス別', '상태별', 'Par statut', 'Por estado'],
   'By priority': ['優先度別', '우선순위별', 'Par priorité', 'Por prioridad'],
   'By Phase': ['Phase 別', 'Phase별', 'Par Phase', 'Por Phase'],

@@ -103,13 +103,13 @@ const AUDIT_MESSAGES: Record<string, Row> = {
   '{n} ms': ['{n} ミリ秒', '{n}ms', '{n} ms', '{n} ms'],
   // The Audit pages
   'All runs': ['すべての実行', '모든 실행', 'Toutes les exécutions', 'Todas las ejecuciones'],
-  'Agents': ['エージェント', '에이전트', 'Agents', 'Agentes'],
+  'Agents': ['Agent', '에이전트', 'Agents', 'Agentes'],
   'Last {n} days': ['直近 {n} 日', '최근 {n}일', '{n} derniers jours', 'Últimos {n} días'],
   'Kept': ['残すもの', '남기는 것', 'Conservé', 'Se guarda'],
   'Document numbers only': ['書類の番号だけ', '문서 번호만', 'Numéros des documents seulement', 'Solo números de documento'],
   'How Audit works': ['Audit のしくみ', 'Audit의 작동 방식', 'Comment fonctionne Audit', 'Cómo funciona Audit'],
   'Every time the agent touches a system, the gateway records what it did — never the document itself.': [
-    'エージェントがシステムに触れるたびに、ゲートウェイが何をしたかを記録する。書類そのものは残さない。',
+    'Agent がシステムに触れるたびに、ゲートウェイが何をしたかを記録する。書類そのものは残さない。',
     '에이전트가 시스템에 접근할 때마다 게이트웨이가 무엇을 했는지 기록합니다. 문서 자체는 남기지 않습니다.',
     'Chaque fois que l’agent touche un système, la passerelle enregistre ce qu’il a fait — jamais le document lui-même.',
     'Cada vez que el agente toca un sistema, la pasarela registra lo que hizo, nunca el documento en sí.',
@@ -121,7 +121,7 @@ const AUDIT_MESSAGES: Record<string, Row> = {
     'Audit enlaza los registros para que ninguno se pueda borrar o alterar sin que se note, y muestra dónde hace falta una persona.',
   ],
   'What the AI agents did in this Space’s work, kept as records without the documents — so you can see what was handed over, what needs a person, and that nothing was changed afterwards.': [
-    'この Space の業務で AI エージェントが何をしたかを、書類の中身を持たない記録で残します。何を任せたか、どこで人の判断が要るか、後から何も書き換えられていないかを確かめられます。',
+    'この Space の業務で AI Agent が何をしたかを、書類の中身を持たない記録で残します。何を任せたか、どこで人の判断が要るか、後から何も書き換えられていないかを確かめられます。',
     '이 Space의 업무에서 AI 에이전트가 한 일을 문서 내용 없이 기록으로 남깁니다. 무엇을 맡겼는지, 어디에 사람이 필요한지, 나중에 바뀐 것이 없는지 확인할 수 있습니다.',
     'Ce que les agents d’IA ont fait dans le travail de ce Space, conservé en enregistrements sans les documents — pour voir ce qui a été confié, ce qui demande une personne, et que rien n’a été modifié après coup.',
     'Lo que hicieron los agentes de IA en el trabajo de este Space, guardado como registros sin los documentos, para ver qué se delegó, qué requiere a una persona y que nada se cambió después.',
@@ -164,14 +164,14 @@ const AUDIT_MESSAGES: Record<string, Row> = {
   'Sample': ['サンプル', '샘플', 'Exemple', 'Ejemplo'],
   'You are looking at sample data': ['サンプルのデータを表示しています', '샘플 데이터를 보고 있습니다', 'Vous regardez des données d’exemple', 'Estás viendo datos de ejemplo'],
   'There is no AI work in this Space that you can see yet, so Audit shows two made-up workflows. The sample is not saved anywhere and disappears as soon as a workflow is registered or an agent runs.': [
-    'この Space には、あなたが見られる AI の仕事がまだないので、架空のワークフローを2つ表示しています。サンプルはどこにも保存されず、ワークフローが登録されるかエージェントが実行されるとすぐに消えます。',
+    'この Space には、あなたが見られる AI の仕事がまだないので、架空のワークフローを2つ表示しています。サンプルはどこにも保存されず、ワークフローが登録されるか Agent が実行されるとすぐに消えます。',
     '이 Space에는 아직 볼 수 있는 AI 작업이 없어 가상의 워크플로 두 개를 보여 줍니다. 샘플은 어디에도 저장되지 않으며 워크플로가 등록되거나 에이전트가 실행되면 바로 사라집니다.',
     'Aucun travail d’IA de ce Space ne vous est encore visible : Audit en montre deux inventés. L’exemple n’est enregistré nulle part et disparaît dès qu’un workflow est enregistré ou qu’un agent s’exécute.',
     'Aún no hay en este Space ningún trabajo de IA que puedas ver, así que Audit muestra dos flujos inventados. El ejemplo no se guarda en ningún sitio y desaparece en cuanto se registra un flujo o se ejecuta un agente.',
   ],
   // Agent runs in the timeline: their own outcomes, and the standing
   // statement that they are not part of the hash-chained ledger.
-  'Agent run · not hash-chained': ['エージェントの実行 · ハッシュチェーン外', '에이전트 실행 · 해시 체인 아님', 'Exécution d’agent · hors chaîne de hachage', 'Ejecución de agente · fuera de la cadena de hashes'],
+  'Agent run · not hash-chained': ['Agent の実行 · ハッシュチェーン外', '에이전트 실행 · 해시 체인 아님', 'Exécution d’agent · hors chaîne de hachage', 'Ejecución de agente · fuera de la cadena de hashes'],
   'This run is recorded in the app database and is not part of the hash-chained ledger.': ['この実行はアプリのデータベースに記録されたもので、ハッシュチェーン化された台帳の一部ではありません。', '이 실행은 앱 데이터베이스에 기록된 것으로, 해시 체인 원장의 일부가 아닙니다.', 'Cette exécution est enregistrée dans la base de données de l’application et ne fait pas partie du registre en chaîne de hachage.', 'Esta ejecución está registrada en la base de datos de la aplicación y no forma parte del registro encadenado por hashes.'],
   'Verifier: not passed': ['検証：不合格', '검증: 불합격', 'Vérificateur : non réussi', 'Verificador: no superado'],
   'Awaiting review': ['レビュー待ち', '검토 대기 중', 'En attente de révision', 'En espera de revisión'],
@@ -180,12 +180,12 @@ const AUDIT_MESSAGES: Record<string, Row> = {
   'Finished at': ['終了', '종료 시각', 'Terminé à', 'Finalizó a las'],
   'Cost': ['コスト', '비용', 'Coût', 'Coste'],
   'Checked at': ['検証日時', '검사 시각', 'Vérifié à', 'Verificado a las'],
-  'Showing the latest {n} agent runs of the last {d} days.': ['直近 {d} 日のうち、新しい {n} 件のエージェントの実行を表示しています。', '최근 {d}일 중 최신 에이전트 실행 {n}건을 표시합니다.', 'Affichage des {n} exécutions d’agent les plus récentes des {d} derniers jours.', 'Se muestran las {n} ejecuciones de agente más recientes de los últimos {d} días.'],
-  '{n} agent runs need a person': ['エージェントの実行 {n} 件が人の対応を待っています', '에이전트 실행 {n}건이 사람의 대응을 기다리고 있습니다', '{n} exécutions d’agent attendent une personne', '{n} ejecuciones de agente requieren a una persona'],
+  'Showing the latest {n} agent runs of the last {d} days.': ['直近 {d} 日のうち、新しい {n} 件の Agent の実行を表示しています。', '최근 {d}일 중 최신 에이전트 실행 {n}건을 표시합니다.', 'Affichage des {n} exécutions d’agent les plus récentes des {d} derniers jours.', 'Se muestran las {n} ejecuciones de agente más recientes de los últimos {d} días.'],
+  '{n} agent runs need a person': ['Agent の実行 {n} 件が人の対応を待っています', '에이전트 실행 {n}건이 사람의 대응을 기다리고 있습니다', '{n} exécutions d’agent attendent une personne', '{n} ejecuciones de agente requieren a una persona'],
   'Sales desk': ['営業事務', '영업 사무', 'Administration des ventes', 'Administración de ventas'],
   'Accounting': ['経理', '경리', 'Comptabilité', 'Contabilidad'],
-  'Order agent': ['受注エージェント', '수주 에이전트', 'Agent des commandes', 'Agente de pedidos'],
-  'Invoice agent': ['請求書エージェント', '청구서 에이전트', 'Agent des factures', 'Agente de facturas'],
+  'Order agent': ['受注 Agent', '수주 에이전트', 'Agent des commandes', 'Agente de pedidos'],
+  'Invoice agent': ['請求書 Agent', '청구서 에이전트', 'Agent des factures', 'Agente de facturas'],
   'Order entry and delivery replies': ['受注の転記と納期の回答', '수주 입력과 납기 회신', 'Saisie des commandes et réponses de délai', 'Registro de pedidos y respuestas de plazo'],
   'Order entry (sales desk)': ['受注の転記（営業事務）', '수주 입력(영업 사무)', 'Saisie des commandes (ventes)', 'Registro de pedidos (ventas)'],
   'Read orders that arrive by fax or email, enter them in the sales system and draft the delivery reply, so the sales desk spends its time on customers.': [

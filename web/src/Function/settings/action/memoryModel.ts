@@ -89,7 +89,7 @@ export function memoryOf(row: MemoryRowLike | null | undefined): Memory | null {
  * Pure. Whose hand may edit or delete this memory — the RLS rule
  * (migration 20261129090000) in the screen's terms: a Space memory is
  * its owner's, plus the person who wrote one of their own; a personal
- * memory is its person's alone. Clay's distilled Space memories
+ * memory is its person's alone. The Agent's distilled Space memories
  * (no human creator) are the owner's to correct.
  */
 export function canEditMemory(m: Memory, userId: string | null, isSpaceOwner: boolean): boolean {

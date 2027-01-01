@@ -48,3 +48,15 @@ export function joinCitedLines(content: string): string {
   }
   return out.join('\n');
 }
+
+const MAX_LEAD = 80;
+
+/** Pure. An answer's opening line, when it stands as one: a short plain
+ *  paragraph, not a heading, list, table or code. It is set above the rest. */
+export function leadOf(text: string): { lead: string; rest: string } | null {
+  const body = text.trimStart();
+  const cut = body.search(/\n[ \t]*\n/);
+  const lead = (cut < 0 ? body : body.slice(0, cut)).trim();
+  if (!lead || lead.length > MAX_LEAD || lead.includes('\n') || BLOCK_START.test(lead)) return null;
+  return { lead, rest: cut < 0 ? '' : body.slice(cut).trimStart() };
+}

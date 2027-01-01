@@ -47,7 +47,7 @@ import { useIsSpaceOwner } from '@/AIP/connectors/data';
 import { MenuIcon } from '@/ui/icons/MenuIcon';
 
 // The Automation builder shell (Automation builder design §4.2, PR1):
-// one automation open as Input → Clay → Output. The side zones are
+// one automation open as Input → the Agent → Output. The side zones are
 // projections of the row and the steps (automationZones); the middle
 // zone IS the automation's own canvas from the 837 piece
 // (WorkflowCanvas over workflowGraph, whose edits write the workflow
@@ -140,7 +140,7 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
   const dirty = !!draft && workingBody !== null && workingBody !== (draft.body ?? null);
   const [publishId, setPublishId] = useState<string | null>(null);
 
-  // The steps Clay follows, in the order the run reads them: the
+  // The steps the Agent follows, in the order the run reads them: the
   // drawing's own order, or the harness's procedure when the drawing
   // is still empty.
   const steps = useMemo(() => {
@@ -305,11 +305,11 @@ export function AutomationBuilder({ a, spaceId, harnesses, objects, sources, tok
           )}
         </section>
 
-        {/* ── Clay: the work itself — the automation's own canvas,
+        {/* ── the Agent: the work itself — the automation's own canvas,
             and the harness's flow when it still follows one. ── */}
-        <section aria-label={t('Clay')} className={`${SETTINGS_ISLAND} min-w-0 p-3`}>
+        <section aria-label={t('Agent')} className={`${SETTINGS_ISLAND} min-w-0 p-3`}>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h4 className="text-[12px] font-medium text-muted-foreground">{t('Clay')}</h4>
+            <h4 className="text-[12px] font-medium text-muted-foreground">{t('Agent')}</h4>
             {sources.length > 0 && tab === 'flow' && (
               <OptionMenu label={t('Choose a workflow')} value={PICK} className="text-muted-foreground"
                 onChange={(v) => { const src = sources.find((x) => x.id === v); if (src) { saveGraph(src.graph); setDrawing((d) => d + 1); } }}

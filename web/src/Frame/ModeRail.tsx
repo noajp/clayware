@@ -9,6 +9,7 @@ import { useI18n } from '@/Function/i18n/I18nProvider';
 import { RAIL_ICON, RailAccount } from '@/Frame/RailAccount';
 import { ItemIcon } from '@/Function/shared/itemIcon/ItemIcon';
 import { useSustainments } from '@/hooks/useSustainments';
+import { useChatThreads } from '@/hooks/chatData';
 import { useNotifications } from '@/hooks/useSupabase';
 import { useAuthContext } from '@/providers/AuthProvider';
 import { useClayWork } from '@/AIP/ai/CopilotProvider';
@@ -16,7 +17,6 @@ import { ClayMark, RailPlus } from '@/ui/icons';
 import { useRailPins } from '@/Frame/railPins';
 import { ShelfPinMenu } from '@/Frame/ShelfPinMenu';
 import { RailTip } from '@/Frame/RailTip';
-import { RailAis } from '@/Frame/RailAis';
 import type { Sustainment } from '@/types/database';
 
 // The thin column at the far left. At the top, what the person keeps here
@@ -28,8 +28,8 @@ import type { Sustainment } from '@/types/database';
 // one island that holds the sidebar and the screen; picking a place swaps
 // what the sidebar lists. Icons only; each is named for the screen reader
 // and by the label that shows beside it on hover or focus (RailTip). A line
-// parts each group from the next; each keeps the order the person drags it
-// into. At its foot, Settings and, last, you.
+// parts the pinned Shelf items from the places; the Sustainments follow the
+// places without one. Each group keeps the order the person drags it into. At its foot, Settings and, last, you.
 
 const ICON = RAIL_ICON;
 const CELL = 'flex size-10 shrink-0 items-center justify-center rounded-md transition-colors';
@@ -85,8 +85,9 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
   // Inbox's unread count, the same hook and count the notifications read.
   const { user } = useAuthContext();
   const { unreadCount } = useNotifications(user?.id ?? null);
-  // Clay's face on its button is alive: it glances and blinks, and divides
-  // over the work while Clay is at it.
+  const { unread: chatUnread } = useChatThreads();
+  // The Agent's face on its button is alive: it glances and blinks, and divides
+  // over the work while the Agent is at it.
   const clay = useClayWork();
   const openId = activeView === 'sustainment' ? sustainmentId : null;
 
@@ -118,8 +119,11 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
     if (place) {
       const { id, label, icon: Icon, shelf } = place;
       const on = active === id;
-      const unread = id === 'inbox' && unreadCount > 0;
-      const name = unread ? `${t(label)} (${unreadCount})` : t(label);
+      const count = id === 'inbox' ? unreadCount : id === 'action' ? chatUnread : 0;
+      const unread = count > 0;
+      // Action is the product's own name; t('Action') is an Element's verb.
+      const said = id === 'action' ? label : t(label);
+      const name = unread ? `${said} (${count})` : said;
       const item = (
         <RailItem key={key} id={key} name={name} on={on} onClick={() => onSelect(id)}>
           {id === 'action' ? <ClayMark size={ICON} alive working={clay.working} cells={clay.cells} /> : <Icon size={ICON} />}
@@ -151,7 +155,6 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
           <SortableContext items={placeOrder} strategy={verticalListSortingStrategy}>
             {placeOrder.map(renderItem)}
           </SortableContext>
-          <div aria-hidden className={LINE} />
           <SortableContext items={sustainmentOrder} strategy={verticalListSortingStrategy}>
             {sustainmentOrder.map(renderItem)}
           </SortableContext>
@@ -164,7 +167,6 @@ export function ModeRail({ active, onSelect, activeView, sustainmentId, onOpenSu
             <RailPlus size={ICON} />
           </button>
         </RailTip>
-        <RailAis onEnterChat={() => onSelect('action')} cell={CELL} cellTone={cellTone} icon={ICON} />
       </div>
       <RailAccount profileOpen={activeView === 'profile'} settingsOpen={activeView === 'settings'}
         onOpenProfile={() => onOpenView('profile')} onSettings={onSettings} />

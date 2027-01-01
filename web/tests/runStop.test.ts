@@ -1,4 +1,4 @@
-// Why Clay stopped: the engine writes one Japanese line on the run; the chat
+// Why the Agent stopped: the engine writes one Japanese line on the run; the chat
 // tells each known cause in the viewer's language. Every cause the engine can
 // write must be one the chat knows, or its reader meets the raw line.
 import { describe, expect, it } from 'vitest';
@@ -19,7 +19,7 @@ describe('runStopOf', () => {
   it.each(Object.entries(RAW))('knows the engine’s line for %s, in every language', (cause, raw) => {
     expect(explainRunError(raw).cause).toBe(cause);
     const stop = runStopOf({ status: 'paused', error: runErrorLine(raw) })!;
-    expect(stop.title).not.toBe('Clay stopped before answering');
+    expect(stop.title).not.toBe('The Agent stopped before answering');
     for (const locale of Object.keys(MESSAGES).filter((l) => l !== 'en')) {
       const table = MESSAGES[locale as keyof typeof MESSAGES] as Record<string, string>;
       expect(table[stop.title], `${locale}: ${stop.title}`).toBeTruthy();
@@ -30,7 +30,7 @@ describe('runStopOf', () => {
 
   it('shows an error it does not know as it was written', () => {
     expect(runStopOf({ status: 'paused', error: runErrorLine('Unexpected socket hang up') }))
-      .toEqual({ title: 'Clay stopped before answering', body: 'Unexpected socket hang up' });
+      .toEqual({ title: 'The Agent stopped before answering', body: 'Unexpected socket hang up' });
   });
 
   it('is null for a conversation waiting for its next message, and for one at work', () => {

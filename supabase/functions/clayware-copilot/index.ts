@@ -1,7 +1,7 @@
 // clayware-copilot — the tool-free JSON surface.
 //
 // What remains of the panel's old backend after the engine unification:
-// chat runs on clay (Clay's chat driver, on the session's run),
+// chat runs on clay (the Agent's chat driver, on the session's run),
 // and this function keeps only the stateless surface that never
 // belonged on a run — mode "json", for callers that send untrusted
 // text (a pasted customer email) and want a structured answer only.

@@ -23,7 +23,7 @@ vi.mock('@/Function/automation/AutomationSettings', () => ({ AutomationSettings:
 vi.mock('@/Function/settings/work/ElementTemplateSettings', () => ({ ElementTemplateSettings: () => 'Templates panel' }));
 vi.mock('@/Function/settings/work/SlaSettings', () => ({ SlaSettings: () => 'SLA panel' }));
 vi.mock('@/AIP/connectors/IntegrationsSettings', () => ({ ConnectorsSettings: () => 'Connectors panel' }));
-vi.mock('@/Function/settings/action/ClaySettings', () => ({ ClaySettings: () => 'Clay panel' }));
+vi.mock('@/Function/settings/action/ClaySettings', () => ({ ClaySettings: () => 'The Agent panel' }));
 vi.mock('@/AIP/harness/HarnessesPanel', () => ({ HarnessesPanel: () => 'Harnesses panel' }));
 vi.mock('@/AIP/connectors/ClaywareConnectPanel', () => ({ ClaywareConnectPanel: () => 'API panel' }));
 vi.mock('@/AIP/connectors/AssetRelayPanel', () => ({ AssetRelayPanel: () => 'Assets panel' }));

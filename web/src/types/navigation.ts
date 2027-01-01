@@ -19,6 +19,9 @@ export interface NavigationState {
    *  its folders (or one folder). */
   tableBrowse?: { view?: 'home' | 'folders' | 'tables'; folderId?: string | null };
   objectId: string | null;
+  /** On the chat screen: the conversation with a person or a group that is
+   *  open. null = an Agent's. */
+  chatThreadId?: string | null;
   /** A Worker selected from Team; Workload keeps the filter in this tab. */
   workerId?: string | null;
   /** People: the unit in focus (its members' load and its page). */

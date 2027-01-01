@@ -67,7 +67,7 @@ describe('memory-turn-block-append-only', () => {
   });
 
   it('keeps buildCopilotTurn staticSystem byte-identical across changing view and memories', async () => {
-    const base = { userDb: {} as never, admin: null, supabaseUrl: null, actor: { agent: 'Clay', userId: 'u1' } };
+    const base = { userDb: {} as never, admin: null, supabaseUrl: null, actor: { agent: 'Agent', userId: 'u1' } };
     const a = await turnMod.buildCopilotTurn({ ...base, context: { viewLabel: 'Board', today: '2026-12-01' }, memories: 'M1' });
     const b = await turnMod.buildCopilotTurn({ ...base, context: { viewLabel: 'Calendar', today: '2026-12-05' }, memories: 'M2' });
     expect(a.staticSystem).toBe(b.staticSystem);

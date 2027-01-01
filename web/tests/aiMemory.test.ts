@@ -262,7 +262,7 @@ describe('automatic capture and the preset slot', () => {
         { id: 'mine-clay', preset_key: null, based_on_preset_key: 'clay', current_revision_id: 'r1', archived_at: null },
       ],
       ai_definition_revisions: [{
-        id: 'r1', definition_id: 'mine-clay', revision: 1, name: 'Clay', role: '', behavior: '',
+        id: 'r1', definition_id: 'mine-clay', revision: 1, name: 'Agent', role: '', behavior: '',
         model: 'claude-sonnet-5-5', effort: 'medium', capabilities: { memory: 'act' },
         memory_scope: 'ai', caution: 'standard', avatar_url: null, avatar_color: null,
       }],

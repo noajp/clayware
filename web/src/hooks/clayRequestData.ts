@@ -8,7 +8,7 @@ import { useActiveSpaceId } from '@/Function/space/activeSpaceStore';
 import { clayRequestsIntervalMs, inboxRequests, requestPingDelayMs, type ClayAsk, type ClayRequest, type ClayRunRow, type ClayStepRow } from '@/AIP/ai/clayRequestModel';
 import { onAnyRunPing, onNotificationPing } from '@/Function/sync/userStream';
 
-// What the person asked Clay lately, for the Inbox (clayRequestModel.ts):
+// What the person asked the Agent lately, for the Inbox (clayRequestModel.ts):
 // their own runs in this Space from the last two weeks, each run's steps,
 // and the approvals and questions those runs still wait on. One read is
 // four queries, so it is woken by realtime pings — a conversation run's
@@ -75,7 +75,7 @@ function readOnPing(invalidate: () => void): void {
   }, delay);
 }
 
-/** The person's requests to Clay for the Inbox, waiting ones first. */
+/** The person's requests to the Agent for the Inbox, waiting ones first. */
 export function useClayRequests(userId: string | null) {
   const spaceId = useActiveSpaceId();
   const queryClient = useQueryClient();

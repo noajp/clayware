@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { forkKeptMessages } from '@/AIP/ai/copilotQueue';
 import {
   parseAiAttribution, toKeptMessages, withCheckedAttribution, type CopilotMessage,
 } from '@/AIP/ai/useClaywareCopilot';
@@ -61,11 +60,9 @@ describe('the kept record', () => {
     ];
     expect(withCheckedAttribution(kept).map((m) => m.ai?.name ?? null))
       .toEqual([null, '調査員', null, '段取り屋']);
-    // Cutting back or annotating (toKeptMessages) and forking both
-    // keep the signature with the words.
+    // Cutting back or annotating (toKeptMessages) keeps the signature
+    // with the words.
     expect(toKeptMessages(kept).map((m) => m.ai?.revisionId ?? null))
-      .toEqual([null, 'r2', null, 'r9']);
-    expect(forkKeptMessages(kept, 3).map((m) => m.ai?.revisionId ?? null))
       .toEqual([null, 'r2', null, 'r9']);
   });
 

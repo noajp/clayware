@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseChartSpec, splitAnswer } from '@/AIP/ai/chartSpec';
+import { parseChartSpec, parseScheduleSpec, scheduleLayout, splitAnswer } from '@/AIP/ai/chartSpec';
 
 describe('AI chart blocks', () => {
   it('reads a spec and keeps only finite numbers as series', () => {
@@ -40,5 +40,26 @@ describe('elements blocks', () => {
 
   it('holds a place while the block is still streaming', () => {
     expect(splitAnswer('一覧です\n```elements\n[{"title"').map((p) => p.kind)).toEqual(['text', 'pending']);
+  });
+});
+
+describe('schedule blocks', () => {
+  const raw = '{"rows":[{"name":"Cert","start":"2026-03-12","end":"2026-05-31","limit":"2026-05-21"},{"name":"Mass","start":"2026-05-22","end":"2026-08-20"}],"target":{"label":"Launch","date":"2026-09-08"}}';
+  it('draws the days past the limit as the delay, ending where the bar ends', () => {
+    const { rows, target } = scheduleLayout(parseScheduleSpec(raw)!);
+    expect(rows[0].over!.days).toBe(10);
+    expect(rows[0].left).toBe(0);
+    // What may overlap the next row is exactly the red part.
+    expect(rows[0].over!.left).toBeCloseTo(rows[1].left);
+    expect(rows[0].left + rows[0].width).toBeCloseTo(rows[0].over!.left);
+    expect(rows[1].over).toBeNull();
+    expect(target!.at).toBeLessThan(100);
+  });
+  it('refuses spans that are not dates, and keeps the block as text', () => {
+    for (const bad of ['{"rows":[]}', '{"rows":[{"name":"A","start":"2026-02-30","end":"2026-03-01"}]}', '{"rows":[{"name":"A","start":"2026-03-02","end":"2026-03-01"}]}']) {
+      expect(parseScheduleSpec(bad)).toBeNull();
+    }
+    expect(splitAnswer(`a\n\`\`\`schedule\n${raw}\n\`\`\`\nb`).map((p) => p.kind)).toEqual(['text', 'schedule', 'text']);
+    expect(splitAnswer('a\n```schedule\n{"rows"').map((p) => p.kind)).toEqual(['text', 'pending']);
   });
 });

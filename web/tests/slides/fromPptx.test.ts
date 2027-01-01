@@ -59,7 +59,7 @@ describe('deckFromPptx', () => {
       shape({ x: 0, y: 0, w: 400, h: 400, text: body('mid', { anchor: 'middle' }) }),
       { kind: 'image', src: 'data:image/png;base64,BBB', crop: { l: 0, t: 0, r: 0, b: 0 }, x: 10, y: 10, w: 200, h: 100, rot: 0 },
       { kind: 'chart', chart: { title: 'Sales', kind: 'pie', stacked: false, categories: ['a'], series: [] }, x: 0, y: 0, w: 300, h: 200, rot: 0 },
-      { kind: 'table', cols: [100, 50], rows: [{ h: 40, cells: [{ text: body('A'), fill: '#eeeeee', span: 2, skip: false }, { text: body(''), fill: null, span: 1, skip: true }] }], x: 20, y: 30, w: 150, h: 40, rot: 0 },
+      { kind: 'table', cols: [100, 50], rows: [{ h: 40, cells: [{ text: body('A'), fill: '#eeeeee', span: 2, skip: false, edges: [] }, { text: body(''), fill: null, span: 1, skip: true, edges: [] }] }], x: 20, y: 30, w: 150, h: 40, rot: 0 },
     ] }] }, 'x');
     const objs = d.slides[0].objects!;
     expect(objs[0]).toMatchObject({ kind: 'image', src: 'data:image/png;base64,AAA', behind: true });

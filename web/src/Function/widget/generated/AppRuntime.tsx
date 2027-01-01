@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useI18n } from '@/Function/i18n/I18nProvider';
 import { appDocument, documentTheme } from './runtime';
 import { parseAppState, stableJson, type AppSource, type AppState } from './model';
 
@@ -23,6 +24,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
   /** Saves what changed since `base`; resolves to the state everyone now has. */
   onSave: (state: AppState, base: AppState) => Promise<AppState>; onReady: (ready: boolean) => void;
 }) {
+  const { t } = useI18n();
   const frame = useRef<HTMLIFrameElement>(null);
   const channelId = useId();
   const [document] = useState(() => {
@@ -76,7 +78,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
       if (event.source !== frame.current?.contentWindow || event.data?.channel !== document.channel) return;
       const message = event.data;
       if (message.type === 'boot') sendTheme('start');
-      if (message.type === 'ready') { setError(null); ready = true; clearTimeout(timer); callbacks.current.onReady(true); if (!preview) setStatus('Saved app'); started.current = true; pushIfMoved(); }
+      if (message.type === 'ready') { setError(null); ready = true; clearTimeout(timer); callbacks.current.onReady(true); if (!preview) setStatus('Saved'); started.current = true; pushIfMoved(); }
       // The frame reports its content's height; one sized to the frame (100vh)
       // stops asking for more by itself (see runtime.ts).
       if (message.type === 'size' && Number.isFinite(message.height)) {
@@ -134,7 +136,7 @@ export function AppRuntime({ source, state, objectId, objectName, preview, readO
   }, [document, preview, source.usesObjectData, source.usesSpaceData, sendTheme, pushState, pushIfMoved]);
   return <div className="space-y-2">
     <iframe ref={frame} title={`${preview ? 'Preview: ' : ''}${source.title}`} srcDoc={document.html} onLoad={() => sendTheme('start')} sandbox="allow-scripts" referrerPolicy="no-referrer" style={{ height }} className="w-full rounded-md border-0 bg-background" />
-    {!hideStatus && <p role="status" className="text-[12px] leading-4 text-muted-foreground">{status}</p>}
+    {!hideStatus && <p role="status" className="text-[12px] leading-4 text-muted-foreground">{t(status)}</p>}
     {error && <p role="alert" className="text-[13px] leading-5 text-destructive">{error}</p>}
   </div>;
 }

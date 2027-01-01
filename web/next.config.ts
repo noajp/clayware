@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
     return [
       { source: '/homepage/strategy', destination: '/homepage/product', permanent: true },
       { source: '/homepage/ja/strategy', destination: '/homepage/ja/product', permanent: true },
+      { source: '/homepage/clay', destination: '/homepage/agent', permanent: true },
+      { source: '/homepage/ja/clay', destination: '/homepage/ja/agent', permanent: true },
     ];
   },
   async headers() {

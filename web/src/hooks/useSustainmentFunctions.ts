@@ -27,7 +27,7 @@ async function fetchFunctions(sustainmentId: string, signal?: AbortSignal): Prom
 
 const EMPTY: SustainmentFunction[] = [];
 
-/** Someone (a person, Clay, the CLI) changed the function after it was read. */
+/** Someone (a person, the Agent, the CLI) changed the function after it was read. */
 const CHANGED_MEANWHILE = 'This function changed after you opened it. It has been read again; make your change once more.';
 
 export type FunctionPatch = Partial<{
@@ -79,7 +79,7 @@ export function useSustainmentFunctions(sustainmentId: string | null) {
 
   // The same write the tools make (sustainmentTools.ts writeIfUnchanged):
   // only over the row as it was read, and content only on a draft, so a
-  // screen open since before Clay or the CLI changed the function does not
+  // screen open since before the Agent or the CLI changed the function does not
   // write over that change, and a published function is never rewritten
   // in place.
   const update = useMutation({

@@ -179,7 +179,7 @@ export interface IntakeDef {
    *  `dd.MM.yyyy`. Year, month, day in that order when missing. */
   date_format?: string;
   /** What starts the intake without anyone sending it in. Absent: records
-   *  come in only when someone (a person, Clay) hands them over. */
+   *  come in only when someone (a person, the Agent) hands them over. */
   trigger?: IntakeTrigger;
 }
 
@@ -221,7 +221,7 @@ export interface IntakeTrigger {
 const APPROVAL_ROLES = ['owner', 'member'] as const;
 /** Who may not confirm a step even when the step names them: the person
  *  who stated the claim being confirmed (`claimant`: whoever recorded it,
- *  or the person Clay or an intake recorded it for; a proposed correction's
+ *  or the person the Agent or an intake recorded it for; a proposed correction's
  *  claimant is whoever proposed it). Separating who states from who
  *  approves is the company's choice; the kernel keeps only the shape. */
 export const STEP_NOT_BY = ['claimant'] as const;
@@ -237,7 +237,7 @@ export interface ApprovalStep {
   role?: string;
   /** Workers (people with an account) who may confirm it, by id. */
   workers?: string[];
-  /** Clay, working for someone the step names, may confirm it, when the
+  /** The Agent, working for someone the step names, may confirm it, when the
    *  claim keeps the rules and it is sure; what it does not confirm waits
    *  on the people above. */
   ai?: boolean;
@@ -292,7 +292,7 @@ export interface ReversalDef {
   role?: string;
   /** Workers (people with an account) who may cancel it, by id. */
   workers?: string[];
-  /** Clay, working for someone named here, may cancel it. */
+  /** The Agent, working for someone named here, may cancel it. */
   ai?: boolean;
   /** A cancellation carries a reason (note). */
   reason?: boolean;
@@ -488,7 +488,7 @@ export interface ClosingDef {
   /** Who closes, as a step of an approval names them. */
   role?: string;
   workers?: string[];
-  /** Clay, working for someone named above, may close it. Without it an
+  /** The Agent, working for someone named above, may close it. Without it an
    *  AI is refused. */
   ai?: boolean;
   /** CLOSING_REQUIRES: every current record of the types in the period
@@ -774,7 +774,7 @@ function readSteps(raw: unknown): ApprovalStep[] {
       label: text(step.label), role: text(step.role),
       // Ids in lower case, as the database writes a uuid as text.
       workers: Array.isArray(step.workers) ? lines(step.workers).map((w) => w.toLowerCase()) : undefined,
-      // Only a plain true lets Clay confirm; anything else leaves it to people.
+      // Only a plain true lets the Agent confirm; anything else leaves it to people.
       ai: step.ai === true ? true : undefined,
       when: text(step.when),
       // As written, since the ledger matches the words exactly: anything but

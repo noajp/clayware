@@ -135,6 +135,9 @@ export function parseCapabilityChoices(value: unknown): CapabilityChoices {
   return out;
 }
 
+/** The Agent everyone starts with, by name: shown until its definition is read. */
+export const DEFAULT_AI_NAME = 'ヘキサゴン';
+
 /** One AI as the screens hold it: the definition, and the revision
  *  now in use. No secrets, no connection credentials — a definition
  *  only ever narrows what its person could already do. */
@@ -157,6 +160,8 @@ export interface AiDefinition {
   caution: AiCaution;
   avatarUrl: string | null;
   avatarColor: string | null;
+  /** Its own icon (itemIconValue.ts); none is the mark it came with. */
+  avatarIcon?: string | null;
   /** The preset id this owned version replaced, so older conversations still stand under it. */
   alsoIds?: string[];
 }
@@ -229,7 +234,7 @@ export function standingAiById(id: string | null | undefined, ais: readonly AiDe
 }
 
 /** Pure. Which standing AI a conversation belongs to. No pick yet is
- *  the Clay slot — the same face the server runs — and a pick of a
+ *  the Agent slot — the same face the server runs — and a pick of a
  *  preset the person has since edited stands under their version. */
 export function aiIdForSession(picked: string | null | undefined, ais: readonly AiDefinition[]): string | null {
   if (!ais.length) return null;
@@ -238,16 +243,24 @@ export function aiIdForSession(picked: string | null | undefined, ais: readonly 
   return (ais.find((a) => a.presetKey === 'clay' || a.basedOnPresetKey === 'clay') ?? ais[0]).id;
 }
 
-/** Pure. The conversations under each AI, newest first as given. */
-export function chatsByAi<T extends { current_ai_definition_id?: string | null }>(
-  sessions: readonly T[], ais: readonly AiDefinition[],
-): Map<string, T[]> {
-  const out = new Map<string, T[]>(ais.map((a) => [a.id, []]));
-  for (const session of sessions) {
-    const id = aiIdForSession(session.current_ai_definition_id, ais);
-    if (id) out.get(id)?.push(session);
-  }
-  return out;
+/** Pure. The Agent everyone starts with: its chat is the Main chat. */
+export function mainAi(ais: readonly AiDefinition[]): AiDefinition | null {
+  const id = aiIdForSession(null, ais);
+  return ais.find((a) => a.id === id) ?? null;
+}
+
+/** The most Agents one chat may hold (ai_sessions.ai_team). */
+export const MAX_CHAT_AGENTS = 6;
+
+/** Pure. The Agents a conversation is with, the one who leads first: its
+ *  team when it has several, otherwise its one pick. */
+export function agentsOfChat(
+  chat: { current_ai_definition_id?: string | null; ai_team?: string[] | null }, ais: readonly AiDefinition[],
+): AiDefinition[] {
+  const team = (chat.ai_team ?? []).flatMap((id) => standingAiById(id, ais) ?? []);
+  if (team.length > 1) return team;
+  const id = aiIdForSession(chat.current_ai_definition_id, ais);
+  return ais.filter((a) => a.id === id);
 }
 
 /** Pure. Who a chat on screen is with: a draft's pick before its row
@@ -255,7 +268,7 @@ export function chatsByAi<T extends { current_ai_definition_id?: string | null }
  *  it is noted the moment a pick is written, while a fresh read of
  *  the stored column is still in flight — and the stored column
  *  covers a conversation the list does not hold. No pick at all is
- *  the Clay slot, as the server runs it. */
+ *  the Agent slot, as the server runs it. */
 export function chatAiId(
   args: {
     sessionId: string | null;

@@ -87,7 +87,7 @@ export function toolVerb(name: string, input?: Record<string, unknown>): 'Readin
   const word = `${name} ${action}`;
   if (/delete|remove/i.test(word)) return 'Deleting';
   // startElementRuns makes runs: it reads as a creation, not a read.
-  if (/create|add|insert|^start/i.test(word)) return 'Creating';
+  if (/create|add|insert|^(start|save|write)/i.test(word)) return 'Creating';
   if (/^(list|get|find|analyze)|\b(list|get|campaigns|query)\b/i.test(word)) return 'Reading';
   if (/update|set|toggle|move|link|patch|place/i.test(word)) return 'Updating';
   return 'Reading';

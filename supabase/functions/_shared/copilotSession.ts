@@ -1,5 +1,5 @@
 // What the Copilot's kept conversation (ai_sessions.messages) and its
-// approvals share: the shapes Clay's chat driver writes as it drives a
+// approvals share: the shapes the Agent's chat driver writes as it drives a
 // turn — appending the person's message, persisting the approval it
 // stops for, answering the paused turn once the person decides — and
 // the automations tick reads when an approval lapses. Pure — no I/O,
@@ -9,6 +9,7 @@
 // ai_sessions.messages, the model's context is the session run's
 // transcript, the audit trail is the run's steps.
 
+import { TEAM_MARK } from "./chatTeam.ts";
 import type { Block, Msg, ToolResult } from "./agentLoop.ts";
 import { HARNESS_CONTINUE_MARK, REVISION_MARK } from "./clayVoice.ts";
 import type { CreatedEntity, DeletedBatch } from "./createdEntities.ts";
@@ -266,12 +267,15 @@ export function resumedAssistantMessage(args: {
   };
 }
 
+/** Words in the transcript the engine wrote, not the person. */
+const notPersons = (t: string) => t.startsWith(REVISION_MARK) || t.startsWith(HARNESS_CONTINUE_MARK) || t.startsWith(TEAM_MARK);
+
 function isPersonTranscriptMessage(m: Msg): boolean {
   if (m.role !== "user") return false;
   if (typeof m.content === "string") {
     const t = m.content.trim();
     if (!t) return false;
-    if (t.startsWith(REVISION_MARK) || t.startsWith(HARNESS_CONTINUE_MARK)) return false;
+    if (notPersons(t)) return false;
     return true;
   }
   if (!Array.isArray(m.content) || m.content.length === 0) return false;
@@ -279,7 +283,7 @@ function isPersonTranscriptMessage(m: Msg): boolean {
   if (m.content.every((b) => b?.type === "tool_result")) return false;
   if (m.content.some((b) => b?.type === "tool_result")) return false;
   const firstText = m.content.find((b) => b?.type === "text" && typeof b.text === "string")?.text ?? "";
-  if (firstText.startsWith(REVISION_MARK) || firstText.startsWith(HARNESS_CONTINUE_MARK)) return false;
+  if (notPersons(firstText)) return false;
   return true;
 }
 
@@ -325,8 +329,10 @@ export function cutTranscriptAtPersonMessage(messages: readonly Msg[], personInd
  * seeded context is words only, exactly what the model saw when the
  * panel still carried the history. A transcript opens with the person:
  * leading assistant turns (an answer kept without its question) drop.
+ * In a chat with several Agents, `self` is who is about to speak: what the
+ * others answered comes as their words, never as its own.
  */
-export function seedMessagesFromPanel(messages: PanelMessage[]): Msg[] {
+export function seedMessagesFromPanel(messages: PanelMessage[], self?: string): Msg[] {
   const seeded: Msg[] = [];
   for (const m of messages) {
     if (m.role === "user") {
@@ -336,7 +342,10 @@ export function seedMessagesFromPanel(messages: PanelMessage[]): Msg[] {
       const text = m.content || (names.length ? `添付ファイル: ${names.join("、")}` : "");
       if (text) seeded.push({ role: "user", content: text });
     } else if (m.role === "assistant") {
-      if (m.content?.trim()) seeded.push({ role: "assistant", content: [{ type: "text", text: m.content }] });
+      if (!m.content?.trim()) continue;
+      if (self && m.ai && m.ai.definitionId !== self) {
+        seeded.push({ role: "user", content: `${TEAM_MARK}\n「${m.ai.name.replace(/\s+/g, " ").trim()}」の返答:\n${m.content}\n</team-turn>` });
+      } else seeded.push({ role: "assistant", content: [{ type: "text", text: m.content }] });
     }
   }
   while (seeded.length && seeded[0].role === "assistant") seeded.shift();

@@ -5,7 +5,7 @@ import { AlertCircle, Check, ChevronDown, ClayMark, Search } from '@/ui/icons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
-// Clay at work, as a chain of steps: each step's icon, what it did, what it
+// The Agent at work, as a chain of steps: each step's icon, what it did, what it
 // was about in mono, and how much came back at the right. The icons stand in
 // one column with the title's, with no line between them. The step under way
 // is in full strength; finished ones fall back to muted. The working line under them carries the time.
@@ -28,7 +28,7 @@ export type ThinkingStep = {
   detail?: ReactNode;
 };
 
-export function ThinkingTrace({ working, steps = [], seconds: kept, progress, defaultOpen = false, failures, footer, className }: {
+export function ThinkingTrace({ working, steps = [], seconds: kept, progress, defaultOpen = false, failures, title, footer, className }: {
   working: boolean;
   steps?: ThinkingStep[];
   /** How long it took, where the host knows; otherwise measured here. */
@@ -40,6 +40,9 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
   /** The failures the title names, where the host knows better than the
    *  steps' marks (a failed call retried until it worked no longer stands). */
   failures?: number;
+  /** What the finished work came to, in the title's place ("Checked 10 Objects");
+   *  otherwise the title counts the tools used. */
+  title?: string | null;
   /** Shown under the steps when they are open, e.g. a link to the full record. */
   footer?: ReactNode;
   className?: string;
@@ -57,7 +60,7 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
   if (!working && steps.length === 0) return null;
   const expanded = steps.length > 0 && (manual ?? working);
   const failed = failures ?? steps.filter((s) => s.status === 'error').length;
-  // Clay's mark divides over the calls running side by side.
+  // The Agent's mark divides over the calls running side by side.
   const cells = working ? steps.filter((s) => s.status === 'running').length : 1;
   const workingLine = <WorkingLine working={working} seconds={seconds} progress={progress} cells={cells} />;
   if (steps.length === 0) return <div className={cn('text-[13px] leading-5', className)}>{workingLine}</div>;
@@ -67,8 +70,8 @@ export function ThinkingTrace({ working, steps = [], seconds: kept, progress, de
       <button type="button" aria-expanded={expanded} aria-controls={`${id}-trace`} onClick={() => setManual(!expanded)}
         className="group/cot -mx-1.5 flex min-h-6 max-w-full items-center gap-2 rounded-md px-1.5 text-left font-medium text-foreground transition-colors hover:bg-[var(--surface-strong)]">
         <ClayMark size={16} working={working} cells={cells} className="text-foreground" />
-        <span className="min-w-0 truncate">{steps.length === 1 ? t('Used 1 tool') : t('Used {n} tools', { n: steps.length })}</span>
-        {!expanded && seconds != null && <span className="shrink-0 font-normal tabular-nums text-muted-foreground">{t('{n}s', { n: seconds })}</span>}
+        <span className={cn('min-w-0 truncate', !working && title && 'font-normal text-muted-foreground')}>{!working && title ? title : steps.length === 1 ? t('Used 1 tool') : t('Used {n} tools', { n: steps.length })}</span>
+        {!expanded && !(!working && title) && seconds != null && <span className="shrink-0 font-normal tabular-nums text-muted-foreground">{t('{n}s', { n: seconds })}</span>}
         {failed > 0 && <span className="shrink-0 font-normal text-[var(--status-danger)]">{t('{n} failed', { n: failed })}</span>}
         <ChevronDown size={12} aria-hidden="true" className={cn('shrink-0 text-muted-foreground transition-transform duration-300', !expanded && '-rotate-90')} />
       </button>
@@ -123,7 +126,7 @@ function Step({ step, arriving, open, onToggle }: {
   );
 }
 
-/** Under the steps: Clay's mark at work and "Thinking…" with light sweeping across it, then
+/** Under the steps: The Agent's mark at work and "Thinking…" with light sweeping across it, then
  *  a check and how long it took. The ticking time is not announced. */
 function WorkingLine({ working, seconds, progress, cells = 1 }: { working: boolean; seconds: number | null; progress?: string | null; cells?: number }) {
   const { t } = useI18n();

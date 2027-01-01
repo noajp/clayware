@@ -349,7 +349,7 @@ export function ConnectorsSettings() {
           <ServiceGroup title={t('Other ways to connect')}>
             {customPresets.map((preset) => presetRow({ preset, state: 'ready' }))}
             {isOwner && (
-              <ServiceRow name={t('Website sign-in')} icon={null} detail={t('For a website with no API: Clay signs in with a login you save.')}
+              <ServiceRow name={t('Website sign-in')} icon={null} detail={t('For a website with no API: The Agent signs in with a login you save.')}
                 action={t('Set up')} onOpen={() => setSiteLoginOpened('new')} />
             )}
             <div>
@@ -428,7 +428,7 @@ function AttentionRow({ name, icon, reason, detail, tone, onOpen, onDismiss }: {
   );
 }
 
-/** The approval mode itself lives on Clay's settings page, with the
+/** The approval mode itself lives on the Agent's settings page, with the
  *  Space's other AI behaviours; this quiet row keeps the move
  *  discoverable from here — the current mode, read-only, and the way
  *  there. */
@@ -441,7 +441,7 @@ function ApprovalModePointerRow({ spaceId }: { spaceId: string }) {
       {mode && <span>{t(APPROVAL_MODE_LABELS[mode])}</span>}
       <button type="button" onClick={() => setActiveSettingsSection('clay')}
         className="underline underline-offset-2 transition-colors hover:text-foreground">
-        {t('Change in Clay settings')}
+        {t('Change in the Agent settings')}
       </button>
     </div>
   );

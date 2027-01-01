@@ -1,4 +1,4 @@
-// Named actions a builder declares beside its app: the records Clay may
+// Named actions a builder declares beside its app: the records the Agent may
 // add, change, remove and list, with their fields. No code runs on the
 // server — a small declarative vocabulary, executed here against the same
 // top-level keys the screen saves, so a conversation stops touching raw

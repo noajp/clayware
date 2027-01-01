@@ -612,7 +612,7 @@ describe('agent tools', () => {
       { type: 'server_tool_use', name: 'web_search', input: { query: '古民家 東京' } },
       { type: 'server_tool_use', name: 'web_fetch', input: { url: 'https://example.com' } },
     ])).toEqual(['Web 検索: 古民家 東京', 'Web ページ: https://example.com']);
-    // Clay's own code execution: the sandbox's sub-tools read as what they did.
+    // The Agent's own code execution: the sandbox's sub-tools read as what they did.
     expect(CODE_TOOL.type).toBe('code_execution_20260521');
     expect(tools.webSteps([
       { type: 'server_tool_use', name: 'bash_code_execution', input: { command: 'python3 chart.py\nls' } },
@@ -630,7 +630,7 @@ describe('agent tools', () => {
     expect(web.conversationFileIds(messages)).toEqual(['file_01A', 'file_01B']);
     // Keys in either order (the API's, or a jsonb row's).
     expect(web.conversationFileIds([{ role: 'assistant', content: [{ type: 'bash_code_execution_tool_result', content: { content: [{ file_id: 'file_01C', type: 'bash_code_execution_output' }] } }] }])).toEqual(['file_01C']);
-    // A file a person uploaded is not an output Clay may keep.
+    // A file a person uploaded is not an output the Agent may keep.
     expect(web.conversationFileIds([{ role: 'user', content: [{ type: 'container_upload', file_id: 'file_01U' }] }])).toEqual([]);
     expect(web.conversationFileIds([])).toEqual([]);
   });

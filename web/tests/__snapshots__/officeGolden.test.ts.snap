@@ -922,6 +922,12 @@ exports[`golden previews > a PowerPoint-made deck 1`] = `
             {
               "cells": [
                 {
+                  "edges": [
+                    null,
+                    null,
+                    null,
+                    null,
+                  ],
                   "fill": "#156082",
                   "skip": false,
                   "span": 1,
@@ -958,6 +964,12 @@ exports[`golden previews > a PowerPoint-made deck 1`] = `
                   },
                 },
                 {
+                  "edges": [
+                    null,
+                    null,
+                    null,
+                    null,
+                  ],
                   "fill": null,
                   "skip": false,
                   "span": 1,
@@ -999,6 +1011,12 @@ exports[`golden previews > a PowerPoint-made deck 1`] = `
             {
               "cells": [
                 {
+                  "edges": [
+                    null,
+                    null,
+                    null,
+                    null,
+                  ],
                   "fill": null,
                   "skip": false,
                   "span": 1,
@@ -1035,6 +1053,12 @@ exports[`golden previews > a PowerPoint-made deck 1`] = `
                   },
                 },
                 {
+                  "edges": [
+                    null,
+                    null,
+                    null,
+                    null,
+                  ],
                   "fill": null,
                   "skip": false,
                   "span": 1,

@@ -11,7 +11,7 @@
 // 2026-12-13, so Clayware does not keep asking it; news is read through
 // web_search and the articles themselves (researchMethod.ts).
 // the free tiers found on 2026-12-13 were personal/non-commercial or did
-// not grant business display rights. Clay reads those through web_search
+// not grant business display rights. The Agent reads those through web_search
 // and must state the source, timestamp, and delay it actually saw.
 
 import type { ToolDef, ToolResult } from "./boardTools.ts";

@@ -209,9 +209,9 @@ describe('closeSustainmentPeriod', () => {
     const rpc = async (name: string, args: Row) => { calls.push({ name, args }); return { data: 'closing-id', error: null }; };
     return { db: { from, rpc }, calls };
   }
-  const actor = { agent: 'Clay', userId: 'u1' };
+  const actor = { agent: 'Agent', userId: 'u1' };
 
-  it('refuses Clay when the closing is a person’s, and says what is left', async () => {
+  it('refuses the Agent when the closing is a person’s, and says what is left', async () => {
     const { rows } = ledgerOfTheCycle();
     const pending = claim('leave', { emp_code: 'E103', date: '2026-11-20' }, '2026-11-20');
     const { db, calls } = fakeDb(raw, [...rows, pending]);
@@ -222,13 +222,13 @@ describe('closeSustainmentPeriod', () => {
     expect(calls).toEqual([]);
   });
 
-  it('closes through the kernel when the closing lets Clay and nothing is left', async () => {
+  it('closes through the kernel when the closing lets the Agent and nothing is left', async () => {
     const { rows, emp } = ledgerOfTheCycle();
     const { db, calls } = fakeDb({ ...raw, closings: [{ ...raw.closings[0], ai: true }] }, rows);
     const done = await ledger.runLedgerTool(db, 'closeSustainmentPeriod', { functionId: FN, closing: 'cycle', from: '2026-10-26', to: '2026-11-25', note: '人事の締め' }, actor);
     expect(done).toMatchObject({ ok: true, data: { id: 'closing-id', closing: 'cycle', views: { pay: { day: '2026-11-25', rows: [{ id: emp.id, columns: { LOP_DAYS: '1' } }] } } } });
     expect(calls).toHaveLength(1);
     expect(calls[0].name).toBe('close_sustainment_period');
-    expect(calls[0].args).toMatchObject({ p_function_id: FN, p_closing: 'cycle', p_from: '2026-10-26', p_to: '2026-11-25', p_source: 'ai', p_agent: 'Clay', p_note: '人事の締め', p_after_seq: Math.max(...rows.map((r) => r.seq as number)), p_known_closings: 0 });
+    expect(calls[0].args).toMatchObject({ p_function_id: FN, p_closing: 'cycle', p_from: '2026-10-26', p_to: '2026-11-25', p_source: 'ai', p_agent: 'Agent', p_note: '人事の締め', p_after_seq: Math.max(...rows.map((r) => r.seq as number)), p_known_closings: 0 });
   });
 });

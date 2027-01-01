@@ -176,6 +176,13 @@
           },
           "description": "初期アサインの worker id 群"
         },
+        "approverWorkerIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "この Element を承認する人の worker id 群。渡すと承認の手順が付き、その人の受信箱に届いて、承認するまで完了にできない。「〜さんに見せて承認をもらって」と頼まれたら使い、見てもらう資料は createDocument などでこの Element に置く。人だけで、作業する人（assigneeWorkerIds）とは別の人にする"
+        },
         "basisIntentIds": {
           "type": "array",
           "items": {

@@ -37,49 +37,6 @@ export function removeQueuedAt(
   return [...queue.slice(0, index), ...queue.slice(index + 1)];
 }
 
-/**
- * Pure (CUX-09). Prepares a forked copy of kept messages through `upToIndex`:
- * - Strips run-bound live cards (questions, connections, credentials, waitingRuns, startRequests)
- * - Strips approval `runId`/`actionId` and marks any `pending` approval as `expired`
- *   so the forked conversation never mutates the original run.
- */
-export function forkKeptMessages(
-  messages: readonly CopilotMessage[],
-  upToIndex: number,
-): CopilotMessage[] {
-  if (upToIndex < 0) return [];
-  const end = Math.min(messages.length, upToIndex + 1);
-  return messages.slice(0, end).map((m) => {
-    const approvals = m.approvals?.length
-      ? m.approvals.map((a) => {
-          const next = { ...a };
-          delete next.runId;
-          delete next.actionId;
-          return {
-            ...next,
-            status: next.status === 'pending' || next.status === 'executing' ? ('expired' as const) : next.status,
-          };
-        })
-      : undefined;
-    return {
-      role: m.role,
-      content: m.content,
-      ...(m.toolEvents?.length ? { toolEvents: m.toolEvents } : {}),
-      ...(approvals?.length ? { approvals } : {}),
-      ...(m.attachments?.length ? { attachments: m.attachments.map(({ name, mediaType, fileId }) => ({ name, mediaType, ...(fileId ? { fileId } : {}) })) } : {}),
-      ...(m.refs?.length ? { refs: m.refs } : {}),
-      ...(m.sources?.length ? { sources: m.sources } : {}),
-      ...(m.chartColors && Object.keys(m.chartColors).length ? { chartColors: m.chartColors } : {}),
-      ...(m.stopped ? { stopped: true } : {}),
-      // Who said it is part of the record, like the words: a fork
-      // keeps each answer's AI, as they stood then. The run id in it
-      // is history, not a live card — nothing acts through it.
-      ...(m.role === 'assistant' && m.ai ? { ai: m.ai } : {}),
-      ...(m.role === 'assistant' ? { done: true } : {}),
-    };
-  });
-}
-
 export type ComposerSubmitRoute =
   | { action: 'noop' }
   | { action: 'decline_approval'; approval: CopilotApproval; note: string }

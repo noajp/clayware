@@ -22,7 +22,7 @@ export function ChatPlan({
 }: {
   steps: readonly ChatPlanStep[];
   pinned?: boolean;
-  /** Optional chat action: asks Clay to save these steps as Elements. */
+  /** Optional chat action: asks the Agent to save these steps as Elements. */
   onSaveAsElements?: () => void;
 }) {
   const { t } = useI18n();

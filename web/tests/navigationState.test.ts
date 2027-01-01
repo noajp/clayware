@@ -9,7 +9,7 @@ describe('An Element opened from ⌘K', () => {
   it('stays open on its own screen and is forgotten on any other', () => {
     expect(navigationForView(opened, 'element')).toBe(opened);
     expect(navigationForView(opened, 'note')).toMatchObject({ elementId: null, elementReturn: null, objectId: 'obj' });
-    // Settings and the Clay screen come back to it.
+    // Settings and the Agent screen come back to it.
     expect(navigationForView(opened, 'settings')).toBe(opened);
     expect(navigationForView(opened, 'ai')).toBe(opened);
     const plain = { objectId: null };

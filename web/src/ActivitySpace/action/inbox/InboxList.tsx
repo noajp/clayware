@@ -5,7 +5,7 @@ import { Panel, PanelBody, PanelGroup, PanelHeader } from '@/Function/shared/Pan
 import { cn } from '@/lib/utils';
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { CheckCheck, Inbox, ListFilter, MoreHorizontal } from '@/ui/icons';
+import { Bot, CheckCheck, Inbox, ListFilter, MoreHorizontal } from '@/ui/icons';
 import type { Notification } from '@/hooks/useSupabase';
 import { notificationKindMeta } from '@/Function/shared/notificationKinds';
 import { questionTicketIdsOf, splitInbox } from '@/Function/shared/inboxModel';
@@ -34,7 +34,7 @@ interface InboxListProps {
 
 // Bound mounted rows, while counts and filtering still use the whole Inbox.
 const RENDER_PAGE_SIZE = 100;
-/** Requests to Clay shown before "Show more": the list stays mostly notifications. */
+/** Requests to the Agent shown before "Show more": the list stays mostly notifications. */
 const REQUESTS_SHOWN = 5;
 // The list's groups, headed and folded as every sidebar's sections are.
 const REQUESTS = 'requests';
@@ -75,7 +75,7 @@ export function InboxList({ onNavigate, onViewChange, onOpen, actions }: InboxLi
     ? rest.filter(n => !n.is_read || n.id === inbox.selectedId)
     : rest;
   const rows = visible.slice(0, renderLimit);
-  // What the person asked Clay, beside what reached them (clayRequestModel.ts).
+  // What the person asked the Agent, beside what reached them (clayRequestModel.ts).
   const { user } = useAuthContext();
   const { requests } = useClayRequests(user?.id ?? null);
   const [requestsShown, setRequestsShown] = useState(REQUESTS_SHOWN);
@@ -103,7 +103,7 @@ export function InboxList({ onNavigate, onViewChange, onOpen, actions }: InboxLi
         : waiting.length === 0 && rows.length === 0 && requests.length === 0 ? <p className="px-2 py-8 text-center text-[12px] text-muted-foreground">{t(inbox.unreadOnly ? "You're all caught up!" : 'No notifications yet.')}</p>
         : <>
           {requests.length > 0 && (
-            <PanelGroup title={t('Requests to Clay')} count={requests.length} open={!closed.has(REQUESTS)} onToggle={() => toggle(REQUESTS)}>
+            <PanelGroup title={t('Requests to the Agent')} count={requests.length} open={!closed.has(REQUESTS)} onToggle={() => toggle(REQUESTS)}>
               <ul className="space-y-0.5">
                 {requests.slice(0, requestsShown).map(r => (
                   <RequestRow key={r.key} request={r} selected={inbox.requestKey === r.key} locale={locale}
@@ -161,7 +161,7 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
       <button type="button" onClick={() => onSelect(n)} aria-current={selected ? 'true' : undefined}
         className="flex min-w-0 flex-1 items-start gap-2.5 rounded-md py-2 pl-2 text-left focus-visible:bg-sidebar-accent">
         <span className="relative mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden="true">
-          {n.actor_name?.trim().slice(0, 2) || <Inbox size={14} />}
+          {n.actor_name?.trim() === 'Agent' ? <Bot size={18} /> : n.actor_name?.trim().slice(0, 2) || <Inbox size={14} />}
           <span className={cn('absolute -bottom-1 -right-1 rounded-full bg-card p-0.5', meta.color)}><Icon size={10} /></span>
         </span>
         {/* What the notification is about leads; who sent it and what kind
@@ -174,7 +174,7 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
             {!n.is_read && <span aria-label={t('Unread')} className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-default)]" />}
           </span>
           <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-            <span>{text.event ?? t(meta.label)}</span>
+            <span>{t(text.event ?? meta.label)}</span>
             {n.actor_name && !text.event?.includes(n.actor_name) && <> · <span>{n.actor_name}</span></>}
           </span>
           {text.detail && <span className="mt-0.5 line-clamp-2 break-words text-[11px] leading-4 text-muted-foreground">{readableBody(text.detail, t)}</span>}
@@ -199,7 +199,7 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
   );
 }
 
-/** A request to Clay in the list: what was asked, and how far it got. */
+/** A request to the Agent in the list: what was asked, and how far it got. */
 function RequestRow({ request: r, selected, locale, onSelect }: {
   request: ClayRequest; selected: boolean; locale: string; onSelect: () => void;
 }) {
@@ -213,7 +213,7 @@ function RequestRow({ request: r, selected, locale, onSelect }: {
     )}>
       <button type="button" onClick={onSelect} aria-current={selected ? 'true' : undefined}
         className="flex w-full min-w-0 items-start gap-2.5 rounded-md py-2 pl-2 pr-2 text-left focus-visible:bg-sidebar-accent">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden="true">Cl</span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden="true"><Bot size={18} /></span>
         <span className="min-w-0 flex-1">
           <span className="flex items-start gap-2">
             <span className="min-w-0 flex-1 line-clamp-2 break-words text-[13px] leading-[18px] text-foreground">{r.asked}</span>

@@ -1,4 +1,4 @@
-// Clay handing work to Element runs — Claude's Agent tool on the Activity
+// The Agent handing work to Element runs — Claude's Agent tool on the Activity
 // tree (D1, D6, D8). A subagent there is a run of Clayware's own engine on
 // an Element: it works in its own context, leaves its record on the Element
 // (steps, report comment, artifacts), and its report is read back with
@@ -289,7 +289,7 @@ export interface DelegationDeps {
   admin?: SupabaseClient | null;
   /** Parent chat run id, stamped onto chain_scope.parentRunId / rootRunId (D1 / D6). */
   parentRunId?: string | null;
-  /** Actor name for reply comments (default "Clay"). */
+  /** Actor name for reply comments (default "Agent"). */
   actorName?: string;
   /** Hands a queued run to the engine (POST clay). Returns HTTP status or boolean. */
   startEngine(runId: string): Promise<boolean | { ok: boolean; status?: number }>;
@@ -301,7 +301,7 @@ export function normalizeStartResult(res: boolean | { ok: boolean; status?: numb
   return { ok: !!res.ok, status: res.status ?? (res.ok ? 200 : 503) };
 }
 
-/** Pure. Builds the human-readable scope note returned to Clay (D1). */
+/** Pure. Builds the human-readable scope note returned to the Agent (D1). */
 export function scopeNoteFor(scope: ChainScope | null): string {
   if (!scope) return "本人の権限で実行（連鎖スコープなし）";
   const n = scope.integrations.length;
@@ -436,7 +436,7 @@ export async function startElementRuns(deps: DelegationDeps, requests: StartRequ
             content: req.instruction,
             author_id: deps.userId,
             author_kind: "ai_agent",
-            author_name: deps.actorName ?? "Clay",
+            author_name: deps.actorName ?? "Agent",
           })
           .select("id")
           .maybeSingle()

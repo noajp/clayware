@@ -1,4 +1,4 @@
-// clay — Clay, Clayware's one agent engine (ADR 0027).
+// clay — the Agent, Clayware's one agent engine (ADR 0027).
 //
 // Executes an Element's task on behalf of the person who started it: plans,
 // works through the board and the Space's integrations, stops for that
@@ -24,16 +24,16 @@
 //                                               subject is the session): the
 //                                               panel's send — the person's
 //                                               words, where they are, and
-//                                               any files; Clay's chat
+//                                               any files; the Agent's chat
 //                                               driver answers on the run
 //   { runId } / { runId, message }              a connection draft (G4; its
 //                                               run's subject is the draft):
-//                                               Clay drafts the manifest
+//                                               The Agent drafts the manifest
 //                                               from the official spec; a
 //                                               message answers its question
 //                                               or asks it to fix a test
 //   { runId } / { runId, message }              a promotion draft (its run's
-//                                               subject is the draft): Clay
+//                                               subject is the draft): The Agent
 //                                               drafts a standing harness
 //                                               (a definition and its binding)
 //                                               from one-off work's record; a
@@ -54,6 +54,7 @@
 // to its own continuation in memory, and a run that outlives the session
 // pauses until the person opens it again.
 
+import { type ChatTeam } from "../_shared/chatTeam.ts";
 import { quietFor } from "../_shared/runQuiet.ts";
 import { replyTextOf } from "../_shared/replyText.ts";
 import { applyHeldReadings, applyReadings, constraintOfferForConversation, elementDelegation, loadActiveConstraints, loadBoundMeasures, loadContext, loadDefinition, loadUpstream } from "./engine/contextLoad.ts";
@@ -346,7 +347,7 @@ export type Transcript = {
   /** A chat run's kept view context: where its person was, last told. */
   context?: CopilotContextLike;
   /** A chat run's code execution container (Anthropic's sandbox): reused
-   *  turn to turn so the files and state Clay made stay where it left them. */
+   *  turn to turn so the files and state the Agent made stay where it left them. */
   container?: string;
   /** Anthropic Files API uploads attached to this run (attachmentId -> file_id),
    *  deleted only on terminal settle (completed/failed/cancelled), never on pause. */
@@ -368,6 +369,8 @@ export type Transcript = {
    *  edited or the conversation switched meanwhile. Absent on turns
    *  kept before AIs existed: those are never attributed by guess. */
   turnAiRevisionId?: string;
+  /** A chat with several Agents: whose turn it is, and what waits (chatTeam.ts). */
+  team?: ChatTeam;
   /** Child run ids whose settled status has already been announced to this chat (D6). */
   deliveredRuns?: string[];
   /** A heartbeat run's digest memory: what its wake told, so the next
@@ -737,7 +740,7 @@ Deno.serve(async (req: Request) => {
   // slices go on to drive it — the helper checks the record itself.
   await recordRunStarted(admin, run, entry);
 
-  // Clay works only in a Space whose plan has it — every kind of run
+  // The Agent works only in a Space whose plan has it — every kind of run
   // stops here, before any model is called. A run outside any Space goes by
   // the Spaces its starter belongs to.
   if (!(await clayAllowed(run.activity_space_id ? admin : userDb, run.activity_space_id))) {
@@ -1193,7 +1196,7 @@ export async function decidePlan(a: ExecArgs): Promise<void> {
     }).eq("id", action.id);
     await addStep(admin, run.id, "approval", "計画が却下されました", note);
     await admin.from("element_comments").insert({
-      element_id: run.element_id, author_id: user.id, author_kind: "ai_agent", author_name: "Clayware Agent",
+      element_id: run.element_id, author_id: user.id, author_kind: "ai_agent", author_name: "Agent",
       content: `**計画が却下されました** — ${summary}${note ? `\n\n${note}` : ""}`,
     });
     // The plan run ends failed: the work was not done and the Element does
@@ -1204,7 +1207,7 @@ export async function decidePlan(a: ExecArgs): Promise<void> {
     }).eq("id", run.id).eq("status", "running");
     if (run.triggered_by) {
       await admin.from("notifications").insert({
-        recipient_id: run.triggered_by, actor_name: "Clayware Agent", kind: "status_change", element_id: run.element_id,
+        recipient_id: run.triggered_by, actor_name: "Agent", kind: "status_change", element_id: run.element_id,
         title: "計画が却下されました", body: summary,
       }).then(() => {}, () => {});
     }
@@ -1259,7 +1262,7 @@ export async function decidePlan(a: ExecArgs): Promise<void> {
     finished_at: new Date().toISOString(), continuation_token: null,
   }).eq("id", run.id).eq("status", "running");
   await admin.from("element_comments").insert({
-    element_id: run.element_id, author_id: user.id, author_kind: "ai_agent", author_name: "Clayware Agent",
+    element_id: run.element_id, author_id: user.id, author_kind: "ai_agent", author_name: "Agent",
     content: `**計画が承認されました** — ${summary}。適用 run が計画どおりに実行します。`,
   });
   // Drive the apply run as the approver (advanceFrom's pattern) —
@@ -1469,12 +1472,12 @@ export async function advanceFrom(
       `開始しなかった作業: ${titles.join("、")}`);
     for (const c of capped) {
       await admin.from("element_comments").insert({
-        element_id: c.elementId, author_id: user.id, author_kind: "ai_agent", author_name: "Clayware Agent",
+        element_id: c.elementId, author_id: user.id, author_kind: "ai_agent", author_name: "Agent",
         content: `**連鎖の上限** — 連鎖の深さ上限（${maxDepth}）に達したため、この作業は自動では開始しませんでした。起点の実行: ${parent.scope?.rootRunId ?? parent.id}。開始ボタンで新しく始められます（新しい連鎖として始まります）。`,
       }).then(() => {}, () => {});
     }
     await admin.from("notifications").insert({
-      recipient_id: parent.triggeredBy ?? user.id, actor_name: "Clayware Agent", kind: "status_change", element_id: doneId,
+      recipient_id: parent.triggeredBy ?? user.id, actor_name: "Agent", kind: "status_change", element_id: doneId,
       title: "連鎖の上限に達しました", body: titles.join("、"),
     }).then(() => {}, () => {});
   }

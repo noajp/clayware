@@ -7,6 +7,10 @@ import { CSS } from '@dnd-kit/utilities';
 import type { AppTab } from '@/Frame/appTab';
 import type { ScreenSnapshot } from '@/Frame/historyState';
 import { constrainTabDrag } from '@/Frame/tabDrag';
+import { threadName } from '@/ActivitySpace/action/chat/chatModel';
+import { MessageIcon } from '@/Function/shared/conceptIcons';
+import { useChatThreads } from '@/hooks/chatData';
+import { useCurrentUserId } from '@/providers/authContext';
 import { VIEW_REGISTRY, type ViewId } from '@/Frame/viewRegistry';
 import { NavVisionIcon } from '@/Frame/sidebar/NavIcons';
 import { useI18n } from '@/Function/i18n/I18nProvider';
@@ -141,13 +145,20 @@ function ScreenFace({ screen }: { screen: ScreenSnapshot }) {
   if (view === 'element' && n.elementId) return <ElementFace id={n.elementId} objectId={n.objectId} />;
   if (view === 'objects' && n.objectId) return <ObjectFace id={n.objectId} />;
   if (view === 'portfolio' && n.portfolioId) return <PortfolioFace id={n.portfolioId} />;
-  if (view === 'ai') return <Face view="ai" name="Clay" mark={ClayChat} />;
+  if (view === 'ai' && n.chatThreadId) return <ChatFace id={n.chatThreadId} />;
+  if (view === 'ai') return <Face view="ai" name="Agent" mark={ClayChat} />;
   if (view === 'vision') return <VisionFace id={n.visionId ?? null} />;
   if (view === 'note' && n.noteId) return <NoteFace id={n.noteId} />;
   if (view === 'tables' && n.tableId) return <TableFace id={n.tableId} />;
   if (view === 'team' && n.unitId) return <UnitFace id={n.unitId} />;
   if (view === 'sustainment' && n.sustainmentId) return <SustainmentFace id={n.sustainmentId} />;
   return <Face view={view} />;
+}
+
+function ChatFace({ id }: { id: string }) {
+  const me = useCurrentUserId();
+  const thread = useChatThreads().threads.find((x) => x.id === id);
+  return <Face view="ai" name={thread && threadName(thread, me)} mark={MessageIcon} />;
 }
 
 function ObjectFace({ id }: { id: string }) {

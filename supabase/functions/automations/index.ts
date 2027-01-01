@@ -166,7 +166,7 @@ const CONSTRAINT_PHRASE_MODEL = "claude-haiku-5-5";
  * drafts this tick: the clusters re-derive next tick, and silence
  * costs nothing.
  */
-/** Only a Space whose plan has Clay gets its constraints phrased by a model. */
+/** Only a Space whose plan has the Agent gets its constraints phrased by a model. */
 async function phraseInClaySpaces(admin: SupabaseClient, clusters: ConstraintCluster[]): Promise<Map<string, string>> {
   const ids = [...new Set(clusters.map((c) => c.spaceId))];
   if (!ids.length) return new Map();
@@ -459,7 +459,7 @@ async function expireQuestionTickets(env: Env, now: Date): Promise<{ tickets: nu
           element_id: (run.element_id as string | null) ?? null,
           triggered_by: (run.triggered_by as string | null) ?? null,
         },
-        tickets: mine, expectStatus: "awaiting_input", agentName: "Clayware Agent",
+        tickets: mine, expectStatus: "awaiting_input", agentName: "Agent",
         actorUserId: (run.triggered_by as string | null) ?? null, now,
       });
       if (settled) runs += 1;
@@ -501,7 +501,7 @@ async function fireHeartbeat(env: Env, s: HeartbeatSpace): Promise<"fired" | "di
       .select("user_id").eq("activity_space_id", s.id).eq("role", "owner").neq("user_id", s.heartbeat_owner_id);
     for (const o of owners ?? []) {
       await env.admin.from("notifications").insert({
-        recipient_id: o.user_id as string, actor_name: "Clayware Agent", kind: "status_change",
+        recipient_id: o.user_id as string, actor_name: "Agent", kind: "status_change",
         title: "ハートビートを止めました",
         body: "有効化したオーナーとして実行できなくなったため、この Space のハートビートを無効化しました。設定から再度有効化できます。",
       }).then(() => {}, () => {});
@@ -808,7 +808,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
       console.error("automations: could not settle definition test", (row as { id: string }).id, e instanceof Error ? e.message : e);
     }
   }
-  // Clay eval suite (EVO-05 + EVO-10): advance multi-turn eval runs, auto-decide
+  // The Agent eval suite (EVO-05 + EVO-10): advance multi-turn eval runs, auto-decide
   // catalog-only approvals, grade checks + optional LLM judge, teardown & comment.
   let evalRunsAdvanced = 0, evalRunsSettled = 0;
   try {
@@ -1070,7 +1070,7 @@ async function tick(env: Env): Promise<Record<string, number>> {
   const { data: dueSpaces } = await env.admin.from("activity_spaces")
     .select("id, heartbeat_owner_id, heartbeat_cadence_minutes, heartbeat_next_at, heartbeat_timezone, heartbeat_quiet_start, heartbeat_quiet_end")
     .eq("heartbeat_enabled", true).not("heartbeat_next_at", "is", null).lte("heartbeat_next_at", now.toISOString())
-    // The heartbeat is Clay's: a Space whose plan has none is not woken.
+    // The heartbeat is the Agent's: a Space whose plan has none is not woken.
     .in("plan", CLAY_PLANS as unknown as string[])
     .order("heartbeat_next_at").limit(HEARTBEATS_PER_TICK);
   for (const s of (dueSpaces ?? []) as unknown as HeartbeatSpace[]) {

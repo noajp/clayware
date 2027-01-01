@@ -43,7 +43,7 @@ describe('reply shape check', () => {
     for (const text of ordinary) expect(replyShapeGaps(text), text).toEqual([]);
   });
 
-  it('reads a recommendation in the other languages Clay answers in', () => {
+  it('reads a recommendation in the other languages the Agent answers in', () => {
     expect(replyShapeGaps('A. 기다린다\nB. 지금 진행한다\n어느 쪽으로 할까요? 추천: B')).toEqual([]);
     expect(replyShapeGaps("Option A: wait\nOption B: go now\nWhich one would you like? I'd suggest B.")).toEqual([]);
   });

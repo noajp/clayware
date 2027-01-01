@@ -440,7 +440,7 @@ export async function runAutomationTool(
       if ((current as { owner_id?: string | null }).owner_id !== userId) {
         return { ok: false, error: "今すぐ実行できるのは、その自動化を作った本人だけです" };
       }
-      return { ok: false, error: "この入口からは自動化の即時実行を起動できません（Clay のチャットまたは Automations 画面から実行してください）" };
+      return { ok: false, error: "この入口からは自動化の即時実行を起動できません（Agent のチャットまたは Automations 画面から実行してください）" };
     }
 
     if (name === "updateAutomation") {

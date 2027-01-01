@@ -184,7 +184,7 @@ export function CredentialCaptureDialog({ spaceId, request, label, canEdit, onCl
               </Button>
               {canEdit && (
                 <Button type="submit" variant="primary" size="sm" disabled={busy}>
-                  {busy ? t('Saving…') : t('Enter')}
+                  {busy ? t('Saving…') : t('Enter it')}
                 </Button>
               )}
             </div>

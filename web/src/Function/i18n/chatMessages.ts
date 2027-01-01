@@ -1,0 +1,56 @@
+// Chat: the list, a conversation with people, and starting a new one with
+// people or Agents. One row per message: [ja, ko, fr, es].
+type Row = [ja: string, ko: string, fr: string, es: string];
+
+const CHAT_MESSAGES: Record<string, Row> = {
+  'Chat': ['チャット', '채팅', 'Chat', 'Chat'],
+  'Chats': ['チャット', '채팅', 'Chats', 'Chats'],
+  'New Agent': ['Agent を作る', '에이전트 만들기', 'Nouvel Agent', 'Nuevo Agente'],
+  'Find a person or an Agent': ['人か Agent を検索', '사람 또는 에이전트 찾기', 'Trouver une personne ou un Agent', 'Buscar una persona o un Agente'],
+  'People in this Space': ['メンバー', '멤버', 'Personnes de cet espace', 'Personas de este espacio'],
+  'Gave work to': ['仕事を依頼', '작업 요청', 'Travail confié à', 'Trabajo asignado a'],
+  'Name and icon': ['名前とアイコン', '이름과 아이콘', 'Nom et icône', 'Nombre e icono'],
+  'Change the name and icon of {name}': ['{name} の名前とアイコンを変更', '{name}의 이름과 아이콘 변경', 'Modifier le nom et l’icône de {name}', 'Cambiar el nombre y el icono de {name}'],
+  'All settings': ['すべての設定', '모든 설정', 'Tous les réglages', 'Todos los ajustes'],
+  'Picture or SVG': ['写真・SVG', '사진 또는 SVG', 'Image ou SVG', 'Imagen o SVG'],
+  'What this chat is about': ['このチャットの対象', '이 채팅의 대상', 'Sujet de cette discussion', 'De qué trata este chat'],
+  'By chat': ['セッションごと', '세션별', 'Par discussion', 'Por chat'],
+  'By person': ['相手ごと', '상대별', 'Par interlocuteur', 'Por interlocutor'],
+  'By Work': ['Work ごと', 'Work별', 'Par Work', 'Por Work'],
+  'Last message': ['最後のメッセージ', '마지막 메시지', 'Dernier message', 'Último mensaje'],
+  'Other chats': ['ほかのチャット', '다른 채팅', 'Autres discussions', 'Otros chats'],
+  'Newest first': ['新しい順', '최신순', 'Plus récentes d’abord', 'Más recientes primero'],
+  'Time': ['時刻', '시간', 'Heure', 'Hora'],
+  'Groups': ['グループ', '그룹', 'Groupes', 'Grupos'],
+  'Group name': ['グループ名', '그룹 이름', 'Nom du groupe', 'Nombre del grupo'],
+  'Character': ['キャラクター', '캐릭터', 'Personnage', 'Personaje'],
+  'Make a group': ['グループを作る', '그룹 만들기', 'Créer un groupe', 'Crear un grupo'],
+  'Open chat': ['チャットを開く', '채팅 열기', 'Ouvrir le chat', 'Abrir el chat'],
+  'Add people': ['メンバーを追加', '멤버 추가', 'Ajouter des personnes', 'Añadir personas'],
+  'Everyone in this Space is already here.': ['この Space の全員が参加しています。', '이 Space의 모든 사람이 이미 있습니다.', 'Tout le monde dans cet espace est déjà ici.', 'Todas las personas de este espacio ya están aquí.'],
+  'Nobody else is in this Space yet. Invite people in Settings.': ['この Space にはまだほかの人がいません。設定から招待できます。', '이 Space에는 아직 다른 사람이 없습니다. 설정에서 초대하세요.', 'Personne d’autre dans cet espace. Invitez des personnes dans les Réglages.', 'Aún no hay nadie más en este espacio. Invita a personas en Ajustes.'],
+  'People added here can read what was said before.': ['追加した人は、これまでのやり取りも読めます。', '추가된 사람은 이전 대화도 읽을 수 있습니다.', 'Les personnes ajoutées peuvent lire les échanges précédents.', 'Las personas añadidas pueden leer lo que se dijo antes.'],
+  '{count} people': ['{count} 人', '{count}명', '{count} personnes', '{count} personas'],
+  '{n} unread messages': ['未読 {n} 件', '읽지 않은 메시지 {n}개', '{n} messages non lus', '{n} mensajes sin leer'],
+  'You: {text}': ['あなた: {text}', '나: {text}', 'Vous : {text}', 'Tú: {text}'],
+  '{name}: {text}': ['{name}: {text}', '{name}: {text}', '{name} : {text}', '{name}: {text}'],
+  'Said to an Agent': ['Agent との会話の中', '에이전트와의 대화에서', 'Dans les échanges avec un Agent', 'En conversaciones con un Agente'],
+  'Message {name}': ['{name} にメッセージ', '{name}에게 메시지', 'Message à {name}', 'Mensaje a {name}'],
+  'Message deleted': ['メッセージは削除されました', '삭제된 메시지', 'Message supprimé', 'Mensaje eliminado'],
+  'Edited': ['編集済み', '수정됨', 'Modifié', 'Editado'],
+  'Editing: {text}': ['編集中: {text}', '수정 중: {text}', 'Modification : {text}', 'Editando: {text}'],
+  'Delete this message for everyone? This cannot be undone.': ['全員の画面からこのメッセージを削除しますか？元に戻せません。', '모든 사람에게서 이 메시지를 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer ce message pour tout le monde ? Cette action est irréversible.', '¿Eliminar este mensaje para todos? No se puede deshacer.'],
+  'Show earlier messages': ['以前のメッセージを表示', '이전 메시지 보기', 'Afficher les messages précédents', 'Mostrar mensajes anteriores'],
+  'Someone who left': ['退出した人', '나간 사람', 'Une personne partie', 'Alguien que se fue'],
+  'This conversation is no longer here.': ['この会話はもう開けません。', '이 대화는 더 이상 열 수 없습니다.', 'Cette conversation n’est plus disponible.', 'Esta conversación ya no está disponible.'],
+  'Leave group': ['退出', '나가기', 'Quitter', 'Salir'],
+  'Leave “{name}”? An admin has to add you again.': ['「{name}」から退出しますか？戻るには管理者に追加してもらう必要があります。', '“{name}”에서 나갈까요? 다시 들어오려면 관리자가 추가해야 합니다.', 'Quitter « {name} » ? Un administrateur devra vous rajouter.', '¿Salir de «{name}»? Un administrador tendrá que volver a añadirte.'],
+  'Leave “{name}”? Nobody else is in it, so its messages are deleted.': ['「{name}」から退出しますか？ほかに参加者がいないため、メッセージは削除されます。', '“{name}”에서 나갈까요? 다른 사람이 없어 메시지가 삭제됩니다.', 'Quitter « {name} » ? Personne d’autre n’y est : ses messages seront supprimés.', '¿Salir de «{name}»? No hay nadie más, así que se eliminarán sus mensajes.'],
+  'Delete this conversation': ['この会話を削除', '이 대화 삭제', 'Supprimer cette conversation', 'Eliminar esta conversación'],
+  'Delete this conversation with {name}? This cannot be undone.': ['{name} とのこの会話を削除しますか？元に戻せません。', '{name}와의 이 대화를 삭제할까요? 되돌릴 수 없습니다.', 'Supprimer cette conversation avec {name} ? Cette action est irréversible.', '¿Eliminar esta conversación con {name}? No se puede deshacer.'],
+  '{name} replied': ['{name} が返信しました', '{name}이(가) 답장했습니다', '{name} a répondu', '{name} respondió'],
+};
+
+const column = (index: 0 | 1 | 2 | 3) => Object.fromEntries(Object.entries(CHAT_MESSAGES).map(([key, row]) => [key, row[index]]));
+
+export const CHAT_TRANSLATIONS = { ja: column(0), ko: column(1), fr: column(2), es: column(3) };

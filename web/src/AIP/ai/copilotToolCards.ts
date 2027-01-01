@@ -39,6 +39,9 @@ const SUBJECT_KEYS = ['title', 'name', 'query', 'q', 'url', 'path', 'search', 't
 
 const VERB_PREFIX = /^(?:create|add|insert|start|list|get|find|search|read|query|analyze|update|set|toggle|move|link|unlink|patch|place|delete|remove|bulk(?:Update|Delete)?)(?=[A-Z])/;
 
+/** Tools whose name has no verb to cut away. */
+const NAMED_TARGETS: Record<string, string> = { tableData: 'Table', saveGeneratedFile: 'File' };
+
 /** Pure. The kind of record a board tool works on, from its name: the
  *  words after the verb (createNote → "Note", bulkDeleteElements →
  *  "Elements", getElementHistory → "Element History"). An integration's
@@ -46,11 +49,14 @@ const VERB_PREFIX = /^(?:create|add|insert|start|list|get|find|search|read|query
 export function toolTargetOf(name: string): string | null {
   const own = name.includes('__') ? name.slice(name.lastIndexOf('__') + 2) : null;
   if (own) return own.replace(/_/g, ' ');
+  const named = NAMED_TARGETS[name];
+  if (named) return named;
   let rest = name.replace(VERB_PREFIX, '');
   if (rest === name) return null;
   rest = rest.replace(/^(?:Update|Delete)(?=[A-Z])/, '');
   const words = rest.replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim();
-  return words || null;
+  // A Portfolio's tools carry its older name; the screen calls it Portfolio.
+  return words.replace(/\bInitiative/g, 'Portfolio') || null;
 }
 
 function subjectOf(input: Record<string, unknown> | undefined): string | null {
@@ -77,6 +83,13 @@ export function toolCardOf(event: ToolEvent): ToolCardModel {
     };
   }
 
+  // Work given to the other Agents of the chat: who it went to.
+  if (event.name === 'hand_to_agents') {
+    const tasks = Array.isArray(event.input?.tasks) ? event.input.tasks as { agent?: unknown }[] : [];
+    const to = [...new Set(tasks.map((x) => x?.agent).filter((a): a is string => typeof a === 'string'))].join(', ');
+    return { name: event.name, verb: 'Gave work to', target: null, subject: to || null, kind: 'read', status, result, error, ...(event.input ? { args: event.input } : {}) };
+  }
+
   const verb = toolVerb(event.name, event.input);
   const kind: ToolCardKind = verb === 'Creating' ? 'create' : verb === 'Updating' ? 'update' : verb === 'Deleting' ? 'delete' : 'read';
   return {
@@ -97,4 +110,35 @@ export function standingFailures(events: readonly ToolEvent[]): number {
     if (!madeGood) standing++;
   });
   return standing;
+}
+
+/** The record words a tool's name carries → what the summary counts. */
+const COUNTED: Record<string, string> = {
+  Object: '{n} Objects', Objects: '{n} Objects', Element: '{n} Elements', Elements: '{n} Elements',
+  Dependencies: '{n} dependencies', Workers: '{n} people', Portfolio: '{n} Portfolios', Portfolios: '{n} Portfolios',
+  Note: '{n} notes', Notes: '{n} notes', File: '{n} files', Files: '{n} files',
+};
+
+/** Pure. A finished turn's work in a few words: how many records it read, of
+ *  which kind, whether it searched the web, and how many changes it made —
+ *  as translation keys with their counts. Empty when nothing it did can be
+ *  counted that way, and the title then counts the tools. */
+export function workSummary(events: readonly ToolEvent[]): { read: { key: string; n: number }[]; changed: number } {
+  const read = new Map<string, number>();
+  const singles = new Map<string, number>();
+  let changed = 0;
+  for (const c of events.map(toolCardOf)) {
+    if (c.status !== 'success') continue;
+    if (c.kind === 'create' || c.kind === 'update' || c.kind === 'delete') { changed++; continue; }
+    if (c.kind === 'web') { singles.set('{n} web searches', (singles.get('{n} web searches') ?? 0) + 1); continue; }
+    if (c.kind === 'fetch') { singles.set('{n} web pages', (singles.get('{n} web pages') ?? 0) + 1); continue; }
+    const key = c.target ? COUNTED[c.target] : undefined;
+    if (!key) continue;
+    const rows = c.result?.rows;
+    // A list read twice is the same list: the largest reading stands.
+    if (typeof rows === 'number' && c.target!.match(/s$/)) read.set(key, Math.max(read.get(key) ?? 0, rows));
+    else singles.set(key, (singles.get(key) ?? 0) + 1);
+  }
+  for (const [key, n] of singles) read.set(key, Math.max(read.get(key) ?? 0, n));
+  return { read: [...read].filter(([, n]) => n > 0).slice(0, 3).map(([key, n]) => ({ key, n })), changed };
 }

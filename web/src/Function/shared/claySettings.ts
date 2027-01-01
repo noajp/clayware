@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
-// How Clay runs when someone asks it for something on a page: which model
+// How the Agent runs when someone asks it for something on a page: which model
 // and how hard it thinks. The choice is the person's own, kept in this
 // browser; the server accepts only the models and efforts listed here.
 
-// Clay is the product's own; the model behind it is named by what it is
+// The Agent is the product's own; the model behind it is named by what it is
 // like to use, not by its maker's name for it.
 export const CLAY_MODELS = [
   { id: 'claude-opus-5-5', label: 'Most capable' },

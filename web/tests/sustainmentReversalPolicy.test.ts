@@ -7,21 +7,21 @@ import { SUSTAINMENT_TRANSLATIONS } from '@/Function/i18n/sustainmentMessages';
 
 // Who may cancel a confirmed record (ELE_GAP-058,
 // supabase/migrations/…_sustainment_reversal_policy.sql): an approval's
-// `reversal` names them, says whether Clay may and whether a reason is
+// `reversal` names them, says whether the Agent may and whether a reason is
 // needed; the ledger refuses anyone else and keeps who it was done as.
 const ledger = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentLedger.ts', import.meta.url).pathname);
 const tools = await import(new URL('../../supabase/functions/_shared/sustainment/sustainmentTools.ts', import.meta.url).pathname);
 
 const LEAD = '4e5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b';
 
-// S015: the MES rows of use are confirmed by Clay; only the production lead
+// S015: the MES rows of use are confirmed by the Agent; only the production lead
 // cancels one once confirmed, with a reason.
 const RAW = {
   intent: '確定した投入の打ち消しは生産の班長だけ',
   types: [{ key: 'use', label: '投入', kind: 'fact', fields: [{ key: 'weigh_no', type: 'text' }, { key: 'kg', type: 'number' }] }],
   approvals: [{
     key: 'use_confirm', type: 'use',
-    steps: [{ label: '取り込み（Clay の規程）', role: 'member', ai: true }],
+    steps: [{ label: '取り込み（Agent の規程）', role: 'member', ai: true }],
     reversal: { label: '생산 반장', workers: [LEAD.toUpperCase()], reason: true },
   }],
 };
@@ -37,7 +37,7 @@ describe('an approval’s reversal', () => {
     expect(readDefinition({ ...RAW, approvals: [{ ...RAW.approvals[0], reversal: undefined }] }).approvals[0]).not.toHaveProperty('reversal');
   });
 
-  it('lets only a plain true allow Clay or need a reason, as the ledger reads them', () => {
+  it('lets only a plain true allow the Agent or need a reason, as the ledger reads them', () => {
     expect(readDefinition(withReversal({ role: 'owner', ai: 'yes', reason: 1 })).approvals[0].reversal).toEqual({ role: 'owner' });
     expect(readDefinition(withReversal({ role: 'member', ai: true })).approvals[0].reversal).toEqual({ role: 'member', ai: true });
   });
@@ -94,7 +94,7 @@ describe('the ledger’s refusals of a cancellation', () => {
   const who = { code: '42501', message: 'You are not one of the people who may cancel a confirmed claim of approval "use_confirm".' };
   const why = { code: '23514', message: 'Cancelling a confirmed claim of approval "use_confirm" needs a reason (note).' };
 
-  it('tell Clay who cancels it and how to correct it instead', () => {
+  it('tell the Agent who cancels it and how to correct it instead', () => {
     expect(ledger.ledgerRefusal(ai.message, ai.code)).toMatch(/^この記録は確定済みです。確認の流れ「use_confirm」.*AI は打ち消せません.*correctSustainmentRecord/);
     expect(ledger.ledgerRefusal(who.message, who.code)).toMatch(/reversal に書かれた人だけ/);
     expect(ledger.ledgerRefusal(why.message, why.code)).toMatch(/「use_confirm」の確定した記録の打ち消しには、理由（note）が要ります/);

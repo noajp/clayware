@@ -11,7 +11,7 @@ import { getQueryClient } from '@/lib/queryClient';
 // and at most one runs a minute: a recovery does not bring every tab back at
 // once to read everything.
 //
-// resyncAfterAgentWork is for this person's screen after Clay or an agent
+// resyncAfterAgentWork is for this person's screen after the Agent or an agent
 // finished work they were watching: what it wrote (a Portfolio, its links, a
 // file, a dependency) may sit in a table that is not followed live. It also
 // answers a ping that says "read again" (what you may read changed, or more

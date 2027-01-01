@@ -16,7 +16,7 @@ const S1104 = '0b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c51';
 const PROPOSAL = '0b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c52';
 const OWNER = '9a1c2e44-0d4b-4f53-9f7e-3b1c6a2d8e10';
 
-// S007: a receivable in USD converted at the bank's rate of its day. Clay
+// S007: a receivable in USD converted at the bank's rate of its day. The Agent
 // confirms a conversion that keeps the rules; a correction of a confirmed
 // one is the accountant's. The names and who decides are the company's.
 const RAW = {
@@ -30,7 +30,7 @@ const RAW = {
   ],
   approvals: [
     { key: 'conversion_confirm', type: 'conversion', steps: [
-      { label: 'Clay', role: 'member', ai: true, when: '!corrects' },
+      { label: 'Agent', role: 'member', ai: true, when: '!corrects' },
       { label: '会計担当', role: 'owner', when: 'corrects' },
     ] },
   ],
@@ -61,7 +61,7 @@ describe('a step’s condition reads whether the claim corrects a confirmed reco
       .toContain('The condition of step {step} of approval “{approval}” reads “{name}” as what the claim corrects, and {type} has a field of that name; rename the field.');
   });
 
-  it('S007 C3: sends a new conversion to Clay and a correction of a confirmed one to the accountant', () => {
+  it('S007 C3: sends a new conversion to the Agent and a correction of a confirmed one to the accountant', () => {
     expect(approvalRoute(def, 'conversion', before, ctx)).toMatchObject({ steps: [1] });
     expect(approvalRoute(def, 'conversion', after, ctx, before)).toMatchObject({
       steps: [2], conditions: [{ step: 1, holds: false }, { step: 2, holds: true }],
@@ -89,7 +89,7 @@ const row = (over: Partial<LedgerRow>): LedgerRow => ({
   id: S1104, seq: 1, function_id: FN, function_published_at: '2026-11-01T00:00:00Z',
   action: 'assert', type_key: 'conversion', kind: 'fact', fields: before,
   target_id: null, source: 'ai', intake_key: null, row_key: null, occurred_on: '2026-11-13',
-  recorded_at: '2026-11-13T00:00:00Z', recorded_by: OWNER, agent: 'Clay', note: null, evidence: null,
+  recorded_at: '2026-11-13T00:00:00Z', recorded_by: OWNER, agent: 'Agent', note: null, evidence: null,
   ...over,
 });
 const act = (id: string, seq: number, action: 'confirm' | 'reverse', target: string, over: Partial<LedgerRow> = {}) => row({
@@ -184,7 +184,7 @@ function fakeDb(rows: LedgerRow[]) {
   };
   return { db: { from, rpc }, calls };
 }
-const actor = { agent: 'Clay', userId: OWNER };
+const actor = { agent: 'Agent', userId: OWNER };
 
 describe('the tools', () => {
   it('S007 C3: correct a confirmed record with a proposal routed to the accountant, without reversing it', async () => {

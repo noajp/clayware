@@ -394,13 +394,13 @@ async function routeOne(
 
   const comment = async (content: string) => {
     await admin.from("element_comments").insert({
-      element_id: change.element_id, author_id: actorId, author_kind: "ai_agent", author_name: "Clayware Agent",
+      element_id: change.element_id, author_id: actorId, author_kind: "ai_agent", author_name: "Agent",
       content,
     }).then(() => {}, () => {});
   };
   const notify = async (title: string, body: string) => {
     await admin.from("notifications").insert({
-      recipient_id: actorId, actor_name: "Clayware Agent", kind: "status_change", element_id: change.element_id,
+      recipient_id: actorId, actor_name: "Agent", kind: "status_change", element_id: change.element_id,
       title, body,
     }).then(() => {}, () => {});
   };

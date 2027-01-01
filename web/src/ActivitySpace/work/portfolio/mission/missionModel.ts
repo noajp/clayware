@@ -221,7 +221,11 @@ export interface FleetObject {
   costUsd: number;
 }
 
-export interface FleetObjectRow { id: string; name: string; icon?: string | null; color?: string | null }
+export interface FleetObjectRow {
+  id: string; name: string; icon?: string | null; color?: string | null;
+  /** What its card on the Board also shows. */
+  description?: string | null; type?: string | null; lead_id?: string | null; due_date?: string | null;
+}
 
 const roundCost = (n: number) => Math.round(n * 100) / 100;
 

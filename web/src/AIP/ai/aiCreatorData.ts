@@ -45,6 +45,7 @@ function definitionOf(row: DefinitionRow, rev: Record<string, unknown>): AiDefin
     caution: s('caution') === 'ask_before_write' ? 'ask_before_write' : 'standard',
     avatarUrl: s('avatar_url') || null,
     avatarColor: s('avatar_color') || null,
+    avatarIcon: s('avatar_icon') || null,
   };
 }
 
@@ -94,7 +95,7 @@ export function useAiDefinitions() {
 
 /** The AI a kept conversation has chosen; null before the column
  *  lands, or when none was ever picked (the server then runs the
- *  Clay preset, and the screen shows that same face lit). */
+ *  The Agent preset, and the screen shows that same face lit). */
 export function useSessionAiId(sessionId: string | null) {
   const query = useQuery({
     queryKey: ['ai-session-current', sessionId],
@@ -115,6 +116,13 @@ export async function setSessionAi(sessionId: string, definitionId: string): Pro
   if (error) throw error;
 }
 
+/** Writes who a new chat is with: one Agent, or several (the first leads). */
+export async function setSessionAis(sessionId: string, ids: readonly string[]): Promise<void> {
+  const { error } = await db.from('ai_sessions')
+    .update({ current_ai_definition_id: ids[0], ...(ids.length > 1 ? { ai_team: [...ids] } : {}) }).eq('id', sessionId);
+  if (error) throw error;
+}
+
 export interface AiDraft {
   name: string;
   role: string;
@@ -126,7 +134,16 @@ export interface AiDraft {
   caution: AiCaution;
   avatarUrl: string | null;
   avatarColor: string | null;
+  avatarIcon: string | null;
 }
+
+/** Pure. An Agent as its editor starts from it. */
+export const draftOf = (ai: AiDefinition): AiDraft => ({
+  name: ai.name, role: ai.role, behavior: ai.behavior, model: ai.model, effort: ai.effort,
+  capabilities: { ...ai.capabilities }, memoryScope: ai.memoryScope, caution: ai.caution,
+  // The Agent's seeded colour is never drawn, so it is not one a person picked.
+  avatarUrl: ai.avatarUrl, avatarColor: ai.presetKey === 'clay' ? null : ai.avatarColor, avatarIcon: ai.avatarIcon ?? null,
+});
 
 const revisionRow = (definitionId: string, revision: number, d: AiDraft) => ({
   definition_id: definitionId,
@@ -141,6 +158,8 @@ const revisionRow = (definitionId: string, revision: number, d: AiDraft) => ({
   caution: d.caution,
   avatar_url: d.avatarUrl,
   avatar_color: d.avatarColor,
+  // Left out when unset, so saving works before the column lands.
+  ...(d.avatarIcon ? { avatar_icon: d.avatarIcon } : {}),
 });
 
 /** Saves a draft: a new AI of the person's own, or a new immutable

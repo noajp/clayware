@@ -289,6 +289,7 @@ export const BOARD_TOOLS: ToolDef[] = [
         labels: { type: "array", items: { type: "string" }, description: "付けるラベル名の配列" },
         action: ACTION_SCHEMA,
         assigneeWorkerIds: { type: "array", items: { type: "string" }, description: "初期アサインの worker id 群" },
+        approverWorkerIds: { type: "array", items: { type: "string" }, description: "この Element を承認する人の worker id 群。渡すと承認の手順が付き、その人の受信箱に届いて、承認するまで完了にできない。「〜さんに見せて承認をもらって」と頼まれたら使い、見てもらう資料は createDocument などでこの Element に置く。人だけで、作業する人（assigneeWorkerIds）とは別の人にする" },
         basisIntentIds: { type: "array", items: { type: "string" }, description: "この Element が何のためにあるか：根拠にする Portfolio の成功条件・前提・意思決定の intent id（getInitiative で読んだもの）。Portfolio が変わったとき、影響を受ける Element を見つけるのに使う" },
       },
       required: ["objectId", "title"],
@@ -1247,6 +1248,19 @@ export async function runBoardTool(
           if (!a.ok) return { ok: false, error: a.error };
           payload.action = a.value;
         }
+        // Who approves it: people only, and never someone doing the work (the
+        // database would let neither decide), so that is refused before
+        // anything is written.
+        const idsOf = (v: unknown) => Array.isArray(v) ? [...new Set(v.map(String).filter(Boolean))] : [];
+        const approvers = idsOf(input.approverWorkerIds);
+        if (approvers.length > 0) {
+          const working = idsOf(input.assigneeWorkerIds);
+          if (approvers.some((w) => working.includes(w))) return { ok: false, error: "An approver can't also be an assignee of the same Element" };
+          const { data: people, error: pErr } = await supabase.from("workers").select("id").in("id", approvers).eq("type", "human");
+          if (pErr) throw pErr;
+          if ((people ?? []).length !== approvers.length) return { ok: false, error: "approverWorkerIds takes people only. listWorkers returns who they are." };
+          payload.is_approval = true;
+        }
         const normalized = normalizeStatusPatch(payload);
         const { data, error } = await supabase
           .from("elements")
@@ -1279,11 +1293,21 @@ export async function runBoardTool(
           }
           if (problems.length > 0) assigneeError = problems.join("; ");
         }
+        // The approvers, one at a time: each refusal is named, and the approval
+        // step stays on, so the Element can't be finished without one.
+        const approverProblems: string[] = [];
+        for (const wid of approvers) {
+          const { data: ok } = await supabase.rpc("worker_assignable", { p_worker: wid, p_element: data.id });
+          if (ok !== true) { approverProblems.push(`${wid}: can't see this Element`); continue; }
+          const { error: rErr } = await supabase.from("element_assignees").insert({ element_id: data.id, worker_id: wid, role: "reviewer" });
+          if (rErr) approverProblems.push(`${wid}: ${rErr.message}`);
+        }
+        const approverError = approverProblems.join("; ");
         // The reason it exists — like a refused assignee, an intent that did not
         // bind is reported; the Element stands either way.
         const basis = await bindBasis(supabase, { id: data.id, objectId }, input.basisIntentIds);
         const basisError = basisErrorText(basis.refused);
-        const extra = { ...(assigneeError ? { assigneeError } : {}), ...(basisError ? { basisError } : {}) };
+        const extra = { ...(assigneeError ? { assigneeError } : {}), ...(approverError ? { approverError } : {}), ...(basisError ? { basisError } : {}) };
         return { ok: true, data: { ...data, ...extra }, meta: { rows: 1 } };
       }
 
