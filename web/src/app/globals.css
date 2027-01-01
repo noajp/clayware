@@ -156,6 +156,13 @@
   --gloss-sheen:   none;
   --overlay-glass: var(--surface-overlay);
   --overlay-blur:  none;
+  /* Liquid glass: the Shelf's panel, and nothing else. It holds text, so its
+     ground is dense enough to read on. */
+  --glass-panel:  rgba(255, 255, 255, 0.76);
+  --glass-hover:  rgba(15, 20, 30, 0.07);
+  --glass-rim:    rgba(255, 255, 255, 0.8);
+  --glass-rim-top: #ffffff;
+  --glass-shadow: 0 0 0 0.5px rgba(15, 20, 30, 0.16), 0 10px 30px -6px rgba(15, 20, 30, 0.2);
 
   --shadow-1: 0 1px 2px rgba(15, 17, 22, 0.05);
   --shadow-island: var(--shadow-1);
@@ -273,6 +280,11 @@
   --gloss-rim-top: var(--gloss-rim);
   --gloss-sheen:   none;
   --overlay-glass: var(--surface-overlay);
+  --glass-panel:  rgba(34, 34, 38, 0.74);
+  --glass-hover:  rgba(255, 255, 255, 0.11);
+  --glass-rim:    rgba(255, 255, 255, 0.15);
+  --glass-rim-top: rgba(255, 255, 255, 0.26);
+  --glass-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 10px 34px -4px rgba(0, 0, 0, 0.5);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.25);
   --shadow-card: none;
   --surface-well: color-mix(in srgb, var(--surface-rail) 45%, transparent);
@@ -800,6 +812,18 @@ button, a, input, select, textarea {
     border: 1px solid var(--gloss-rim);
     border-top-color: var(--gloss-rim-top);
     box-shadow: var(--shadow-overlay);
+  }
+  /* Liquid glass: the Shelf's panel. */
+  .glass-panel {
+    background-color: var(--glass-panel);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+    border: 1px solid var(--glass-rim);
+    border-top-color: var(--glass-rim-top);
+    box-shadow: var(--glass-shadow);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-panel { background-color: var(--surface-overlay); -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
   .gloss-dialog { background-color: var(--surface-dialog); box-shadow: var(--shadow-dialog); }
   /* The bar across the top of a pane: its path and verbs, over one dividing line. */

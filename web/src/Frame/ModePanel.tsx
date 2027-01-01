@@ -9,7 +9,7 @@ import { useInbox } from '@/ActivitySpace/action/inbox/useInbox';
 import type { NavigationState } from '@/types/navigation';
 import { ButtonAppearanceProvider } from '@/ui/button';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { startSidebarDrag } from '@/Frame/sidebarWidth';
+import { DRAWER_AREA, startSidebarDrag } from '@/Frame/sidebarWidth';
 
 // A tool's own list — the inbox, the calendar, the notebooks — as a column inside the main pane, left of what it opens. The
 // app's sidebar stays the Workspace on every screen; this column is the tool's.
@@ -52,14 +52,14 @@ export function ModePanel({ activeView, onNavigate, onViewChange, phone = false,
   if (!body) return null;
   if (phone && mode === 'inbox') return <PhoneInboxList>{body}</PhoneInboxList>;
   if (phone && mode === 'ai') {
-    // Like the Workspace sidebar's drawer: it slides in from the island's left
-    // edge over the chat, and goes inert while it is out of sight.
+    // Like the Workspace sidebar's drawer: it slides in beside the rail,
+    // over the chat, and goes inert while it is out of sight.
     return (
       <ButtonAppearanceProvider appearance="navigation">
-        <div className={`relative flex shrink-0 ${drawerOpen ? 'z-50' : ''}`}>
+        <div className={DRAWER_AREA}>
           <aside inert={!drawerOpen}
             style={{ transform: drawerOpen ? 'translateX(0)' : 'translateX(-100%)' }}
-            className={`island-sidebar absolute inset-y-0 left-0 flex w-[min(300px,85vw)] flex-col overflow-hidden bg-card transition-transform duration-200 ease-out ${drawerOpen ? 'shadow-xl' : ''}`}>
+            className={`island-sidebar pointer-events-auto absolute inset-y-0 left-0 flex w-[min(300px,calc(100vw-96px))] flex-col overflow-hidden border-l border-sidebar-border bg-card transition-transform duration-200 ease-out ${drawerOpen ? 'shadow-xl' : ''}`}>
             {body}
           </aside>
         </div>

@@ -20,7 +20,6 @@ import {
   Square,
   X,
 } from '@/ui/icons';
-import { SidebarReveal } from '@/Function/shared/SidebarReveal';
 import { buildCopilotContext, type ChatPlanStep, type CopilotAttachment, type CopilotContext, type CopilotSubject } from './useClaywareCopilot';
 import { computeChatMeter } from './chatMeter';
 import {
@@ -713,7 +712,6 @@ export function ClaywareCopilotPanel({ open, onOpenChange, subject = null, varia
           floating ? 'h-7 cursor-grab pl-2 pr-1 active:cursor-grabbing' : 'h-12 px-4'
         }`}
       >
-        {page && <SidebarReveal />}
         {floating ? null : !isEmpty || isMainChat ? (
           <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
             {activeFolder && (

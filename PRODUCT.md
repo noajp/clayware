@@ -113,7 +113,9 @@ Discover にある業務のハーネスを使う。
 
 ## 5. 操作画面
 
-- **レール**：上から Inbox、Action（Clay の六角形の顔。押すとどこからでも Agent のチャットが開く）、Work（丸角四角のチェック）、Notebook、仕切りの線、その Space の Sustainment、＋（Create Sustainment）。足元に Team、設定、アカウント。Action と Inbox はサイドバーを持たない。自分の Note と Element はプロフィールのタブで開く。カレンダーの画面は持たない
+- **レール**：上から Action（Clay の六角形の顔。押すとどこからでも Agent のチャットが開く）、Work（丸角四角のチェック）、仕切りの線、その Space の Sustainment、＋（Create Sustainment）。足元に設定、アカウント。Action と Inbox はサイドバーを持たない。自分の Note と Element はプロフィールのタブで開く。カレンダーの画面は持たない
+- **上の帯**：左からサイドバーの開閉、戻る・進む、開いている画面のタブ、＋（新しいタブ）、右端に Shelf。探して開いたものは新しいタブで開き、タブは並べ替えられる。再読み込みしても同じタブで始まる。幅の狭い画面では戻る・進むを出さない
+- **Shelf（棚）**：Inbox・Notebook・Team は、上の帯の右端に並ぶボタンから、どの画面の上にもガラスの小さな窓で開く。窓のピンか、ボタンの右クリックでレールに固定でき、Action の上に仕切りの線を挟んで並ぶ。固定はブラウザごとに覚える
 - **Work のサイドバー**：フォローしているもの、Vision → Portfolio → Object の木、どの Portfolio にも入っていない Object を並べる。Object のパンくずは Vision と Portfolio を名指す
 - **流れのボード**：Element が状態の列（案 → 判断待ち → 実行中 → 評価待ち → 完了）を左から右へ移る。人だけの動詞を持つ未完了の Element、承認待ち・回答待ちの実行は、判断待ちの列に入る。列はハーネスから作り、人が追加・削除できる
 - **Vision のページ**：目指す姿と、その下の Portfolio を並べる

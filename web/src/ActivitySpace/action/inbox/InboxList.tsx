@@ -4,7 +4,7 @@ import { inboxRowText, readableBody } from './inboxRow';
 import { Panel, PanelBody, PanelGroup, PanelHeader } from '@/Function/shared/PanelLayout';
 import { cn } from '@/lib/utils';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { CheckCheck, Inbox, ListFilter, MoreHorizontal } from '@/ui/icons';
 import type { Notification } from '@/hooks/useSupabase';
 import { notificationKindMeta } from '@/Function/shared/notificationKinds';
@@ -28,6 +28,8 @@ interface InboxListProps {
    *  The shell uses this to close the sidebar drawer on narrow windows, as
    *  picking any other sidebar entry does. */
   onOpen?: () => void;
+  /** More buttons at the title's right (the Shelf panel's pin). */
+  actions?: ReactNode;
 }
 
 // Bound mounted rows, while counts and filtering still use the whole Inbox.
@@ -57,7 +59,7 @@ function relativeTime(iso: string, locale: string, t: (message: string, values?:
 
 /** The Inbox's sidebar: every notification as a preview row. Picking one
  *  opens it in the main pane, which stays free for the whole message. */
-export function InboxList({ onNavigate, onViewChange, onOpen }: InboxListProps) {
+export function InboxList({ onNavigate, onViewChange, onOpen, actions }: InboxListProps) {
   const { t, locale } = useI18n();
   const inbox = useInbox({ onNavigate, onViewChange });
   const [renderLimit, setRenderLimit] = useState(RENDER_PAGE_SIZE);
@@ -94,6 +96,7 @@ export function InboxList({ onNavigate, onViewChange, onOpen }: InboxListProps) 
       <PanelHeader title={t('Inbox')} count={inbox.unreadCount} actions={<>
         <Button variant="ghost" size="icon-xs" disabled={inbox.unreadCount === 0} onClick={() => void inbox.markAllRead()} title={t('Mark all read')} aria-label={t('Mark all read')}><CheckCheck size={14} /></Button>
         <Button variant={inbox.unreadOnly ? 'secondary' : 'ghost'} size="icon-xs" aria-pressed={inbox.unreadOnly} onClick={() => { inbox.setUnreadOnly(!inbox.unreadOnly); setRenderLimit(RENDER_PAGE_SIZE); }} title={t('Unread only')} aria-label={t('Unread only')}><ListFilter size={14} /></Button>
+        {actions}
       </>} />
       <PanelBody>
       {inbox.loading ? <p role="status" className="py-8 text-center text-[12px] text-muted-foreground">{t('Loading…')}</p>

@@ -58,3 +58,8 @@ export function startSidebarDrag(e: { clientX: number; preventDefault: () => voi
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
 }
+
+/** Where a closed sidebar opens as a drawer: the window right of the 48px
+ *  rail, top to bottom, so the two read as one panel. It clips the drawer
+ *  and lets every press outside it through. */
+export const DRAWER_AREA = 'pointer-events-none fixed inset-y-0 right-0 left-[calc(48px+env(safe-area-inset-left))] z-50 overflow-hidden';

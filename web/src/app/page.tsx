@@ -18,7 +18,7 @@ import { CopilotProvider, useCopilotConversation } from '@/AIP/ai/CopilotProvide
 import type { AppTab } from '@/Frame/appTab';
 import { forwardAfterNavigation, recordNavigation, routeKeyOf, stepBack, stepForward, type HistoryStep } from '@/Frame/historyState';
 import { retiredScreen, shownView } from '@/Frame/shownView';
-import { isItemScreen, newTab, openScreen } from '@/Frame/tabState';
+import { closeTab, isItemScreen, newTab, openScreen, reorderTabs, switchTab, type TabListState } from '@/Frame/tabState';
 import { navigationAfterSpaceChange, navigationForView } from '@/Frame/navigationState';
 import type { NavigationState } from '@/types/navigation';
 import { createObject, createActivitySpace, useActivitySpaces, fetchAllWorkers, type Worker } from '@/hooks/useSupabase';
@@ -36,14 +36,13 @@ import { SpaceOnboarding } from '@/Function/space/SpaceOnboarding';
 import { MyInvitations } from '@/Function/membership/MyInvitations';
 import { getCachedHomeViewId } from '@/Function/settings/preferencesStore';
 import { setActiveSettingsSection, useActiveSettingsSection } from '@/Function/settings/settingsNav';
-import { readOpenScreen, writeOpenScreen, type OpenScreen } from '@/Frame/openScreen';
+import { readOpenScreen, readOpenTabs, writeOpenScreen, writeOpenTabs, type OpenScreen } from '@/Frame/openScreen';
 import { VIEW_REGISTRY } from '@/Frame/viewRegistry';
 import { useSpaceNounsSync } from '@/hooks/spaceNouns';
 import { completeOAuthReturn, readOAuthReturn, stripOAuthReturn, takeOAuthReturnDestination, takeOAuthReturnSettingsPage } from '@/AIP/connectors/oauthReturn';
 import { finishIntegrationOAuth } from '@/AIP/connectors/data';
 import { useUserStream } from '@/Function/sync/userStream';
 import { useI18n } from '@/Function/i18n/I18nProvider';
-import { SidebarRevealContext } from '@/Function/shared/SidebarReveal';
 import { seedStarterSpace } from '@/Function/space/seedStarterSpace';
 import { OPEN_IN_APP_EVENT, type OpenInAppDetail } from '@/Function/shared/appNavigation';
 import { useModelKeyCheck } from '@/Function/team/useModelKeyCheck';
@@ -51,6 +50,9 @@ import { clearPendingDeepLink, parseDeepLink, setPendingDeepLink, stripDeepLink,
 import { resolveDeepLink } from '@/hooks/deepLinkTarget';
 import { notifyError } from '@/Function/shared/toastStore';
 import { ModeRail } from '@/Frame/ModeRail';
+import { DRAWER_AREA } from '@/Frame/sidebarWidth';
+import { Shelf } from '@/Frame/Shelf';
+import { TabStrip } from '@/Frame/TabStrip';
 import { railSectionOf, type RailSection } from '@/Frame/railSections';
 import { useVisions } from '@/hooks/visionData';
 import { useSpaceExplorer } from '@/hooks/useSpaceExplorer';
@@ -99,7 +101,9 @@ function AppShellSkeleton() {
       {/* The rail, sunk into the ground */}
       <div className="max-md:hidden w-[48px] shrink-0" />
       {/* One island: the sidebar, then the main screen */}
-      <div className="flex-1 flex overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
+      <div className="flex-1 flex flex-col overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
+        {/* The tab strip's height */}
+        <div className="h-9 shrink-0" />
         <div className="flex-1 flex overflow-hidden rounded-lg gloss-island bg-card shadow-none">
           <div className="max-md:hidden w-[260px] shrink-0 flex flex-col gap-4 p-3 border-r border-sidebar-border animate-pulse">
             <div className="h-7 w-32 rounded-md bg-muted/70" />
@@ -311,8 +315,8 @@ function WorkspaceContent({
   // strip. Every tab's surface stays mounted, so its internal state
   // (tab selection, expand state, scroll position …) survives
   // while another tab is shown. The tab list itself is a session
-  // working set: a reload restores only the active tab's screen
-  // (openScreen.ts), with empty history stacks.
+  // working set: a reload restores each tab's screen (openScreen.ts),
+  // with empty history stacks.
   // A reload opens the screen this browser tab had open in this Space;
   // otherwise Settings > Preferences > "Opening view" — honoured at launch.
   const [restored] = useState<OpenScreen | null>(() => {
@@ -321,7 +325,10 @@ function WorkspaceContent({
     return screen;
   });
   const [initialTab] = useState<AppTab>(() => (restored ? makeNewTab(restored.view, restored.navigation) : makeNewTab(getCachedHomeViewId())));
-  const [tabs, setTabs] = useState<AppTab[]>(() => [initialTab]);
+  const [tabs, setTabs] = useState<AppTab[]>(() => {
+    const open = restored ? readOpenTabs(activeSpaceId, isShellView) : null;
+    return open ? open.tabs.map((tab, i) => (i === open.active ? initialTab : makeNewTab(tab.view, tab.navigation))) : [initialTab];
+  });
   const [activeTabId, setActiveTabId] = useState(initialTab.id);
 
   // A screen that came to rest naming nothing is the Vision's page from here
@@ -401,6 +408,14 @@ function WorkspaceContent({
     if (step) applyScreen(step);
   };
 
+  // The pure transitions in tabState.ts, applied. Settings opens in place
+  // over one tab and is never one itself, so leaving that tab closes it.
+  const [settingsReturnView, setSettingsReturnView] = useState<string | null>(() => restored?.settingsReturn ?? null);
+  const applyTabState = (next: TabListState) => {
+    setTabs(next.tabs.map((tab) => (tab.activeView === 'settings' && tab.id !== next.activeTabId ? { ...tab, activeView: settingsReturnView ?? 'inbox' } : tab)));
+    setActiveTabId(next.activeTabId);
+  };
+
   // History availability on the active tab, for the strip and the
   // palette. Settings owns its return, so neither direction is offered
   // while it is open (historyState keeps it off both stacks entirely).
@@ -408,31 +423,44 @@ function WorkspaceContent({
   const canGoForward = storedTab.activeView !== 'settings' && storedTab.forward.length > 0;
 
   // The browser's back and forward walk this history too. Each screen change
-  // is pushed as a browser history entry carrying how deep the app's own
-  // back stack is; the browser's arrows (and ⌘[ / ⌘]) move through those
-  // entries, and the depth they land on says whether that was a step back or
-  // forward here. A change made by such a step is not pushed again.
+  // is pushed as a browser history entry carrying the tab and how deep its
+  // back stack is. Where the browser's arrows land says what to do: another
+  // tab's entry shows that tab, and in the same tab the depth says whether
+  // it was a step back or forward. A change made by such a step is not
+  // pushed again, and one made by the app's own back and forward (the strip,
+  // ⌘[ / ⌘], ⌘K) takes the place of the entry it stands on.
   const screenKey = `${storedTab.id}|${routeKeyOf({ view: storedTab.activeView, navigation: storedTab.navigation })}`;
-  const fromBrowser = useRef(false);
+  const steppedBy = useRef<'browser' | 'app' | null>(null);
   const lastScreen = useRef<string | null>(null);
   useEffect(() => {
     const depth = storedTab.back.length;
-    if (lastScreen.current === null) window.history.replaceState({ ...window.history.state, claywareBack: depth }, '');
-    else if (lastScreen.current !== screenKey && !fromBrowser.current) window.history.pushState({ claywareBack: depth }, '');
-    fromBrowser.current = false;
+    const entry = { claywareBack: depth, claywareTab: storedTab.id };
+    if (lastScreen.current === null || steppedBy.current === 'app') window.history.replaceState({ ...window.history.state, ...entry }, '');
+    else if (lastScreen.current !== screenKey && !steppedBy.current) window.history.pushState(entry, '');
+    steppedBy.current = null;
     lastScreen.current = screenKey;
-  }, [screenKey, storedTab.back.length]);
+  }, [screenKey, storedTab.id, storedTab.back.length]);
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
-      const target = (e.state as { claywareBack?: number } | null)?.claywareBack;
+      const { claywareBack: target, claywareTab: tabId } = (e.state ?? {}) as { claywareBack?: number; claywareTab?: string };
       if (typeof target !== 'number') return;
+      if (tabId && tabId !== storedTab.id) {
+        if (tabs.some((tab) => tab.id === tabId)) { steppedBy.current = 'browser'; applyTabState(switchTab({ tabs, activeTabId }, tabId)); }
+        return;
+      }
       const depth = storedTab.back.length;
-      if (target < depth) { fromBrowser.current = true; goBack(); }
-      else if (target > depth) { fromBrowser.current = true; goForward(); }
+      if (target < depth && canGoBack) { steppedBy.current = 'browser'; goBack(); }
+      else if (target > depth && canGoForward) { steppedBy.current = 'browser'; goForward(); }
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   });
+
+  const stepInApp = (back: boolean) => {
+    if (!(back ? canGoBack : canGoForward)) return;
+    steppedBy.current = 'app';
+    if (back) goBack(); else goForward();
+  };
 
   // ⌘[ / Alt+← go back and ⌘] / Alt+→ go forward, like a browser. Ignored
   // while typing — the guard the app's other global keys use.
@@ -445,9 +473,7 @@ function WorkspaceContent({
       const target = e.target as HTMLElement | null;
       if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
       e.preventDefault();
-      // Through the browser's own history, so Chrome's arrows and these keys
-      // walk the same steps.
-      if (back) { if (canGoBack) window.history.back(); } else if (canGoForward) window.history.forward();
+      stepInApp(back);
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -548,8 +574,7 @@ function WorkspaceContent({
   const openItem = (view: string, nav?: Partial<NavigationState>) => {
     const navigation = navigationForView({ objectId: null, ...nav }, view);
     const next = openScreen({ tabs, activeTabId }, { view, navigation }, (s) => makeNewTab(s.view, s.navigation));
-    setTabs(next.tabs);
-    setActiveTabId(next.activeTabId);
+    applyTabState(next);
     setSidebarOverlay(false);
   };
   // A link from outside the app, found and in this Space (AppContent):
@@ -571,12 +596,8 @@ function WorkspaceContent({
     return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingDeepLink, activeSpaceId]);
-  // The strip's and palette's tab operations — the pure transitions in
-  // tabState.ts, applied. A fresh tab opens at the home view.
-  const applyTabState = (next: { tabs: AppTab[]; activeTabId: string }) => {
-    setTabs(next.tabs);
-    setActiveTabId(next.activeTabId);
-  };
+  // The strip's and palette's tab operations. A fresh tab opens at the home view.
+  const handleCloseTab = (tabId: string) => applyTabState(closeTab({ tabs, activeTabId }, tabId, () => makeNewTab(getCachedHomeViewId())));
   const handleNewTab = () => applyTabState(newTab({ tabs, activeTabId }, () => makeNewTab(getCachedHomeViewId())));
 
   // A page asked for another screen (an Element's "Open in" → its Note, a new
@@ -602,7 +623,6 @@ function WorkspaceContent({
   // Settings opens in place and remembers where it came from, so the
   // sidebar's Back returns to that view — the one navigation target a
   // viewer needs a way back FROM, not just a way to switch away from.
-  const [settingsReturnView, setSettingsReturnView] = useState<string | null>(() => restored?.settingsReturn ?? null);
   // Remember the open screen for a reload of this browser tab.
   const settingsSection = useActiveSettingsSection();
   useEffect(() => {
@@ -613,6 +633,12 @@ function WorkspaceContent({
       settings: { section: settingsSection },
     });
   }, [activeSpaceId, storedTab.activeView, storedTab.navigation, settingsReturnView, settingsSection]);
+  useEffect(() => {
+    writeOpenTabs(activeSpaceId, {
+      tabs: tabs.map((tab) => ({ view: tab.activeView, navigation: tab.navigation })),
+      active: tabs.findIndex((tab) => tab.id === storedTab.id),
+    });
+  }, [activeSpaceId, tabs, storedTab.id]);
   const handleOpenSettings = () => {
     if (activeTab.activeView === 'settings') return;
     setSettingsReturnView(activeTab.activeView);
@@ -734,8 +760,9 @@ function WorkspaceContent({
   useEffect(() => {
     if (previousSpaceIdRef.current === activeSpaceId) return;
     previousSpaceIdRef.current = activeSpaceId;
-    setTabs((prev) => prev.map((tab) => ({ ...tab, navigation: navigationAfterSpaceChange(tab.navigation) })));
-  }, [activeSpaceId]);
+    // The other tabs show things of the Space left behind.
+    setTabs((prev) => prev.filter((tab) => tab.id === activeTabId).map((tab) => ({ ...tab, navigation: navigationAfterSpaceChange(tab.navigation) })));
+  }, [activeSpaceId, activeTabId]);
 
   const handleCreateNew = (type: 'object' | 'note') => {
     if (type === 'note') {
@@ -834,7 +861,6 @@ function WorkspaceContent({
   return (
     <ExplorerDataProvider value={explorerData}>
     <WorkspaceActionsProvider onOpenCreateObject={openObjectPopup} onOpenCreateNotebook={openNotebookPopup} onOpenCreateVision={openVisionPopup}>
-    <SidebarRevealContext.Provider value={{ hidden: (sidebarless ? phone : sidebarCollapsed) && !sidebarOverlay, show: handleSidebarToggle }}>
     <CopilotProvider>
     <CopilotArrivalWatcher visible={aiScreen || copilotOpen} carryRef={aiCarryRef} />
     <div
@@ -849,12 +875,13 @@ function WorkspaceContent({
       <div className="relative flex-1 flex overflow-hidden">
         {/* The ModeRail, sunk into the window's ground (the sidebar tone,
             around the island): no frame of its own.
-            On a phone it shows with the drawer; the scrim stops at its edge. */}
+            With the drawer open the two are one panel over the window's full
+            height, on the sidebar's ground; the scrim stops at its edge. */}
         <ModeRail active={railSectionOf(activeTab.activeView)} onSelect={handleRailSelect}
           activeView={activeTab.activeView} sustainmentId={activeTab.navigation.sustainmentId ?? null}
           onOpenSustainment={handleOpenSustainment} onCreateSustainment={handleCreateSustainment}
           onOpenView={handleSidebarViewChange} onSettings={handleOpenSettings}
-          className={sidebarCollapsed && sidebarOverlay ? 'relative z-50' : 'max-md:hidden'} />
+          className={sidebarCollapsed && sidebarOverlay ? 'island-sidebar z-50 !bg-white max-md:!pt-1 dark:!bg-card' : 'max-md:hidden'} />
 
         <div className="relative flex-1 flex flex-col overflow-hidden py-1.5 pr-1.5 max-md:pl-1.5">
         {/* The drawer's scrim dims only the screen beside it: the rail and the
@@ -866,20 +893,26 @@ function WorkspaceContent({
             aria-hidden="true"
           />
         )}
-        {/* No strip above the content: back / forward are the browser's
-            arrows (and ⌘[ / ⌘]). The sidebar closes by dragging the island
-            over it; each page's title row then offers it back (⌘\\). */}
+        {/* On a phone the rail and the sidebar are one drawer, so the strip
+            opens it over every screen; on a wide window a screen without a
+            sidebar has none to show. */}
+        <TabStrip key={activeSpaceId} tabs={tabs} activeTabId={activeTab.id}
+          sidebar={{ visible: sidebarOverlay || (!sidebarCollapsed && !sidebarless), onToggle: sidebarless && !phone ? undefined : handleSidebarToggle }}
+          history={{ canGoBack, canGoForward, onBack: () => stepInApp(true), onForward: () => stepInApp(false) }}
+          onSelect={(id) => applyTabState(switchTab({ tabs, activeTabId }, id))} onClose={handleCloseTab} onNew={handleNewTab}
+          onReorder={(ids) => applyTabState(reorderTabs({ tabs, activeTabId }, ids))}>
+          <Shelf onSelect={handleRailSelect} onNavigate={setActiveNavigation} onViewChange={handleSidebarViewChange} />
+        </TabStrip>
         {/* One island holds the sidebar and the screen it opens, on one
             ground with a hairline between them; the Copilot,
             when open, is an island of its own on the right. */}
         <div className="flex-1 flex overflow-hidden gap-1.5">
           {/* The main island keeps its rim but casts no shadow on the ground. */}
           <div className="flex-1 flex overflow-hidden bg-card rounded-lg gloss-island shadow-none">
-            {/* The sidebar's holder is positioned and its frame is not, so
-                the drawer (absolute) escapes the frame and opens from the
-                island's left edge; the island clips it while it slides in and
-                out. Open as a drawer, the holder rises over the scrim. */}
-            {!sidebarless && (<div className={`relative flex shrink-0 ${sidebarCollapsed && sidebarOverlay ? 'z-50' : ''}`}>
+            {/* Closed, the sidebar is a drawer: its holder covers the window
+                right of the rail (DRAWER_AREA) and clips it while it slides
+                in and out. */}
+            {!sidebarless && (<div className={sidebarCollapsed ? DRAWER_AREA : 'relative flex shrink-0'}>
             <div className={`flex shrink-0 overflow-hidden ${sidebarCollapsed ? '' : 'border-r border-sidebar-border'}`}>
             <AppSidebar
               onToggleSidebar={handleSidebarToggle}
@@ -946,7 +979,7 @@ function WorkspaceContent({
       </div>
 
       {/* Global ⌘K command palette */}
-      <CommandPalette returnTo={{ view: activeTab.activeView, objectId: activeTab.navigation.objectId ?? null, portfolioId: activeTab.navigation.portfolioId ?? null, visionId: activeTab.navigation.visionId ?? null }} onNavigate={setActiveNavigation} onViewChange={setActiveView} onOpenItem={openItem} onNewTab={handleNewTab} onOpenSettings={handleOpenSettings} canGoBack={canGoBack} onGoBack={goBack} canGoForward={canGoForward} onGoForward={goForward} />
+      <CommandPalette returnTo={{ view: activeTab.activeView, objectId: activeTab.navigation.objectId ?? null, portfolioId: activeTab.navigation.portfolioId ?? null, visionId: activeTab.navigation.visionId ?? null }} onNavigate={setActiveNavigation} onViewChange={setActiveView} onOpenItem={openItem} onNewTab={handleNewTab} onOpenSettings={handleOpenSettings} canGoBack={canGoBack} onGoBack={() => stepInApp(true)} canGoForward={canGoForward} onGoForward={() => stepInApp(false)} />
       <DiscoverModal open={discoverOpen} onOpenChange={setDiscoverOpen} />
 
       {/* Global C → quick-add Element popup. Context Object = the one open in
@@ -1004,7 +1037,6 @@ function WorkspaceContent({
       />
     </div>
     </CopilotProvider>
-    </SidebarRevealContext.Provider>
     </WorkspaceActionsProvider>
     </ExplorerDataProvider>
   );
