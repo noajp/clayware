@@ -293,7 +293,7 @@ export const READING_TOOLS: ToolDef[] = [
         functionId: { type: "string", description: "公開済みの機能の UUID（listSustainments の functions[].id）" },
         intake: { type: "string", description: "ファイルを読む取り込み口の key（定義書の intakes[].key。reads が \"file\"）" },
         fileId: { type: "string", description: "Artifacts のファイルの UUID（listFiles の id）" },
-        base64: { type: "string", description: "ファイルの中身を base64 で（PDF・PNG・JPEG・GIF・WebP・テキスト）。name を一緒に渡す" },
+        base64: { type: "string", description: "ファイルの中身を base64 で（PDF・PNG・JPEG・GIF・WebP・テキスト）。name を一緒に渡す。3 MB を超えるファイルは途中の上限で届かないことがあるので、fileId で渡す" },
         text: { type: "string", description: "メールなどの本文" },
         name: { type: "string", description: "ファイルの名前（例：invoice.pdf）。base64 では必須、text では件名など" },
         mimeType: { type: "string", description: "base64 のファイルの種類（例：application/pdf）。省略時は name の拡張子から" },

@@ -1915,7 +1915,7 @@
         },
         "base64": {
           "type": "string",
-          "description": "ファイルの中身を base64 で（PDF・PNG・JPEG・GIF・WebP・テキスト）。name を一緒に渡す"
+          "description": "ファイルの中身を base64 で（PDF・PNG・JPEG・GIF・WebP・テキスト）。name を一緒に渡す。3 MB を超えるファイルは途中の上限で届かないことがあるので、fileId で渡す"
         },
         "text": {
           "type": "string",

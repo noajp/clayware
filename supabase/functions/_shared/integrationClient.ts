@@ -186,7 +186,8 @@ export async function resolvesToPublic(raw: string, resolve: Resolve | null = de
 /**
  * Pure. True when an integration points at this Clayware project itself — its
  * Supabase host or the legacy `<ref>.functions.supabase.co` host, which also
- * serves clayware-mcp (REST API, any Edge Function). Case, a trailing dot and a
+ * serves clayware-mcp (REST API, any Edge Function), or clayware.app, whose
+ * /mcp relays to it. Case, a trailing dot and a
  * port do not change the answer. An agent already has the board tools under
  * its starter's RLS; reaching Clayware again through a stored credential would
  * act outside that run (ADR 0032).
@@ -203,7 +204,7 @@ export function pointsAtClayware(endpoint: string, supabaseUrl: string | null | 
   const target = host(endpoint);
   const own = host(supabaseUrl);
   if (!target || !own) return false;
-  const clayware = new Set([own]);
+  const clayware = new Set([own, "clayware.app", "www.clayware.app"]);
   const ref = own.match(/^([a-z0-9-]+)\.(?:functions\.)?supabase\.(co|in|net)$/);
   if (ref) {
     clayware.add(`${ref[1]}.supabase.${ref[2]}`);

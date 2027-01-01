@@ -91,7 +91,7 @@ Supabase のセッションの JWT（1 時間で切れる）も受け付ける�
 
 接続したアプリは、Settings › API の「Connected apps」に並ぶ。権限を替えたり、切断したりでき、切断すると次の呼び出しから 401 になる。OAuth で発行されたトークンでデータに届くのは、Clayware の MCP（と REST API）を通したときだけで、PostgREST などに直接持ち込んでもデータは読み書きできない。書き込みは「Claude (MCP · OAuth)」の形で記録される。
 
-仕組み：401 の `WWW-Authenticate` が `resource_metadata` で `…/clayware-mcp/.well-known/oauth-protected-resource` を指し、そこに認可サーバー（Supabase Auth の OAuth サーバー、`https://<ref>.supabase.co/auth/v1`）が書いてある。クライアントの登録・PKCE・トークンの発行と更新は Supabase が行う。
+仕組み：401 の `WWW-Authenticate` が `resource_metadata` で `https://clayware.app/mcp/.well-known/oauth-protected-resource` を指し、そこに認可サーバー（Supabase Auth の OAuth サーバー、`https://<ref>.supabase.co/auth/v1`）が書いてある。クライアントの登録・PKCE・トークンの発行と更新は Supabase が行う。
 
 ## Claude Code から接続する
 
@@ -100,6 +100,8 @@ Supabase のセッションの JWT（1 時間で切れる）も受け付ける�
 ```bash
 claude mcp add --transport http clayware "https://clayware.app/mcp?client=Claude%20Code" --header "Authorization: Bearer clw_pat_…"
 ```
+
+1 回の要求の本文は 4.5 MB まで（超えると 413）。base64 は元の 4/3 倍になるので、3 MB を超えるファイルは Artifacts に置いて `fileId` で渡す。
 
 `?client=` に書いた名前が記録に使われる。省略した場合は、User-Agent から判別する。Authorization ヘッダーを送れる MCP クライアントやスクリプトなら、同じ方法で接続できる。
 

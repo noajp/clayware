@@ -17,13 +17,19 @@ import type { IssuedPersonalAccessToken, PersonalAccessToken, PersonalAccessToke
 // Every column the browser may read — token_hash is deliberately not one.
 const COLUMNS = 'id, user_id, name, token_prefix, access, expires_at, last_used_at, last_used_client, revoked_at, created_at';
 
-/** Derived from the project this build talks to, so preview and local builds show their own addresses. */
-const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/+$/, '');
-export const CLAYWARE_MCP_URL = `${SUPABASE_URL}/functions/v1/clayware-mcp`;
+/**
+ * The MCP endpoint on the app's own host (app/mcp), so preview and local
+ * builds show their own addresses. Clients such as Claude draw a connector
+ * with the favicon of its address's domain: the Edge Function's own URL would
+ * show Supabase's mark.
+ */
+export function claywareMcpUrl(): string {
+  return `${typeof window === 'undefined' ? '' : window.location.origin}/mcp`;
+}
 
 /** The Claude Code command that connects to Clayware with a token (or a placeholder for one). */
 export function claudeMcpAddCommand(token: string): string {
-  return `claude mcp add --transport http clayware "${CLAYWARE_MCP_URL}?client=Claude%20Code" --header "Authorization: Bearer ${token}"`;
+  return `claude mcp add --transport http clayware "${claywareMcpUrl()}?client=Claude%20Code" --header "Authorization: Bearer ${token}"`;
 }
 
 export type TokenExpiryDays = 30 | 90 | null;
