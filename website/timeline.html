@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Timeline | Clayware</title>
-<meta name="description" content="Clayware brings every channel into one place, turns each request into a task, and settles when, what, why and who.">
+<meta name="description" content="Every project’s dates and dependencies on one page, with clashes shown in red.">
 <meta property="og:title" content="Timeline | Clayware">
-<meta property="og:description" content="Clayware brings every channel into one place, turns each request into a task, and settles when, what, why and who.">
+<meta property="og:description" content="Every project’s dates and dependencies on one page, with clashes shown in red.">
 <script>
 document.documentElement.classList.add('js');
 try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}
@@ -54,41 +54,41 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
 
 <section class="phero" aria-labelledby="timeline-title">
   <div class="container">
-    <h1 id="timeline-title">Lay out project schedules and dependencies, with overlapping dates shown in red.</h1>
-    <p class="lead">Every team’s projects on one schedule, with the dependencies between them drawn as lines.</p>
+    <h1 id="timeline-title">See the delay before it happens.</h1>
+    <p class="lead">Every project’s dates and dependencies on one page. Where the dates won’t hold, you see red before the work even starts.</p>
   </div>
 </section>
 
 <section class="section section--flush" aria-label="Timeline">
   <div class="container">
-    <figure class="shot shot--wide">
-      <div class="shot__frame"><img class="ol" src="assets/en-light-timeline-close.webp" alt="The Timeline up close: blue dependency lines join the project bars, and only the overlapping dependency turns red" width="2400" height="1350"><img class="od" src="assets/en-dark-timeline-close.webp" alt="The Timeline up close: blue dependency lines join the project bars, and only the overlapping dependency turns red" width="2400" height="1350"></div>
-      <figcaption><b>Close up.</b> Blue lines join projects that depend on each other. Only dependencies whose dates overlap turn red.</figcaption>
-    </figure>
-    <div class="safety">
-      <h2>What you can check on the Timeline</h2>
-      <dl class="facts facts--4">
-        <div><dt>Dependencies as lines</dt><dd>Which project waits on which, at a glance.</dd></div>
-        <div><dt>Collisions in red</dt><dd>Only the dependency whose dates overlap changes colour.</dd></div>
-        <div><dt>Progress on every bar</dt><dd>Percent done and the deadline sit beside each project.</dd></div>
-        <div><dt>Zoom by week</dt><dd>Step in for the detail, out for the quarter.</dd></div>
-      </dl>
-    </div>
-  </div>
-</section>
-
-<section class="section" aria-label="Timeline">
-  <div class="container">
-    <figure class="shot shot--wide">
-      <div class="shot__frame"><img class="ol" src="assets/en-light-timeline.webp" alt="The whole Timeline: every team’s projects on one schedule, with a vertical line for today" width="2400" height="1558" loading="lazy"><img class="od" src="assets/en-dark-timeline.webp" alt="The whole Timeline: every team’s projects on one schedule, with a vertical line for today" width="2400" height="1558" loading="lazy"></div>
-      <figcaption><b>The whole plan.</b> Each team’s projects by date, with a line for today.</figcaption>
+    <figure class="shot shot--wide shot--whole">
+      <div class="shot__frame"><img class="ol" src="assets/en-light-timeline-close.webp" alt="The Timeline: blue lines join the bars, and only the line where dates collide is red" width="2400" height="1349"><img class="od" src="assets/en-dark-timeline-close.webp" alt="The Timeline: blue lines join the bars, and only the line where dates collide is red" width="2400" height="1349"></div>
+      <figcaption><b>By the week.</b> Here mass production starts before safety certification ends, so the line is red.</figcaption>
     </figure>
   </div>
 </section>
 
-<section class="section" id="pace" aria-labelledby="pace-title">
+<section class="section" id="read" aria-labelledby="read-title">
   <div class="container">
-    <div class="head"><h2 id="pace-title">Check schedule and progress on one screen</h2></div><dl class="facts facts--4"><div><dt>Milestones</dt><dd>A dated mark on an Object. The diamond fills clockwise by the share of Elements due by that date that are done.</dd></div><div><dt>Progress in color</dt><dd>Blue when progress is enough for the time left, red from the tip as the margin shrinks, and fully red when late.</dd></div><div><dt>Today’s line</dt><dd>A vertical line at today’s date.</dd></div><div><dt>Range shown</dt><dd>Set in settings how many months back and ahead are shown.</dd></div></dl>
+    <div class="head"><h2 id="read-title">Lines and colours show what’s at risk</h2></div>
+<dl class="facts facts--4"><div><dt>Blue line</dt><dd>The next piece starts after the last one ends.</dd></div><div><dt>Red line</dt><dd>The next piece starts before the last one ends.</dd></div><div><dt>Colour on the bar</dt><dd>Blue when progress keeps up with the days left, red when it doesn’t.</dd></div><div><dt>Diamond</dt><dd>A milestone. It fills in as the work due by that day is finished.</dd></div></dl>
+  </div>
+</section>
+
+<section class="section" id="fix" aria-labelledby="fix-title">
+  <div class="container">
+    <div class="head"><h2 id="fix-title">Fix it where you find it</h2></div>
+<dl class="facts"><div><dt>Drag a bar</dt><dd>Its dates change, and once the clash is gone the line turns blue again.</dd></div><div><dt>Pull an end</dt><dd>Change only the start or only the end.</dd></div><div><dt>Join two bars</dt><dd>Draw a line from one bar to another to make one wait for the other.</dd></div></dl>
+  </div>
+</section>
+
+<section class="section" id="whole" aria-labelledby="whole-title">
+  <div class="container">
+    <div class="head"><h2 id="whole-title">Step back for the whole, step in for a day</h2><p class="lead">Choose a scale of days, weeks, months or quarters.</p></div>
+    <figure class="shot shot--wide shot--whole">
+      <div class="shot__frame"><img class="ol" src="assets/en-light-timeline.webp" alt="The Timeline by quarter: work from market research to mass production, with a vertical line for today" width="2400" height="1559" loading="lazy"><img class="od" src="assets/en-dark-timeline.webp" alt="The Timeline by quarter: work from market research to mass production, with a vertical line for today" width="2400" height="1559" loading="lazy"></div>
+      <figcaption><b>By the quarter.</b> The vertical blue line is today.</figcaption>
+    </figure>
   </div>
 </section>
 

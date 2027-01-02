@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>タイムライン | Clayware</title>
-<meta name="description" content="Claywareは、バラバラなチャネルをひとつに集め、届いた依頼を仕事にして、いつ・何を・なぜ・誰がやるのかを決めます。">
+<meta name="description" content="プロジェクトの日程と前後関係を1枚に並べ、ぶつかる所を赤で示すタイムラインです。">
 <meta property="og:title" content="タイムライン | Clayware">
-<meta property="og:description" content="Claywareは、バラバラなチャネルをひとつに集め、届いた依頼を仕事にして、いつ・何を・なぜ・誰がやるのかを決めます。">
+<meta property="og:description" content="プロジェクトの日程と前後関係を1枚に並べ、ぶつかる所を赤で示すタイムラインです。">
 <script>
 document.documentElement.classList.add('js');
 try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}
@@ -54,41 +54,41 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
 
 <section class="phero" aria-labelledby="timeline-title">
   <div class="container">
-    <h1 id="timeline-title">プロジェクトの日程と依存関係を並べ、日程の重なりを赤で示します。</h1>
-    <p class="lead">部署ごとのプロジェクトを1本の日程に並べ、そのあいだの依存関係を線で描きます。</p>
+    <h1 id="timeline-title">遅れが、起きる前に見える。</h1>
+    <p class="lead">プロジェクトの日程と前後関係を、1枚に並べます。間に合わない所は、始まる前から赤で分かります。</p>
   </div>
 </section>
 
-<section class="section section--flush" aria-label="Timeline">
+<section class="section section--flush" aria-label="タイムライン">
   <div class="container">
-    <figure class="shot shot--wide">
-      <div class="shot__frame"><img class="ol" src="../assets/ja-light-timeline-close.webp" alt="Timelineの拡大。プロジェクトの帯を青い依存の線がつなぎ、日付が重なる依存だけ赤で示している" width="2400" height="1350"><img class="od" src="../assets/ja-dark-timeline-close.webp" alt="Timelineの拡大。プロジェクトの帯を青い依存の線がつなぎ、日付が重なる依存だけ赤で示している" width="2400" height="1350"></div>
-      <figcaption><b>拡大表示</b>　依存関係のあるプロジェクトを青い線で結びます。日付が重なる依存関係だけ、線が赤くなります。</figcaption>
-    </figure>
-    <div class="safety">
-      <h2>タイムラインで確認できること</h2>
-      <dl class="facts facts--4">
-        <div><dt>依存関係を線で</dt><dd>どのプロジェクトが何を待っているかが、一目で分かる。</dd></div>
-        <div><dt>ぶつかりは赤で</dt><dd>日付が重なる依存だけ、色が変わる。</dd></div>
-        <div><dt>帯ごとに進み具合</dt><dd>進捗率と期限が、各プロジェクトの横に並ぶ。</dd></div>
-        <div><dt>週単位で拡大</dt><dd>細かく見るときは寄り、四半期を見るときは引く。</dd></div>
-      </dl>
-    </div>
-  </div>
-</section>
-
-<section class="section" aria-label="Timeline">
-  <div class="container">
-    <figure class="shot shot--wide">
-      <div class="shot__frame"><img class="ol" src="../assets/ja-light-timeline.webp" alt="Timelineの全体。部署ごとのプロジェクトが日程の上に並び、今日の線が縦に引かれている" width="2400" height="1558" loading="lazy"><img class="od" src="../assets/ja-dark-timeline.webp" alt="Timelineの全体。部署ごとのプロジェクトが日程の上に並び、今日の線が縦に引かれている" width="2400" height="1558" loading="lazy"></div>
-      <figcaption><b>全体</b>　部署ごとのプロジェクトを日付順に。今日の線が縦に入る。</figcaption>
+    <figure class="shot shot--wide shot--whole">
+      <div class="shot__frame"><img class="ol" src="../assets/ja-light-timeline-close.webp" alt="タイムライン。仕事の帯を青い線がつなぎ、日程がぶつかる所だけ赤い線になっている" width="2400" height="1349"><img class="od" src="../assets/ja-dark-timeline-close.webp" alt="タイムライン。仕事の帯を青い線がつなぎ、日程がぶつかる所だけ赤い線になっている" width="2400" height="1349"></div>
+      <figcaption><b>週の目盛りで見る。</b>この例では、安全認証が終わる前に量産が始まるので、線が赤くなっています。</figcaption>
     </figure>
   </div>
 </section>
 
-<section class="section" id="pace" aria-labelledby="pace-title">
+<section class="section" id="read" aria-labelledby="read-title">
   <div class="container">
-    <div class="head"><h2 id="pace-title">日程と進み具合を、同じ画面で確認する</h2></div><dl class="facts facts--4"><div><dt>マイルストーン</dt><dd>Objectに置いた日付つきの印です。その日までに期限が来るElementのうち、完了した割合に応じて、ひし形が時計回りに塗られます。</dd></div><div><dt>進み具合の色</dt><dd>期日までの残りに対して進み具合が十分なら青、余裕が少なくなると帯の先端から赤、遅れると全体が赤になります。</dd></div><div><dt>今日の線</dt><dd>今日の日付の位置に縦の線を引きます。</dd></div><div><dt>表示する範囲</dt><dd>何か月前から何か月先までを表示するかを、設定で決めます。</dd></div></dl>
+    <div class="head"><h2 id="read-title">線と色で、危ない所が分かる</h2></div>
+<dl class="facts facts--4"><div><dt>青い線</dt><dd>前の仕事が終わってから、次が始まります。</dd></div><div><dt>赤い線</dt><dd>前の仕事が終わる前に、次が始まってしまいます。</dd></div><div><dt>帯の色</dt><dd>残りの日数に対して進んでいれば青、足りなければ赤になります。</dd></div><div><dt>ひし形</dt><dd>マイルストーンです。その日までの仕事が終わるほど、塗られていきます。</dd></div></dl>
+  </div>
+</section>
+
+<section class="section" id="fix" aria-labelledby="fix-title">
+  <div class="container">
+    <div class="head"><h2 id="fix-title">見つけたら、その場で直す</h2></div>
+<dl class="facts"><div><dt>帯を動かす</dt><dd>動かすと日程が変わり、ぶつかりが消えれば線は青に戻ります。</dd></div><div><dt>帯の端をつかむ</dt><dd>始まりか終わりだけを変えられます。</dd></div><div><dt>帯と帯をつなぐ</dt><dd>帯の端からもう一つの帯へ線を引くと、前後関係になります。</dd></div></dl>
+  </div>
+</section>
+
+<section class="section" id="whole" aria-labelledby="whole-title">
+  <div class="container">
+    <div class="head"><h2 id="whole-title">引けば全体、寄れば一日</h2><p class="lead">目盛りは、日・週・月・四半期から選べます。</p></div>
+    <figure class="shot shot--wide shot--whole">
+      <div class="shot__frame"><img class="ol" src="../assets/ja-light-timeline.webp" alt="四半期の目盛りのタイムライン。市場調査から量産までの仕事が並び、今日の線が縦に引かれている" width="2400" height="1559" loading="lazy"><img class="od" src="../assets/ja-dark-timeline.webp" alt="四半期の目盛りのタイムライン。市場調査から量産までの仕事が並び、今日の線が縦に引かれている" width="2400" height="1559" loading="lazy"></div>
+      <figcaption><b>四半期の目盛りで見る。</b>縦の青い線が今日です。</figcaption>
+    </figure>
   </div>
 </section>
 

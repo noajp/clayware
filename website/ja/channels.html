@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>マルチチャネル連携 | Clayware</title>
-<meta name="description" content="メール、チャット、ファイル、開発の場、社内のシステムにつながり、届いた依頼を担当と期限のついたElementにします。">
-<meta property="og:title" content="マルチチャネル連携 | Clayware">
-<meta property="og:description" content="メール、チャット、ファイル、開発の場、社内のシステムにつながり、届いた依頼を担当と期限のついたElementにします。">
+<title>連携 | Clayware</title>
+<meta name="description" content="Gmail、Google Drive、GitHub、Slackなどとつなぎ、届いた依頼を担当と期限のある仕事にします。">
+<meta property="og:title" content="連携 | Clayware">
+<meta property="og:description" content="Gmail、Google Drive、GitHub、Slackなどとつなぎ、届いた依頼を担当と期限のある仕事にします。">
 <script>
 document.documentElement.classList.add('js');
 try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.documentElement.setAttribute('data-mode',m)}catch(e){}
@@ -54,8 +54,8 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
 
 <section class="phero" aria-labelledby="channels-title">
   <div class="container">
-    <h1 id="channels-title">メール・チャット・業務アプリに届く依頼を、Claywareに集めて管理します。</h1>
-    <p class="lead">Claywareは、組織が使っているサービスに接続します。届いた依頼は、担当者と期限を決めたElement（作業の単位）として記録し、一覧とボードで追えるようにします。</p>
+    <h1 id="channels-title">使っているサービスの中で、Agent が働く。</h1>
+    <p class="lead">メール、チャット、ファイル、開発の場とつなぎます。届いた依頼は、担当と期限のある仕事になります。</p>
   </div>
 </section>
 
@@ -81,25 +81,25 @@ try{var m=localStorage.getItem('cw-theme');if(m==='dark'||m==='light')document.d
 
 <section class="section" id="connectors" aria-labelledby="connectors-title">
   <div class="container">
-    <div class="head"><h2 id="connectors-title">接続できるサービスと、AIが行う操作</h2><p class="lead">サービスごとに、AIが行える操作を決めています。決めていない操作は実行されません。</p></div><ul class="conns"><li class="conn"><img class="logo" src="../assets/logos/gmail.svg" alt="" width="28" height="28"><b>Gmail</b><span>Googleのアカウントで接続します（OAuth）。AIはメールを検索して読み、スレッドに返信し、ラベルを付け、メールを送ります。送信の前に人の承認を待つかどうかは、Spaceの承認の設定で決めます。メールを削除する操作はありません。</span></li><li class="conn"><img class="logo" src="../assets/logos/microsoft.svg" alt="" width="28" height="28"><b>Microsoft 365</b><span>職場または学校のアカウントで接続します（OAuth）。組織によっては、先に組織の管理者がClaywareを承認する必要があります。現在対応しているのはサインインと管理者の承認までで、メールや予定の操作は対応予定です。</span></li><li class="conn"><img class="logo" src="../assets/logos/google-drive.svg" alt="" width="28" height="28"><b>Google Drive</b><span>Googleのアカウントで接続します（OAuth）。AIが読み書きできるのは、Claywareが作ったファイルと、利用者が選んだファイルだけです。</span></li><li class="conn"><img class="logo logo--l" src="../assets/logos/github.svg" alt="" width="28" height="28"><img class="logo logo--d" src="../assets/logos/github-dark.svg" alt="" width="28" height="28"><b>GitHub</b><span>GitHubのアカウントで接続します（OAuth）。プルリクエストをClaywareの画面でレビューしてマージできます。AIはリポジトリ、Issue、プルリクエストを扱い、隔離した環境でコードを変更してプルリクエストを出します。</span></li><li class="conn"><img class="logo" src="../assets/logos/slack.svg" alt="" width="28" height="28"><b>Slack</b><span>トークンを登録して接続します。AIはチャンネルのメッセージを読み、メッセージを投稿します。</span></li><li class="conn"><img class="logo" src="../assets/logos/linear.svg" alt="" width="28" height="28"><b>Linear</b><span>トークンを登録して接続します（MCP）。AIはIssue、プロジェクト、サイクルを検索し、内容を更新します。</span></li><li class="conn"><img class="logo" src="../assets/logos/asana.svg" alt="" width="28" height="28"><b>Asana</b><span>トークンを登録して接続します。AIはプロジェクトと仕事を検索し、内容を更新します。</span></li><li class="conn"><img class="logo logo--l" src="../assets/logos/mcp-light.svg" alt="" width="28" height="28"><img class="logo logo--d" src="../assets/logos/mcp-dark.svg" alt="" width="28" height="28"><b>社内システム（MCP・API）</b><span>MCPサーバーまたはREST APIのURLと認証情報を登録すると、社内のシステムやフォームにも接続できます。</span></li></ul>
+    <div class="head"><h2 id="connectors-title">つながるサービスと、できること</h2><p class="lead">Agent が行える操作は、サービスごとに決まっています。決めていない操作は実行しません。</p></div><ul class="conns"><li class="conn"><img class="logo" src="../assets/logos/gmail.svg" alt="" width="28" height="28"><b>Gmail</b><span>メールを探して読み、返信し、ラベルを付け、送ります。送信の前に承認を待つかは、チームで決められます。メールは削除しません。</span></li><li class="conn"><img class="logo" src="../assets/logos/microsoft.svg" alt="" width="28" height="28"><b>Microsoft 365</b><span>職場や学校のアカウントで接続します。いま使えるのはサインインまでで、メールと予定の操作は対応予定です。組織によっては、先に管理者の承認が要ります。</span></li><li class="conn"><img class="logo" src="../assets/logos/google-drive.svg" alt="" width="28" height="28"><b>Google Drive</b><span>Claywareが作ったファイルと、あなたが選んだファイルだけを読み書きします。</span></li><li class="conn"><img class="logo logo--l" src="../assets/logos/github.svg" alt="" width="28" height="28"><img class="logo logo--d" src="../assets/logos/github-dark.svg" alt="" width="28" height="28"><b>GitHub</b><span>コードを変えてプルリクエストを出します。レビューとマージは、Claywareの画面でできます。</span></li><li class="conn"><img class="logo" src="../assets/logos/slack.svg" alt="" width="28" height="28"><b>Slack</b><span>チャンネルのメッセージを読み、投稿します。トークンを登録して接続します。</span></li><li class="conn"><img class="logo" src="../assets/logos/linear.svg" alt="" width="28" height="28"><b>Linear</b><span>Issue、プロジェクト、サイクルを探し、更新します。トークンを登録して接続します。</span></li><li class="conn"><img class="logo" src="../assets/logos/asana.svg" alt="" width="28" height="28"><b>Asana</b><span>プロジェクトと仕事を探し、更新します。トークンを登録して接続します。</span></li><li class="conn"><img class="logo logo--l" src="../assets/logos/mcp-light.svg" alt="" width="28" height="28"><img class="logo logo--d" src="../assets/logos/mcp-dark.svg" alt="" width="28" height="28"><b>社内システム（MCP・API）</b><span>MCPサーバーかREST APIのURLと認証情報を登録すると、社内のシステムともつながります。</span></li></ul>
   </div>
 </section>
 
 <section class="section" id="triggers" aria-labelledby="triggers-title">
   <div class="container">
-    <div class="head"><h2 id="triggers-title">依頼の受け取り方</h2><p class="lead">人が依頼を入力しなくても、次の3つのきっかけで仕事を自動で始めます。</p></div><table class="index"><thead><tr><th scope="col">きっかけ</th><th scope="col">例</th><th scope="col">起きること</th></tr></thead><tbody><tr><td>決まった時刻</td><td>毎朝9:00、平日8:30（時刻とタイムゾーンを指定）</td><td>指定したObjectにElementを作り、AIの担当者に割り当てて実行を始める</td></tr><tr><td>外からの通知（Webhook）</td><td>フォームの送信、外部システムからの通知</td><td>受け取った内容をElementの説明に入れて、同じように実行を始める</td></tr><tr><td>Claywareの中の変化</td><td>承認された、依存していたElementが終わった、表に行が増えた</td><td>次の仕事を自動で始める</td></tr></tbody><caption>起動するたびに、受け取った内容、作ったElement、実行の結果が記録に残ります。</caption></table>
+    <div class="head"><h2 id="triggers-title">頼まなくても、仕事が始まる</h2><p class="lead">次の3つをきっかけに、仕事を自動で始められます。</p></div><table class="index"><thead><tr><th scope="col">きっかけ</th><th scope="col">例</th><th scope="col">起きること</th></tr></thead><tbody><tr><td>決まった時刻</td><td>毎朝9:00、平日8:30</td><td>仕事を作り、Agent が始める</td></tr><tr><td>外からの通知（Webhook）</td><td>フォームの送信、ほかのシステムからの知らせ</td><td>届いた内容を読み、Agent が始める</td></tr><tr><td>Claywareの中の変化</td><td>承認された、前の仕事が終わった、表に行が増えた</td><td>次の仕事が始まる</td></tr></tbody><caption>いつ何が届き、何が始まり、どうなったかは、すべて記録に残ります。</caption></table>
   </div>
 </section>
 
 <section class="section" id="flow" aria-labelledby="flow-title">
   <div class="container">
-    <div class="head"><h2 id="flow-title">依頼を受け取ったあとの流れ</h2></div><ol class="flow" aria-label="依頼を受け取ったあとの流れ"><li><b>記録する</b><span>依頼の内容を分類し、表（Table）に記録する。問い合わせなら受付日時・顧客・分類・緊急度など</span></li><li><b>担当と期限を決める</b><span>仕事のやり方の定義（ハーネス）に書いた決め方で、人かAIを担当にし、期限を付ける</span></li><li><b>進める</b><span>AIが担当の場合は、調査や返信の下書きなどを進める</span></li><li class="you"><b>人が承認する</b><span>メールの送信のように取り消せない操作は、人が承認するまで実行しない</span></li></ol><figure class="shot shot--wide"><div class="shot__frame"><img class="ol" src="../assets/ja-light-list.webp" alt="Elementsの一覧。プロジェクトごとに状態の印、期限、担当が並ぶ" width="2400" height="1500" loading="lazy"><img class="od" src="../assets/ja-dark-list.webp" alt="Elementsの一覧。プロジェクトごとに状態の印、期限、担当が並ぶ" width="2400" height="1500" loading="lazy"></div><figcaption><b>Elementの一覧</b>　届いた依頼が、状態・期限・担当とともに並びます。</figcaption></figure>
+    <div class="head"><h2 id="flow-title">依頼が届いてから、終わるまで</h2></div><ol class="flow" aria-label="依頼が届いてから、終わるまで"><li><b>記録する</b><span>内容を分類し、表に残す</span></li><li><b>担当と期限を決める</b><span>決めておいたやり方で、人か Agent を選ぶ</span></li><li><b>進める</b><span>Agent なら、調べて返信を下書きする</span></li><li class="you"><b>人が承認する</b><span>承認するまで、送信しない</span></li></ol><figure class="shot shot--wide"><div class="shot__frame"><img class="ol" src="../assets/ja-light-list.webp" alt="Elementsの一覧。プロジェクトごとに状態の印、期限、担当が並ぶ" width="2400" height="1500" loading="lazy"><img class="od" src="../assets/ja-dark-list.webp" alt="Elementsの一覧。プロジェクトごとに状態の印、期限、担当が並ぶ" width="2400" height="1500" loading="lazy"></div><figcaption><b>仕事の一覧。</b>状態・期限・担当が並びます。担当には、人も Agent も選べます。</figcaption></figure>
   </div>
 </section>
 
 <section class="section" id="safety" aria-labelledby="safety-title">
   <div class="container">
-    <div class="head"><h2 id="safety-title">接続したサービスを安全に使うための仕組み</h2></div><dl class="facts"><div><dt>認証情報をAIに渡さない</dt><dd>接続に使うパスワードやトークンは暗号化して保管し、AIが読む文章にも、道具に渡す値にも含めません。登録した送信先へのリクエストにだけ付けます。</dd></div><div><dt>送信先を制限する</dt><dd>外部への通信はhttpsだけで、登録したURLの外や、社内ネットワーク・ローカルのアドレスには送りません。</dd></div><div><dt>承認した内容だけを実行する</dt><dd>承認は、実行する入力そのものに結び付けます。承認したあとに内容が変わった操作は実行しません。</dd></div><div><dt>組織ごとにデータを分ける</dt><dd>データはSpace（組織）ごとに分かれ、見られる範囲をデータベースの権限で決めます。AIも、仕事を始めた人が見られる範囲だけを読み書きします。</dd></div><div><dt>自動で止まる</dt><dd>同じ対象への連続した書き込み、エラーの増加、初めての送信先への送信を検知すると、実行を止めて人に回します。</dd></div><div><dt>操作の記録</dt><dd>AIが行った操作、承認を待っている操作、自動で始まった仕事を、Elementごとの記録で確認できます。</dd></div></dl>
+    <div class="head"><h2 id="safety-title">つないだサービスを守る仕組み</h2></div><dl class="facts"><div><dt>認証情報をAIに渡さない</dt><dd>暗号化して保管し、登録した送信先への通信にだけ付けます。</dd></div><div><dt>送信先を絞る</dt><dd>登録したURLの外や、社内ネットワークには送りません。</dd></div><div><dt>承認した内容だけを実行</dt><dd>承認したあとに中身が変わった操作は、実行しません。</dd></div><div><dt>組織ごとに分かれたデータ</dt><dd>Agent も、仕事を始めた人が見られる範囲だけを読み書きします。</dd></div><div><dt>自動で止まる</dt><dd>連続した書き込み、エラーの増加、初めての送信先で止まり、人に回します。</dd></div><div><dt>操作の記録</dt><dd>行ったこと、承認を待っていること、自動で始まったことを確かめられます。</dd></div></dl>
   </div>
 </section>
 

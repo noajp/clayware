@@ -11,15 +11,7 @@ import { useActivitySpaces } from '@/hooks/useSupabase';
 import { useI18n } from '@/Function/i18n/I18nProvider';
 import { MyInvitations } from '@/Function/membership/MyInvitations';
 import { Button } from '@/ui/button';
-
-function initialsFor(name: string | null | undefined, fallback: string): string {
-  const source = (name && name.trim()) || fallback;
-  return source
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0]?.toUpperCase() ?? '')
-    .join('') || '?';
-}
+import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 
 // ── Spaces (read-only) ───────────────────────────────────────────────────
 // Where the account reaches as a member. Joining and leaving stay with the
@@ -153,7 +145,6 @@ export function ProfileSettings() {
     }
   };
 
-  const initials = initialsFor(displayName || profile?.display_name, user?.email ?? '');
 
   return (
     <div className="space-y-10">
@@ -165,14 +156,9 @@ export function ProfileSettings() {
             disabled={uploading}
             title={t('Click to upload a new photo')}
             aria-label={t('Click to upload a new photo')}
-            className="w-14 h-14 rounded-full bg-muted flex items-center justify-center text-foreground/70 font-semibold text-[15px] overflow-hidden ring-1 ring-border/70 hover:ring-foreground/40 transition-shadow disabled:opacity-60 shrink-0"
+            className="w-14 h-14 rounded-full flex items-center justify-center overflow-hidden ring-1 ring-border/70 hover:ring-foreground/40 transition-shadow disabled:opacity-60 shrink-0"
           >
-            {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
-            ) : (
-              initials
-            )}
+            <WorkerAvatar worker={{ name: displayName || profile?.display_name || user?.email, avatar_url: avatarUrl }} size={56} />
           </button>
           <input
             ref={fileInputRef}

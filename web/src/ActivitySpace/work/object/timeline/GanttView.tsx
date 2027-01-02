@@ -141,7 +141,7 @@ function buildHeaderSpans(start: Date, totalDays: number, zoom: ZoomLevel, local
   return spans;
 }
 
-/** Tier 2 — unit cells. Day numbers / week starts / months / quarters. */
+/** Tier 2 — unit cells. Day numbers / the day each week starts / months / quarters. */
 function buildHeaderUnits(start: Date, totalDays: number, zoom: ZoomLevel, locale: string): HeaderUnit[] {
   const units: HeaderUnit[] = [];
   const today = startOfDay(new Date());
@@ -160,7 +160,8 @@ function buildHeaderUnits(start: Date, totalDays: number, zoom: ZoomLevel, local
       cursor += 1;
     } else if (zoom === 'week') {
       const days = Math.min(7, totalDays - cursor);
-      units.push({ label: formatDate(date, 'pill', locale), days, startDay: cursor });
+      // The month stands on the tier above, so the day alone is enough here.
+      units.push({ label: String(date.getDate()), days, startDay: cursor });
       cursor += days;
     } else if (zoom === 'month') {
       const next = new Date(date.getFullYear(), date.getMonth() + 1, 1);
@@ -190,6 +191,7 @@ const ROW_H = 88;
 const BAR_H = 30;
 const BAR_TOP = 32;           // px from the row's top to the bar
 const ROW_TITLE_TOP = 8;      // px from the row's top to the name line
+const NAME_MIN_W = 360;       // px a name may take, however short its bar
 const ROW_GAP_END = 8;        // room under the last row
 // Bars are a quiet grey; the fill says only how much is done.
 const BAR_HUE = statusColor('todo');
@@ -668,7 +670,10 @@ export function GanttView({
             ref={timelineRef}
             style={{ scrollbarWidth: 'none', height: HEADER_TIER1_H + HEADER_TIER2_H }}
           >
-            <div className="relative" style={{ width: timelineWidth }}>
+            {/* The last row's name may run past the last day, so the body can scroll
+                further than the days do; the header keeps the same room, or it
+                would stop short and its dates stand off the bars. */}
+            <div className="relative" style={{ width: timelineWidth + NAME_MIN_W }}>
               {todayPill && (
                 // Today, named in the date row itself — where the line below points.
                 <span className="absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--accent-default)] px-1.5 text-[10px] font-semibold leading-[18px] text-white"
@@ -849,7 +854,7 @@ export function GanttView({
                       // name sticks to the pane's left edge inside it.
                       // It stands over the dependency lines and the today line,
                       // on the card's own ground, so a line passes behind it.
-                      <div data-row-id={element.id} className="pointer-events-none absolute z-[15]" style={{ left: barPos.left, width: Math.max(barWidth, 360), top: top + ROW_TITLE_TOP }}>
+                      <div data-row-id={element.id} className="pointer-events-none absolute z-[15]" style={{ left: barPos.left, width: Math.max(barWidth, NAME_MIN_W), top: top + ROW_TITLE_TOP }}>
                         <span className="sticky left-3 -mx-1 inline-flex max-w-full items-center gap-1.5 rounded-md bg-card px-1">
                           {rowTitle(element, 'text-[13px] font-semibold text-foreground')}
                           {assignedWorkers.length > 0 && <WorkerAvatarStack workers={assignedWorkers} max={2} size={16} itemClassName="border-card" />}
@@ -945,7 +950,7 @@ export function GanttView({
                         status cap on its left end), proportional fill + 2px solid
                         bottom progress bar. */}
                     <div
-                      className={`absolute rounded-[6px] cursor-pointer group border bg-[var(--surface-strong)] transition-[border-color,box-shadow] overflow-hidden ${
+                      className={`absolute rounded-[8px] cursor-pointer group border bg-[var(--surface-strong)] transition-[border-color,box-shadow] overflow-hidden ${
                         selectedElement === element.id || linking?.to === element.id ? 'border-[var(--accent-default)] ring-1 ring-[var(--accent-default)]/40'
                           : isBlocked ? 'border-[var(--status-danger)]/60' : 'border-[var(--border-default)] hover:border-[var(--border-strong)]'
                       } ${isDraggingThis ? 'border-[var(--accent-default)] shadow-lg' : ''}`}
@@ -1116,10 +1121,10 @@ export function GanttView({
  *  end, down (or up) to the target's row, into its start. A target that
  *  starts before the source ends is reached by going round, between rows. */
 /** How far a dependency line runs straight out of a bar, and back in. */
-const LINK_OUT = 22;
-/** The rounding at a dependency line's turns: enough to soften them, little
- *  enough that the runs between stay straight. */
-const LINK_RADIUS = 14;
+const LINK_OUT = 24;
+/** The rounding at a dependency line's turns: a wide, soft bend, kept under half
+ *  a row so the runs between stay straight. */
+const LINK_RADIUS = 20;
 /** How far apart two dependency lines run where they would share a vertical. */
 const LINK_LANE = 8;
 /** How far apart two dependency marks (14px circles) sit at the least. */

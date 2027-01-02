@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, MoreHorizontal } from '@/ui/icons';
 import { SendIcon } from '@/Function/shared/SendIcon';
 import { Button } from '@/ui/button';
-import { aiProviderOf } from '@/Function/team/aiAgents';
 import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { MenuShell, MENU_SEPARATOR } from '@/Function/shared/menu/MenuShell';
@@ -48,40 +47,22 @@ function renderWithMentions(text: string, names?: readonly string[]): React.Reac
   );
 }
 
-/** Prefer the Worker's configured photo; an AI agent of a known provider
- *  wears that provider's mark (Function/team/aiAgents), by its model or —
- *  for historical comments with no author_id — its name. The mark never
+/** The writer's avatar, as everywhere (WorkerAvatar). An AI agent's provider is
+ *  read from its model or — for comments with no author_id — its name. The mark never
  *  resolves identity or permissions, and never applies to humans. */
 export function CommentAvatar({
   name,
   kind,
-  isMine,
   avatarUrl,
   aiModel,
 }: {
   name: string | null;
   kind: CommentAuthorKind;
-  isMine: boolean;
   avatarUrl?: string | null;
   aiModel?: string | null;
 }) {
   const subject = { name: name ?? '', avatar_url: avatarUrl, type: kind === 'ai_agent' ? 'ai_agent' as const : undefined, ai_model: aiModel };
-  if (avatarUrl || aiProviderOf(subject)) {
-    return <WorkerAvatar worker={subject} size={20} className="flex-shrink-0" />;
-  }
-  return (
-    <div
-      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-medium flex-shrink-0 ${
-        kind === 'ai_agent'
-          ? 'bg-purple-500/15 text-purple-300'
-          : isMine
-          ? 'bg-primary/15 text-primary'
-          : 'bg-muted text-muted-foreground'
-      }`}
-    >
-      {(name || '?').charAt(0).toUpperCase()}
-    </div>
-  );
+  return <WorkerAvatar worker={subject} size={20} className="flex-shrink-0" />;
 }
 
 export function CommentEntry({

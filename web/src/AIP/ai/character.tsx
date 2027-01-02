@@ -49,7 +49,7 @@ export function randomCharacter(random: () => number = Math.random): { icon: str
 export function CharacterFace({ shape, color, size }: { shape: CharacterShape; color?: string | null; size: number }) {
   const { d, eyes, feet, top }: { d: string; eyes: number; feet?: boolean; top?: string } = SHAPES[shape];
   return (
-    <svg aria-hidden="true" className="shrink-0 text-foreground" width={size} height={size} viewBox="0 0 100 100" fill="none"
+    <svg aria-hidden="true" className="shrink-0 text-foreground" style={{ width: size, height: size }} viewBox="0 0 100 100" fill="none"
       stroke={color ?? 'currentColor'} strokeWidth={size < 28 ? 8 : 6.5} strokeLinecap="round" strokeLinejoin="round">
       <path d={d} />
       {top && <path d={top} />}
