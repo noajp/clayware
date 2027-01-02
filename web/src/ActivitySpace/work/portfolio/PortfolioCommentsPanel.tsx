@@ -8,6 +8,7 @@ import {
   CommentMenu,
   CommentMenuItem,
 } from '@/Function/shared/CommentThread';
+import { WorkerAvatar } from '@/Function/shared/WorkerAvatar';
 import {
   createPortfolioComment,
   deletePortfolioComment,
@@ -163,8 +164,8 @@ export function PortfolioCommentsPanel({
                     <CommentAvatar
                       name={c.author_name ?? authorWorker?.name ?? null}
                       kind={c.author_kind}
-                      isMine={isMine}
                       avatarUrl={authorWorker?.avatar_url}
+                      aiModel={authorWorker?.ai_model}
                     />
                   }
                   menu={isMine || canModerate ? (
@@ -211,9 +212,7 @@ export function PortfolioCommentsPanel({
                 onClick={() => insertMention(w)}
                 className="w-full flex items-center gap-2 px-3 py-2 text-[12px] hover:bg-[var(--surface-strong)] text-left"
               >
-                <div className="w-6 h-6 rounded-full bg-primary/10 text-[11px] font-medium text-primary flex items-center justify-center">
-                  {w.name.charAt(0)}
-                </div>
+                <WorkerAvatar worker={w} size={24} />
                 <div className="flex-1 min-w-0">
                   <div className="font-medium text-foreground truncate">{w.name}</div>
                   {w.email && <div className="text-[11px] text-muted-foreground truncate">{w.email}</div>}

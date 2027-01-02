@@ -1,12 +1,13 @@
 'use client';
 
-import { inboxRowText, readableBody } from './inboxRow';
+import { inboxActor, inboxRowText, readableBody } from './inboxRow';
 import { Panel, PanelBody, PanelGroup, PanelHeader } from '@/Function/shared/PanelLayout';
 import { cn } from '@/lib/utils';
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { Bot, CheckCheck, Inbox, ListFilter, MoreHorizontal } from '@/ui/icons';
-import type { Notification } from '@/hooks/useSupabase';
+import { useWorkers, type Notification } from '@/hooks/useSupabase';
+import { WorkerAvatar, type WorkerAvatarSubject } from '@/Function/shared/WorkerAvatar';
 import { notificationKindMeta } from '@/Function/shared/notificationKinds';
 import { questionTicketIdsOf, splitInbox } from '@/Function/shared/inboxModel';
 import { useOpenQuestionTickets } from '@/AIP/ai/agentData';
@@ -77,6 +78,7 @@ export function InboxList({ onNavigate, onViewChange, onOpen, actions }: InboxLi
   const rows = visible.slice(0, renderLimit);
   // What the person asked the Agent, beside what reached them (clayRequestModel.ts).
   const { user } = useAuthContext();
+  const { data: workers } = useWorkers();
   const { requests } = useClayRequests(user?.id ?? null);
   const [requestsShown, setRequestsShown] = useState(REQUESTS_SHOWN);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
@@ -116,14 +118,14 @@ export function InboxList({ onNavigate, onViewChange, onOpen, actions }: InboxLi
           {waiting.length > 0 && (
             <PanelGroup title={t('Waiting on you')} count={waiting.length} open={!closed.has(WAITING)} onToggle={() => toggle(WAITING)}>
               <ul className="space-y-0.5">
-                {waiting.map(n => <InboxRow key={n.id} notification={n} selected={inbox.selectedId === n.id} locale={locale} actionRequired {...rowActions} />)}
+                {waiting.map(n => <InboxRow key={n.id} notification={n} actor={inboxActor(n, workers)} selected={inbox.selectedId === n.id} locale={locale} actionRequired {...rowActions} />)}
               </ul>
             </PanelGroup>
           )}
           {rows.length > 0 && (
             <PanelGroup title={t('Notifications')} open={!closed.has(NOTIFICATIONS)} onToggle={() => toggle(NOTIFICATIONS)}>
               <ul className="space-y-0.5">
-                {rows.map(n => <InboxRow key={n.id} notification={n} selected={inbox.selectedId === n.id} locale={locale} {...rowActions} />)}
+                {rows.map(n => <InboxRow key={n.id} notification={n} actor={inboxActor(n, workers)} selected={inbox.selectedId === n.id} locale={locale} {...rowActions} />)}
               </ul>
               {visible.length > renderLimit && <div className="flex justify-center py-2"><Button variant="ghost" size="xs" onClick={() => setRenderLimit(limit => limit + RENDER_PAGE_SIZE)}>{t('Show more')}</Button></div>}
             </PanelGroup>
@@ -134,8 +136,9 @@ export function InboxList({ onNavigate, onViewChange, onOpen, actions }: InboxLi
   );
 }
 
-function InboxRow({ notification: n, selected, locale, actionRequired, onSelect, onToggleRead, onArchive }: {
+function InboxRow({ notification: n, actor, selected, locale, actionRequired, onSelect, onToggleRead, onArchive }: {
   notification: Notification;
+  actor: WorkerAvatarSubject | null;
   selected: boolean;
   locale: string;
   actionRequired?: boolean;
@@ -160,8 +163,8 @@ function InboxRow({ notification: n, selected, locale, actionRequired, onSelect,
     )}>
       <button type="button" onClick={() => onSelect(n)} aria-current={selected ? 'true' : undefined}
         className="flex min-w-0 flex-1 items-start gap-2.5 rounded-md py-2 pl-2 text-left focus-visible:bg-sidebar-accent">
-        <span className="relative mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden="true">
-          {n.actor_name?.trim() === 'Agent' ? <Bot size={18} /> : n.actor_name?.trim().slice(0, 2) || <Inbox size={14} />}
+        <span className="relative mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground" aria-hidden="true">
+          {actor ? <WorkerAvatar worker={actor} size={26} /> : <Inbox size={16} />}
           <span className={cn('absolute -bottom-1 -right-1 rounded-full bg-card p-0.5', meta.color)}><Icon size={10} /></span>
         </span>
         {/* What the notification is about leads; who sent it and what kind
@@ -213,7 +216,7 @@ function RequestRow({ request: r, selected, locale, onSelect }: {
     )}>
       <button type="button" onClick={onSelect} aria-current={selected ? 'true' : undefined}
         className="flex w-full min-w-0 items-start gap-2.5 rounded-md py-2 pl-2 pr-2 text-left focus-visible:bg-sidebar-accent">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground" aria-hidden="true"><Bot size={18} /></span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center text-foreground" aria-hidden="true"><Bot size={26} /></span>
         <span className="min-w-0 flex-1">
           <span className="flex items-start gap-2">
             <span className="min-w-0 flex-1 line-clamp-2 break-words text-[13px] leading-[18px] text-foreground">{r.asked}</span>

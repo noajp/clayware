@@ -12,6 +12,8 @@ import {
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/ui/tooltip';
 import { translate } from '@/Function/i18n/I18nProvider';
 import { AiMark, aiProviderOf } from '@/Function/team/aiAgents';
+import { AiFace } from '@/AIP/ai/AiFace';
+import { personColor } from './personColor';
 import {
   UNREACHABLE_WORKER_LABEL,
   UNREACHABLE_WORKER_RING_CLASS,
@@ -23,11 +25,13 @@ import {
 // Single source of truth for "show a Worker's avatar" — used everywhere a
 // human or AI agent is referenced (assignee chips, member lists, mention
 // pickers, etc.). Built on the shadcn/ui Avatar primitives (Radix Avatar):
-// render the image when avatar_url is set, otherwise the name's first letter.
+// render the image when avatar_url is set. Without one, a person is a circle of
+// their own colour with the name's first letter, and an AI agent is its
+// provider's logo or, for no known provider, the Agent's hexagon.
 //
 // Two exports:
 //   <WorkerAvatar>      — a single circle. Has a visible ring by default
-//                         so initials-only chips read as "this is an icon."
+//                         so a picture or logo reads as "this is an icon."
 //                         A human Worker with no account swaps the ring for
 //                         a dashed one and a title that says why — the one
 //                         place the mark is drawn, so every chip agrees.
@@ -49,10 +53,17 @@ interface WorkerAvatarProps {
   title?: string;
 }
 
+/** Pure. An Agent of no known provider, with no picture of its own. The hexagon
+ *  is its own outline: no circle or ring around it. */
+function wearsHexagon(worker: WorkerAvatarSubject | null | undefined): boolean {
+  return worker?.type === 'ai_agent' && !worker.avatar_url && !aiProviderOf(worker);
+}
+
 export function WorkerAvatar({ worker, size = 20, className, title }: WorkerAvatarProps) {
   const initial = (worker?.name ?? '?').trim().charAt(0).toUpperCase() || '?';
   const unreachable = isUnreachableWorker(worker);
   const provider = aiProviderOf(worker);
+  const hexagon = wearsHexagon(worker);
   return (
     <Avatar
       style={{ width: size, height: size }}
@@ -79,18 +90,22 @@ export function WorkerAvatar({ worker, size = 20, className, title }: WorkerAvat
       // swapping. The dashed outline still goes after `className` so a
       // stack's `ring-0` cannot strip it — the overlap border and the mark
       // are different facts and both must survive.
-      className={cn(!unreachable && 'ring-1 ring-border/60', className, unreachable && UNREACHABLE_WORKER_RING_CLASS)}
+      className={cn(!unreachable && !hexagon && 'ring-1 ring-border/60', hexagon && 'rounded-none', className, unreachable && UNREACHABLE_WORKER_RING_CLASS)}
     >
       {worker?.avatar_url ? (
         <AvatarImage src={worker.avatar_url} alt="" className="object-cover" />
       ) : null}
-      {/* An AI agent of a known provider wears its logo; anyone else, their initial. */}
-      {provider ? (
+      {hexagon ? (
+        <AiFace name={worker?.name ?? ''} job="clay" size={size} />
+      ) : provider ? (
         <AvatarFallback className="bg-[var(--surface-raised)] text-foreground">
           <AiMark provider={provider} size={size} />
         </AvatarFallback>
       ) : (
-        <AvatarFallback className="bg-muted text-foreground/70 font-semibold" style={{ fontSize: Math.max(10, Math.round(size * 0.42)) }}>
+        <AvatarFallback
+          className={worker?.name ? 'font-semibold text-white' : 'bg-muted font-semibold text-foreground/70'}
+          style={{ fontSize: Math.max(9, Math.round(size * 0.46)), lineHeight: 1, backgroundColor: worker?.name ? personColor(worker.name) : undefined }}
+        >
           {initial}
         </AvatarFallback>
       )}
@@ -138,13 +153,15 @@ export function WorkerAvatarStack({
         // Keyed by who it is, not by place: an avatar keeps whether its
         // picture loaded, so one reused for another Worker (an assignee added
         // in front) showed neither that picture nor the next one's initial.
-        <span key={avatarKey(w, i)} className="relative" style={{ zIndex: visible.length - i }}>
+        // A hexagon stands beside its neighbours: covered, its outline is
+        // lost. The overlap is the margin at the end of the one before.
+        <span key={avatarKey(w, i)} className={cn('relative', i < visible.length - 1 && (wearsHexagon(w) || wearsHexagon(visible[i + 1])) && 'me-0.5!')} style={{ zIndex: visible.length - i }}>
           <WorkerAvatar
             worker={w}
             size={size}
             // Paint the separator outside the avatar so stacked images and
             // initials keep the same visible diameter as a single avatar.
-            className={cn(isUnreachableWorker(w) ? 'ring-0' : 'ring-1 ring-card', itemClassName)}
+            className={cn(!wearsHexagon(w) && 'bg-card', isUnreachableWorker(w) || wearsHexagon(w) ? 'ring-0' : 'ring-1 ring-card', itemClassName)}
           />
         </span>
       ))}

@@ -198,7 +198,10 @@ export function roundedPath(points: readonly [number, number][], radius: number)
     const [px, py] = points[i - 1];
     const [cx, cy] = points[i];
     const [nx, ny] = points[i + 1];
-    const r = Math.min(radius, Math.hypot(cx - px, cy - py) / 2, Math.hypot(nx - cx, ny - cy) / 2);
+    // A run between two turns is shared by both; the first and the last run turn once.
+    const before = Math.hypot(cx - px, cy - py) / (i === 1 ? 1 : 2);
+    const after = Math.hypot(nx - cx, ny - cy) / (i === points.length - 2 ? 1 : 2);
+    const r = Math.min(radius, before, after);
     const ax = cx - Math.sign(cx - px) * r, ay = cy - Math.sign(cy - py) * r;
     const bx = cx + Math.sign(nx - cx) * r, by = cy + Math.sign(ny - cy) * r;
     d += ` L ${ax} ${ay} Q ${cx} ${cy} ${bx} ${by}`;

@@ -63,7 +63,8 @@ export function AiFace({ name, avatarUrl, avatarColor, avatarIcon, job, size }: 
   const ink = avatarColor ? inkOn(avatarColor) : 'currentColor';
   return (
     <span aria-hidden="true" className="relative flex shrink-0 text-foreground" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      {/* Its own class and size: a menu row greys and shrinks the icons in it. */}
+      <svg className="text-foreground" style={{ width: size, height: size }} viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
         <path d={HEX} fill={avatarColor ?? 'none'} stroke={avatarColor ?? 'currentColor'} strokeWidth={avatarColor ? 2.4 : 2} />
         {own ? null : job === 'clay'
           ? <path d={EYES} transform="translate(12 12) scale(.52) translate(-12 -12)" stroke={ink} strokeWidth={size >= 28 ? 2.8 : 3.4} />

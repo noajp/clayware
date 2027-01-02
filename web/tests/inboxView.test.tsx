@@ -46,6 +46,7 @@ function notification(over: Partial<Notification> = {}): Notification {
 }
 
 vi.mock('@/hooks/useSupabase', () => ({
+  useWorkers: () => ({ data: [], loading: false }),
   markNotificationRead: (...a: unknown[]) => markNotificationRead(...a),
   markAllNotificationsRead: vi.fn().mockResolvedValue(undefined),
   archiveNotification: vi.fn().mockResolvedValue(undefined),

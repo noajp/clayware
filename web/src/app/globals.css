@@ -17,6 +17,15 @@
   --control-field-radius: 6px;
   /* ---- Accent (Blue — single accent) ---- */
   --accent-default: #3678c0;
+  /* Behind a person's initial, in either theme (Function/shared/personColor). */
+  --person-1: #3670b8;
+  --person-2: #7c5cc4;
+  --person-3: #2b7f5b;
+  --person-4: #b0602c;
+  --person-5: #1f7a87;
+  --person-6: #b54d80;
+  --person-7: #5a63c0;
+  --person-8: #6b7432;
   --accent-hover:   #2e66a3;
   --accent-subtle:  rgba(54, 120, 192, 0.15);
   --selection-background: var(--accent-default);

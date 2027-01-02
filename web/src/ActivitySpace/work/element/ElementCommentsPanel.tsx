@@ -296,7 +296,6 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
             const counts: Record<string, number> = {};
             for (const r of (reactions[c.id] || [])) counts[r.emoji] = (counts[r.emoji] || 0) + 1;
             const isAi = c.author_kind === 'ai_agent';
-            const isMine = !!user?.id && c.author_id === user.id && c.author_kind === 'human';
 
             // Humans resolve by user_id, agents by worker id — both to the
             // same Worker record, so a comment wears the same face as the
@@ -323,7 +322,6 @@ export function ElementCommentsPanel({ elementId, workers, onCountChange, focusC
                     <CommentAvatar
                       name={c.author_name ?? authorWorker?.name ?? null}
                       kind={c.author_kind}
-                      isMine={isMine}
                       avatarUrl={authorWorker?.avatar_url}
                       aiModel={authorWorker?.ai_model}
                     />

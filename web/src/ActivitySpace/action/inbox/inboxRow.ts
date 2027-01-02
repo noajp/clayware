@@ -4,6 +4,7 @@
 // one its title does not already name; the title follows as what happened,
 // and the body is the detail.
 
+import type { WorkerAvatarSubject } from '@/Function/shared/WorkerAvatar';
 import { serviceErrorLine } from '@/Function/shared/formatError';
 
 export interface InboxRowText {
@@ -43,4 +44,17 @@ export function inboxRowText(n: { title: string; body: string | null; element?: 
 export function readableBody(body: string | null, t: (message: string) => string): string | null {
   const line = serviceErrorLine(body);
   return line ? t(line) : body;
+}
+
+type Actor = WorkerAvatarSubject & { id: string };
+
+/** Pure. Who a notification is from, as an avatar reads it: the Space's Worker
+ *  when it is one. A person is always recorded by their account, so a name
+ *  with no account behind it is an Agent's. Null when nobody is named. */
+export function inboxActor(n: { actor_id?: string | null; actor_name?: string | null }, workers: readonly Actor[] | null | undefined): WorkerAvatarSubject | null {
+  const name = n.actor_name?.trim();
+  const known = n.actor_id ? workers?.find((w) => w.user_id === n.actor_id || w.id === n.actor_id) : undefined;
+  if (known) return known;
+  if (!name) return null;
+  return n.actor_id ? { name } : workers?.find((w) => w.type === 'ai_agent' && w.name === name) ?? { name, type: 'ai_agent' };
 }
